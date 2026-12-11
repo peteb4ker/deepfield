@@ -22,8 +22,32 @@ over MIDI, the 2 CV inputs, and the optional front panel.
 | CC 123, ch 1 or 2 | All notes off | Releases every note of the part, both sides of the lead |
 | MIDI ch 3–16 | Nothing | Ignored: no synth listens on them |
 | MIDI clock (F8, FA, FC) | Tempo | Lead echoes and the stabs' echo keep their division (a dotted 8th) at the clock's tempo; the drifting pads' filter and pan drift run one cycle per 8 bars. A new tempo shows within about 1–2 s. With no clock: 124 BPM |
-| CV1 (0–5 V) | Pad filter cutoff | 0.8 oct/V, exponential, centered on the patch's `cutoff_hz` at 2.5 V, adding to the envelope and LFO. Glow: 225 Hz–3.6 kHz over 0–5 V; Abyss 100 Hz–1.6 kHz; Dub 125 Hz–2 kHz |
-| CV2 | Nothing | Free |
+| CV1, CV2 | Whatever the CV page routes them to | Nothing until routed. See [CV routing](#cv-routing) |
+
+## CV routing
+
+Each target takes an attenuverter from each CV input: an **amount** and an
+**offset**, −100 to +100 % of the target's full range in 5 % steps. The target
+is its MIDI value plus, for each input, amount × volts / 5 V + offset, clamped to
+its range. 0 V adds nothing, so at +100 % a 0–5 V source sweeps the whole range
+upward. An unpatched CV2 reads about 1.41 V ([hardware](hardware.md#cv-inputs)),
+so an amount on an unpatched input moves its target.
+
+| Target | Full range | How CV reaches it |
+|---|---|---|
+| Pad cutoff | 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the pad filter's `ext0`/`ext1`, every audio block |
+| Pad drift | CC 76's range | From the timer, about 15 times a second, as the CC moves it. No effect on the chord stabs |
+| Lead bright | CC 74's range, 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the lead filter's `ext0`/`ext1`, every audio block |
+| Lead echo | CC 75's range | From the timer, as the CC moves it |
+| Lead grit | CC 77's range | From the timer, as the CC moves it |
+
+- The routing belongs to the part: a program change keeps it.
+- It is set on the panel's CV page and saved on the board in
+  `/user/current/cv_routing.txt` once a cell closes. There is no routing in
+  `sketch.py`: with no saved file, CV does nothing. A file that can't be read is
+  ignored, and the board boots with no routing.
+- Pad cutoff at CV1 +100 %, offset −50 % gives 2 octaves below to 2 above the
+  patch's cutoff over 0–5 V, centered at 2.5 V.
 
 ## Front panel
 
@@ -37,13 +61,25 @@ The panel is optional: everything above works without it.
 
 An edit closes after 8 s untouched.
 
+### CV page
+
+Turning on from the System page opens the CV page: each target a row (pad
+cutoff and drift, lead bright, echo and grit) by CV1 and CV2. A cell shows its
+amount, bright, over its offset, gray; a dash means nothing routed.
+
+| Action | Does |
+|---|---|
+| Turn | Moves between cells, row by row, CV1 then CV2. Past the first cell it goes back to the System page |
+| Press | Opens the cell in the modal box: turn sets the amount (fast turns take bigger steps), press moves to the offset, press again closes and saves |
+| Hold | In an open cell, puts both values back as they were when it opened. Otherwise goes home |
+
 ### Home screen
 
 Two little worlds, one per part.
 
 - **The pad's world:** dunes that scroll with the tempo (the front layer one
   period per bar) and rise and fall with the drift, as far as CC 76 sets; a
-  moon for each held note; stars that thin out as CV1 closes the filter.
+  moon for each held note; stars that thin out as CV closes the filter.
 - **The lead's world:** a creature that hops on every note, with echo ghosts
   that hop after it one echo time apart (more and longer-lasting with CC 75).
   It glows with CC 74, grows spikes with CC 77, and closes its eyes when no

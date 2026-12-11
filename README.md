@@ -22,7 +22,9 @@ expression.
     stabs that play a whole chord from each note).
   - Leads: Saw, Hook, Sirens.
 - **Expression:** CC 74 lead brightness, CC 75 echo throw, CC 76 pad movement,
-  CC 77 grit. CV1 sweeps the pad filter. CV2 is free.
+  CC 77 grit. CV1 and CV2 add to any of the pad's cutoff and drift and the
+  lead's bright, echo and grit, each through an amount and an offset set on the
+  panel's CV page.
 - **Follows MIDI clock:** echo times and the pad's drift lock to the tempo.
 - **An optional front panel:** a 128×128 OLED and a push encoder. The two parts
   are drawn as little animated worlds; the knob browses patches and sets the

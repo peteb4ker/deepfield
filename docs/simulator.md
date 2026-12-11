@@ -29,7 +29,9 @@ render only those: `uv run python -m bench audition abyss hook`.
   `voice`.
 - Leads play `phrase`: eighth notes at `TEMPO_BPM` that glide into each other,
   then a held note and room for the echo.
-- CV1 sits at `CV_FILTER_CENTER_V` (2.5 V) unless a score moves it.
+- CV1 is routed to the pad cutoff at +100 % with offset −50 % (`CV1_CUTOFF` in
+  `bench/sim.py`, the routing the panel would set) and sits at 2.5 V, the
+  patch as designed, unless a score moves it.
 
 ```bash
 uv run python -m bench live --score chord
@@ -88,6 +90,8 @@ match, and are skipped when the engine isn't built (`uv sync --dev` builds it).
 
 - **CV1** comes from a spare oscillator (249) through AMY's
   `set_cv_from_osc`: a sine at 0.0001 Hz with `phase=0.25` holds +`amp` volts.
+  CV2 (`ext1`) isn't fed, so it reads 0 V. A `Sim` takes the CV routing as
+  `routing`, as if it had been set on the panel's CV page.
 - **MIDI** goes in as raw bytes through AMY's parser
   (`amy.inject_midi_bytes`), the path the MIDI jack uses inside AMY. The
   firmware's own MIDI code isn't simulated.

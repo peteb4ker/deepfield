@@ -35,11 +35,17 @@ in [control-map](control-map.md).
      includes its bus effects.
    - `cleanup_messages()` frees what the firmware builds that no patch uses.
    - `output_messages()` sets each bus's clipper and volume; `cv_messages()`
-     sets the CV routing.
+     clears AMY's CV triggers.
+   - The CV routing is data passed to the builders (`routing`, target →
+     `[CV1 amount, CV1 offset, CV2 amount, CV2 offset]`). The filter targets
+     (pad cutoff, lead bright) get it as their `filter_freq` `const` and
+     `ext0`/`ext1` coefficients. `routed_value()` gives a CV-moved CC's value
+     (drift, echo, grit), and `routing_text()`/`parse_routing()` write and
+     read the routing file.
    - `program_change()`, `cc_messages()`, `expression_messages()` and
      `tempo_messages()` return the updates for live control.
-   - `boot_messages(pad, lead, tempo_bpm)` returns everything boot sends, in
-     order.
+   - `boot_messages(pad, lead, tempo_bpm, routing)` returns everything boot
+     sends, in order.
 3. **Runtime** (`engine.py`, `panel.py`, `start.py`), the only code that talks to AMY and the hardware: `boot()`,
    the MIDI callback `on_midi`, and `service()` on a hardware timer.
 
@@ -64,7 +70,8 @@ draws its pages from `boot_messages()`.
 - Each bus ends in AMY's soft-clipper (`SOFT_CLIP_DRIVE`, 0.7) at volume
   `OUTPUT_VOLUME` (3.4), which puts the clipper's ceiling just under full
   scale.
-- CV1 (`ext0`) adds to the pad's `filter_freq`.
+- CV1 (`ext0`) and CV2 (`ext1`) add to the pad's and the lead's `filter_freq`
+  as routed; with no routing their coefficients are 0.
 
 ## Boot order
 
@@ -75,7 +82,10 @@ draws its pages from `boot_messages()`.
    (rebuilding clears them).
 3. Configure the oscillators.
 4. Set the bus effects, then each bus's clipper and volume.
-5. Set the CV routing.
+5. Clear AMY's CV triggers.
+
+Before the sends, `boot()` reads the saved CV routing (`load_routing()`), so
+the synths are built with it.
 
 The sketch boots only when imported as `sketch`, `sketch_core` or
 `sketch_good`. Under any other name (`__main__`, or `sketch_dry` during a push)
@@ -89,8 +99,15 @@ it builds its messages and starts nothing.
   pass through Python: AMY plays them directly.
 - **The timer.** `service()` runs on `machine.Timer` every 66 ms, independent
   of the sequencer, so the panel keeps running when the sequencer stops. It
-  samples the clock, polls the knob, redraws the panel when something visible
-  changed, and handles the overload rebuild.
+  reads both CV inputs, moves the CV-routed CCs (`follow_cv()`), samples the
+  clock, polls the knob, redraws the panel when something visible changed,
+  saves the CV routing once a CV page edit closes, and handles the overload
+  rebuild.
+- **CV.** The filters follow CV inside AMY. Drift, echo and grit are sent
+  as their CC from `follow_cv()`, each once its value has moved a CC step
+  (`CV_RESEND_CC`), so CV noise sends nothing. A CC from MIDI adds to the CV
+  rather than replacing it. The panel's changes go through `set_route()`, and
+  `save_routing()` writes `routing_text()` to a new file renamed over the old.
 - **Clock.** Boot turns on `tulip.external_midi_sync`. Each timer call stores
   the sequencer's tick count and the time (`clock_sample()`); about 4 times a
   second `clock_fit()` fits a line through the last 3 s for the tempo, and the

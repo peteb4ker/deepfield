@@ -40,7 +40,8 @@ How each decision works in detail lives in the linked docs.
 |---|---|
 | 2026-11-28 | **Live control is MIDI notes, program changes and a few CCs from the sequencer, plus 2 CV inputs.** The full map is in [control-map](control-map.md). |
 | 2026-12-07 | **Four expression CCs on ch 1 or 2:** 74 lead brightness, 75 lead echo throw, 76 pad movement, 77 lead grit. A CC does the same job on every patch, and a program change keeps the CC values. |
-| 2026-11-28 | **CV1 adds to the pad's filter cutoff:** 0.8 oct/V, centered on the patch's cutoff at 2.5 V. **CV2 stays free.** |
+| 2026-12-11 | **CV1 and CV2 are routed per target through an attenuverter set on the panel:** each of pad cutoff, pad drift, lead bright, lead echo and lead grit takes an amount and an offset from each input (−100 to +100 %, 5 % steps), added to its MIDI value. 0 V adds nothing. The routing belongs to the part and stays through program changes. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
+| 2026-12-11 | **The CV routing is set and saved on the board from the panel, never at build time.** With no saved routing, CV does nothing. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
 | 2026-12-09 | **The board follows the sequencer's MIDI clock.** Each patch's echo keeps its own division of the beat; the pad's filter and pan drift run one cycle per 8 bars. |
 
 ## Output and CPU
@@ -76,6 +77,7 @@ The panel's behavior in full is in [control-map](control-map.md).
 | 2026-12-09 | **No beat display.** The header shows the tempo and its source: `EXT` while MIDI clock drives it, `INT` otherwise. |
 | 2026-12-10 | **No CPU on the home screen.** It's on the System page; the encoder LED blinks red near overload. |
 | 2026-12-09 | **CV noise doesn't redraw the home screen**: CV redraws it only when the star count changes. |
+| 2026-12-11 | **CV routing is a separate page beside System:** a grid of every target by CV1 and CV2; a cell opens in the modal box to set its amount, then its offset. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
 | 2026-12-10 | **Screensaver after 1 minute untouched:** dark but for two bands of drifting stars, each inside one 8-row screen strip, moving to other strips each minute. The first touch only wakes it. |
 | 2026-12-09 | **Encoder LED at half brightness:** the part's color while the knob is in use, a purple flash on a patch load, red near CPU overload, otherwise dark. |
 

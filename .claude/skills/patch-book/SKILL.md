@@ -1,6 +1,6 @@
 ---
 name: patch-book
-description: Render the AMYboard patch book, a designed, printable landscape PDF with one synth-panel page per patch (unison oscillator map, stereo field, filter curve with the CV1 sweep, envelopes, LFO movement, effect knobs), index cards for patch ideas, and the live controls. Use this whenever the user asks for a printout, PDF, patch sheet, cheat sheet or reference card of the patches or sounds, wants to "see the patches", wants something to keep beside the rack, or after the bank changes and they'd like a fresh copy, even if they don't say "patch book".
+description: Render the AMYboard patch book, a designed, printable landscape PDF with one synth-panel page per patch (unison oscillator map, stereo field, filter curve (with the CV sweep when a patch has one), envelopes, LFO movement, effect knobs), index cards for patch ideas, and the live controls. Use this whenever the user asks for a printout, PDF, patch sheet, cheat sheet or reference card of the patches or sounds, wants to "see the patches", wants something to keep beside the rack, or after the bank changes and they'd like a fresh copy, even if they don't say "patch book".
 ---
 
 # Patch book

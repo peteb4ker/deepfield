@@ -12,9 +12,13 @@
 #                   bigger steps), press when done.
 #   hold            back or undo: cancels a browse, puts a macro back where the edit began,
 #                   or opens/closes the system page (CPU, CV in, notes, tempo).
+# The CV page (turn on from the system page): every CV target by CV1 and CV2, each cell an
+# attenuverter's amount and offset. Turn moves between cells (back past the first to the
+# system page), press opens a cell (turn sets amount, press, turn sets offset, press closes),
+# hold puts an open cell back, or else goes home.
 # The screen is two little worlds, in the spirit of the Pocket Operators:
 #   pad   dunes that scroll with the tempo and rise and fall with the drift (CC 76 sets
-#         how far), a moon per held note, stars that thin as CV1 closes the filter.
+#         how far), a moon per held note, stars that thin as CV closes the filter.
 #   lead  a creature that hops on each note, with echo ghosts hopping after it (echo, CC 75);
 #         it glows with bright (CC 74), grows spikes with grit (CC 77) and closes its eyes
 #         when no note is held.
@@ -298,6 +302,22 @@ LED_PAD_EDIT = (LED_PAD[0] * LED_EDIT, LED_PAD[1] * LED_EDIT, LED_PAD[2] * LED_E
 LED_LEAD_EDIT = (LED_LEAD[0] * LED_EDIT, LED_LEAD[1] * LED_EDIT, LED_LEAD[2] * LED_EDIT)
 
 
+# The CV page: the sketch's CV_TARGETS, each a row, by CV1 and CV2; a cell holds an amount and
+# an offset, -CV_MAX_UI..+CV_MAX_UI % in steps of CV_STEP_UI (the sketch's CV_PCT_MAX, CV_PCT_STEP).
+CV_ROWS = (('cutoff', 'PAD', 'CUTOFF'), ('drift', 'PAD', 'DRIFT'), ('bright', 'LEAD', 'BRIGHT'),
+           ('echo', 'LEAD', 'ECHO'), ('grit', 'LEAD', 'GRIT'))
+CV_CELLS = 2 * len(CV_ROWS)    # row-major: a row's CV1 cell, then its CV2 cell
+CV_MAX_UI = 100
+CV_STEP_UI = 5
+CV_FIELDS = ('AMOUNT', 'OFFSET')
+_NO_ROUTE = (0, 0, 0, 0)
+
+
+def cv_route(state, target):
+    """The target's [CV1 amount, CV1 offset, CV2 amount, CV2 offset] in %."""
+    return state.get('cv_routing', {}).get(target) or _NO_ROUTE
+
+
 def focus_ring(state):
     """FOCUS without what does nothing right now: drift on a pad with no drift LFOs (Dub)."""
     if state.get('pad_voice') == 'chord':
@@ -322,11 +342,15 @@ class Panel:
         self.backdrop = False     # a macro edit's dimmed picture is in _dim[2] (made at its first redraw)
         self.live = [None] * len(STILL_KEYS)   # the state's own values, put back after a still redraw
         self.flash_until = 0      # the "loaded" flash after a patch change
+        self.cv_cell = 0          # the CV page's cell (0..CV_CELLS-1)
+        self.cv_field = 0         # an open cell's field: 0 amount, 1 offset
+        self.cv_undo = None       # an open cell's (amount, offset) when it opened: hold puts them back
         self.dirty = True
 
     # -- input: each returns a list of actions for the sketch --
     # ('load', part, name)   switch a part to a patch
     # ('cc', number, value)  set an expression macro
+    # ('cv', target, slot, value)  set a CV route's value (slot 0-3: CV1 amount, offset, CV2 amount, offset)
 
     def _touch(self, now):
         self.last_input = now
@@ -341,7 +365,7 @@ class Panel:
 
     def _settle(self, state):
         """Focus on an item that's gone (drift after a program change loads Dub) goes back to PAD."""
-        if self.focus not in focus_ring(state):
+        if self.page == 'home' and self.focus not in focus_ring(state):
             self.focus = 'pad'
             self.editing = False
             self.dirty = True
@@ -368,11 +392,37 @@ class Panel:
                 return step
         return ACCEL_MAX_STEP
 
+    def _cv_slot(self):
+        """The open cell's (target, slot in the route)."""
+        return CV_ROWS[self.cv_cell // 2][0], 2 * (self.cv_cell % 2) + self.cv_field
+
+    def _turn_cv(self, delta, state, now):
+        if not self.editing:
+            cell = self.cv_cell + delta
+            if cell < 0:
+                self.page = 'info'      # back past the first cell
+            else:
+                self.cv_cell = cell if cell < CV_CELLS else CV_CELLS - 1
+            return []
+        target, slot = self._cv_slot()
+        value = cv_route(state, target)[slot] + delta * self._step(delta, now) * CV_STEP_UI
+        value = -CV_MAX_UI if value < -CV_MAX_UI else CV_MAX_UI if value > CV_MAX_UI else value
+        return [('cv', target, slot, value)]
+
     def turn(self, delta, state, now):
         if self._wake(now):
             return []
         self._touch(now)
-        if self._settle(state) or self.page != 'home' or not delta:
+        if not delta:
+            return []
+        if self.page == 'info':
+            if delta > 0:
+                self.page = 'cv'        # the CV page is the system page's neighbor
+                self.cv_cell = 0
+            return []
+        if self.page == 'cv':
+            return self._turn_cv(delta, state, now)
+        if self._settle(state):
             return []           # a focus that had gone reappears on PAD first
         item = self.focus
         if not self.editing:
@@ -392,6 +442,20 @@ class Panel:
             return []
         self._touch(now)
         self._settle(state)
+        if self.page == 'cv':
+            if not self.editing:
+                r = cv_route(state, CV_ROWS[self.cv_cell // 2][0])
+                k = 2 * (self.cv_cell % 2)
+                self.editing = True
+                self.cv_field = 0
+                self.cv_undo = (r[k], r[k + 1])
+                self.turns = []
+            elif self.cv_field == 0:
+                self.cv_field = 1
+                self.turns = []
+            else:
+                self.editing = False
+            return []
         if self.page != 'home':
             self.page = 'home'
             return []
@@ -419,6 +483,15 @@ class Panel:
             return []
         self._touch(now)
         self._settle(state)
+        if self.page == 'cv':
+            if not self.editing:
+                self.page = 'home'
+                return []
+            self.editing = False
+            target = CV_ROWS[self.cv_cell // 2][0]
+            r = cv_route(state, target)
+            k = 2 * (self.cv_cell % 2)
+            return [('cv', target, k + i, self.cv_undo[i]) for i in (0, 1) if r[k + i] != self.cv_undo[i]]
         if self.editing:
             self.editing = False
             item = self.focus
@@ -480,7 +553,11 @@ class Panel:
         if state.get('cpu', 0) >= CPU_WARN:
             return LED_WARN if (now // BLINK_MS) % 2 == 0 else LED_OFF
         if self.editing or now - self.last_input < LED_PART_MS:
-            if PART_OF[self.focus] == 'pad':
+            if self.page == 'cv':
+                pad = CV_ROWS[self.cv_cell // 2][1] == 'PAD'
+            else:
+                pad = PART_OF[self.focus] == 'pad'
+            if pad:
                 return LED_PAD_EDIT if self.editing else LED_PAD
             return LED_LEAD_EDIT if self.editing else LED_LEAD
         return LED_OFF            # idle: dark (a beat pulse wasn't useful)
@@ -494,6 +571,11 @@ class Panel:
             draw_saver(fb, now)
         elif self.page == 'info':
             draw_info(fb, state)
+        elif self.page == 'cv':
+            draw_cv(fb, state, self.cv_cell, self.editing)
+            if self.editing:
+                target, label, word = CV_ROWS[self.cv_cell // 2]
+                cv_modal(fb, word, self.cv_cell % 2, cv_route(state, target), self.cv_field)
         elif self.editing:
             # an edit: a modal box over the screen as it was when the edit opened, dimmed.
             # The dimmed picture is made once; each turn blits it and draws the box.
@@ -515,7 +597,7 @@ class Panel:
         else:
             self.still = None
             self.draw_home(fb, state, now)
-        if not self.editing:
+        if not self.editing or self.page != 'home':
             self.backdrop = False
         self.dirty = False
 
@@ -1240,6 +1322,91 @@ def draw_info(fb, state):
     text_center(fb, 'PRESS BACK', W // 2, 117, MID)
 
 
+CV_TOP = 34          # px: the CV page's first row
+CV_ROW_H = 17        # px: a row (an amount over an offset)
+CV_COL_X = (64, 96)  # px: the left edge of the CV1 and CV2 cells
+CV_CELL_W = 30       # px: a cell's width
+
+
+def signed(fb, v, right, y, col, scale=1):
+    """A signed int (+5, -100), right-aligned at `right`, drawn without building a string."""
+    mag = -v if v < 0 else v
+    w = (digit_count(mag) + 1) * 6 * scale - scale
+    x = right - w
+    text(fb, '-' if v < 0 else '+', x, y, col, scale)
+    number(fb, mag, x + 6 * scale, y, col, scale)
+    return w
+
+
+def draw_cv(fb, state, cell, editing):
+    """The CV page: each target a row, by CV1 and CV2, its part under the first of the part's
+    rows. A cell shows its amount (bright) over its offset (gray); a dash for nothing routed.
+    The cursor is the inverse plate. Under an open cell's box only the title shows."""
+    text(fb, 'CV', 2, 2, HI, 2, shadow=RULE)
+    text(fb, 'ROUTING', 30, 9, MID)
+    fb.hline(0, 19, W, RULE)
+    if editing:
+        return
+    text(fb, 'AMT', 2, 23, SOFT)
+    text(fb, 'OFS', 24, 23, MID)
+    for j in range(2):
+        text_right(fb, 'CV1' if j == 0 else 'CV2', CV_COL_X[j] + CV_CELL_W - 2, 23, MID)
+    for i in range(len(CV_ROWS)):
+        target, part, word = CV_ROWS[i]
+        y = CV_TOP + i * CV_ROW_H
+        text(fb, word, 2, y, SOFT)
+        if i == 0 or CV_ROWS[i - 1][1] != part:
+            text(fb, part, 2, y + 8, MID)
+        r = cv_route(state, target)
+        for j in range(2):
+            x = CV_COL_X[j]
+            on = cell == 2 * i + j
+            if on:
+                fb.fill_rect(x - 1, y - 2, CV_CELL_W, CV_ROW_H - 1, HI)
+            amount, offset = r[2 * j], r[2 * j + 1]
+            right = x + CV_CELL_W - 3
+            if amount:
+                signed(fb, amount, right, y, BLACK if on else HI)
+            elif not offset:
+                fb.hline(right - 5, y + 6, 5, BLACK if on else RULE)   # a dash: nothing routed
+            if offset:
+                signed(fb, offset, right, y + 8, BLACK if on else MID)
+
+
+def cv_modal(fb, word, j, r, field):
+    """An open CV cell: the target and input on the title strip, then its amount and offset,
+    each a signed % with a bipolar meter; the field the knob sets is lit."""
+    x, y, w, h = modal_box(fb)
+    text(fb, word, x + 6, y + 5, BLACK)
+    text_right(fb, 'CV1' if j == 0 else 'CV2', x + w - 6, y + 5, BLACK)
+    for f in range(2):
+        v = r[2 * j + f]
+        fy = y + 20 + f * 28
+        on = f == field
+        if on:
+            fb.fill_rect(x + 4, fy - 2, w - 8, 26, DIM)
+        col = HI if on else MID
+        text(fb, CV_FIELDS[f], x + 8, fy + 1, col)
+        rx = x + w - 8
+        text(fb, '%', rx - 5, fy + 1, col)
+        if v:
+            signed(fb, v, rx - 7, fy + 1, col)
+        else:
+            text_right(fb, '0', rx - 7, fy + 1, col)
+        cv_meter(fb, x + 8, fy + 12, (w - 16) // MODAL_SEG, v, col)
+
+
+def cv_meter(fb, x, y, n, v, col):
+    """A bipolar segmented meter, -CV_MAX_UI..+CV_MAX_UI, with 0 in the middle."""
+    n -= n % 2
+    zero = n // 2
+    lit = zero + (v * zero + (CV_MAX_UI // 2 if v >= 0 else -(CV_MAX_UI // 2))) // CV_MAX_UI
+    lo, hi = (zero, lit) if lit >= zero else (lit, zero)
+    for i in range(n):
+        fb.fill_rect(x + i * MODAL_SEG, y, MODAL_SEG - 1, 6, col if lo <= i < hi else RULE)
+    fb.vline(x + zero * MODAL_SEG - 1, y - 1, 8, SOFT)
+
+
 def meter(fb, x, y, w, h, frac, warn):
     """A segmented bar; segments past `warn` (a fraction) light brighter, with a tick at `warn`."""
     segs = w // 4
@@ -1351,6 +1518,24 @@ def warm_jobs(pad_bank, lead_bank, version=''):
     for col in (HI, SOFT):
         digits(col, 2)
         add('%', col, 2)
+    # the CV page and an open cell
+    add('CV', HI, 2, RULE)
+    for s, col in (('ROUTING', MID), ('AMT', SOFT), ('OFS', MID), ('CV1', MID), ('CV2', MID),
+                   ('PAD', MID), ('LEAD', MID)):
+        add(s, col)
+    for row in CV_ROWS:
+        add(row[2], SOFT)
+        add(row[2], BLACK)
+    add('CV1', BLACK)
+    add('CV2', BLACK)
+    for col in (HI, MID, BLACK):
+        digits(col)
+        add('+', col)
+        add('-', col)
+    for col in (HI, MID):
+        add('%', col)
+        for s in CV_FIELDS:
+            add(s, col)
     for ch in '.-VPADLEBMOXINT':
         add(ch, SOFT)
     smooth = []

@@ -184,12 +184,18 @@ def render_audio(out, sketch_path=ROOT / 'sketch.py'):
     return tracks
 
 
+# The CV routing the screenshots show (the board starts with none): CV1 sweeps the pad cutoff
+# around the patch's own, and CV2 adds echo.
+SCREEN_ROUTING = {'cutoff': [100, -50, 0, 0], 'echo': [0, 0, 60, 0]}
+
+
 def render_screens(out, sketch_path=ROOT / 'sketch.py'):
     """Draw the panel's screens with the sketch's own state; return [(file, caption)]."""
     sk = load(sketch_path)
     sk.ccs.update({sk.CC_BRIGHTNESS: 88, sk.CC_ECHO_THROW: 40, sk.CC_MOVEMENT: 64})
+    sk.routing.update(SCREEN_ROUTING)
+    sk.cv_now[0], sk.cv_now[1] = 2.5, 1.41
     sk.panel_read(SCREEN_MS)
-    sk.panel_cv[0], sk.panel_cv[1] = 2.5, 1.41
     sk.panel_read_screen(SCREEN_MS)
     state = dict(sk.panel_values, pad_notes=3, lead_notes=1, cpu=0.42, cv=(2.5, 1.41))
     (out / 'screens').mkdir(parents=True, exist_ok=True)
@@ -214,6 +220,11 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py'):
     p.hold(state, SCREEN_MS)
     p.hold(state, SCREEN_MS)
     shot('system', 'The System page: CPU, both CV inputs, held notes and the tempo', p)
+    p.turn(1, state, SCREEN_MS)
+    shot('cv', 'The CV page, beside System: each target\'s amount (bright) and offset (gray) from CV1 and CV2', p)
+    p.turn(7, state, SCREEN_MS)
+    p.press(state, SCREEN_MS)
+    shot('cv-cell', 'Setting a CV route: amount, then offset', p)
     shot('saver', 'The screensaver after a minute untouched: two bands of drifting stars',
          ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0), ui.SAVER_MS * 3)
     return shots

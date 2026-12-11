@@ -3,7 +3,8 @@
 # sketch.py's names and imports, and imports nothing itself.
 
 def boot():
-    send_all(boot_messages())
+    routing.update(load_routing())
+    send_all(boot_messages(PAD_SOUND, LEAD_SOUND, TEMPO_BPM, routing))
     listen_for_program_changes()
     listen_for_overload()
     follow_clock()

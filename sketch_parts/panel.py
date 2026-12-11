@@ -179,15 +179,16 @@ def do_panel_action(action):
         switch_part(PAD_CHANNEL if part == 'pad' else LEAD_CHANNEL, bank.index(name) + FIRST_PROGRAM)
     elif action[0] == 'cc':
         set_cc(action[1], action[2])
+    elif action[0] == 'cv':
+        set_route(action[1], action[2], action[3])
 
 
 # Loaded as sketch_good: the loader's fallback, because the pushed sketch wouldn't load. The
 # panel flags it with an icon in the header's top corner (2026-12-10).
 FALLBACK = __name__ == 'sketch_good'
 panel_values = {'version': VERSION, 'fallback': FALLBACK}   # the panel's state: one dict, refilled by panel_read() each call
-panel_cv = [0.0, 0.0]          # CV1, CV2 in volts: the state's 'cv', refilled in place
 panel_derived = [None] * 7     # the pad, lead, tempo and CCs 74-77 the derived values are for
-panel_pad_base = [0.0]         # the pad's cutoff at 0 V CV1, in Hz
+panel_pad_base = [0.0]         # the pad's cutoff with no CV, in Hz
 
 
 def panel_state(tick, now):
@@ -202,13 +203,9 @@ def panel_read(now):
     sounds make of the CCs and tempo (worked out again only when one of those changes).
     panel_read_screen() adds the rest when the screen may redraw."""
     s = panel_values
-    cv = panel_cv
     try:
-        cv[0] = float(amyboard.cv_in(0))
-        cv[1] = float(amyboard.cv_in(1))
         cpu = float(amy.render_load())
     except Exception:
-        cv[0] = cv[1] = 0.0
         cpu = 0.0
     key = panel_derived
     pad_name, lead_name = playing['pad'], playing['lead']
@@ -221,7 +218,7 @@ def panel_read(now):
         pad, lead = PADS[pad_name], LEADS[lead_name]
         brightness = centered(ccs[CC_BRIGHTNESS]) if CC_BRIGHTNESS in ccs else 0.0
         echo_now = throw_echo(lead, ccs.get(CC_ECHO_THROW, 0))
-        panel_pad_base[0] = cutoff_at_zero_volts(pad['cutoff_hz'])
+        panel_pad_base[0] = pad['cutoff_hz']
         s['pad'], s['lead'] = pad_name, lead_name
         s['pad_q'] = pad['resonance']
         s['lead_cutoff'] = lead['cutoff_hz'] * 2 ** (BRIGHTNESS_OCT * brightness)
@@ -236,16 +233,17 @@ def panel_read(now):
     s['bpm'] = tempo[0]
     s['pad_notes'], s['lead_notes'] = len(held[PAD_CHANNEL]), len(held[LEAD_CHANNEL])
     s['lead_note_ms'] = lead_note_ms[0]
-    s['cpu'], s['cv'] = cpu, cv
+    s['cpu'], s['cv'] = cpu, cv_now
+    s['cv_routing'] = routing
     s['clock'] = clock_source[0]
     s['midi_flash'] = now - last_midi_ms[0] < MIDI_FLASH_MS
     return s
 
 
 def panel_read_screen(tick):
-    """The rest of the state, for a redraw: the pad's cutoff under CV1 and the drift phase."""
+    """The rest of the state, for a redraw: the pad's cutoff under CV and the drift phase."""
     s = panel_values
-    s['pad_cutoff'] = panel_pad_base[0] * 2 ** (CV_FILTER_OCT_PER_VOLT * panel_cv[0])
+    s['pad_cutoff'] = panel_pad_base[0] * 2 ** (CV_CUTOFF_RANGE_OCT * cv_shift(route(routing, 'cutoff'), cv_now))
     s['drift_phase'] = (tick % DRIFT_TICKS) / DRIFT_TICKS_F
 
 
@@ -346,9 +344,11 @@ def on_overload(load_pct):
     print('CPU overload (%d%%): rebuilding the sounds' % load_pct)
 
 
-def rebuild_messages(playing, ccs, tempo_bpm):
-    """After a failsafe: everything boot sends, for the sounds now selected, with the CCs re-applied."""
-    return boot_messages(playing['pad'], playing['lead'], tempo_bpm) + expression_messages(ccs, playing)
+def rebuild_messages(playing, ccs, tempo_bpm, routing=None, cv=(0.0, 0.0)):
+    """After a failsafe: everything boot sends, for the sounds now selected, with the CV routing
+    and the CCs re-applied."""
+    return (boot_messages(playing['pad'], playing['lead'], tempo_bpm, routing)
+            + expression_messages(ccs, playing, routing, cv))
 
 
 def rebuild_after_overload(now):
@@ -358,7 +358,8 @@ def rebuild_after_overload(now):
     overloads[1] = None
     for notes in held.values():
         notes.clear()                 # the failsafe cut them
-    send_all(rebuild_messages(playing, ccs, tempo[0]))
+    cv_sent.clear()
+    send_all(rebuild_messages(playing, ccs, tempo[0], routing, cv_now))
 
 
 def listen_for_overload():
@@ -392,6 +393,11 @@ def service(_timer=None):
     if push_quiet[0]:
         return     # while the sequencer plays, the panel's redraws starve the USB link and a push times out
     service_calls[0] += 1
+    read_cv()
+    try:
+        follow_cv()
+    except Exception as e:
+        print('CV error:', e)
     try:
         clock_sample(amy.sequencer_ticks(), now_ms())     # read together: a late call is still a true pair
         if service_calls[0] % TEMPO_FIT_CALLS == 0:
@@ -405,6 +411,8 @@ def service(_timer=None):
         try:
             r.service(last_tick[0], now_ms())
             panel_fails[0] = 0
+            if routing_dirty[0] and not (r.panel.page == 'cv' and r.panel.editing):
+                save_routing()     # once a CV page edit closes
         except Exception as e:   # the panel must never stop the sketch
             panel_fails[0] += 1
             if panel_fails[0] >= PANEL_MAX_FAILS:

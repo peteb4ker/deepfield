@@ -38,9 +38,107 @@ def stereo_unison(synth, copies, cents, width, level, vel_sens, layers=1, layer_
     return messages
 
 
-def cutoff_at_zero_volts(cutoff_hz):
-    """The filter const that puts the cutoff at `cutoff_hz` when CV1 sits at CV_FILTER_CENTER_V."""
-    return cutoff_hz / 2 ** (CV_FILTER_OCT_PER_VOLT * CV_FILTER_CENTER_V)
+# ---- CV routing ----
+# A routing is {target: [CV1 amount, CV1 offset, CV2 amount, CV2 offset]}, in % of the target's
+# full range (CV_TARGETS). Pad cutoff and lead bright are filter cutoffs: CV reaches them inside
+# AMY through the filter's ext0/ext1 coefficients (octaves per volt), at block rate with no Python.
+# Drift, echo and grit are set as their CCs, so CV moves them from the panel timer (follow_cv()).
+CV_CC = {'drift': CC_MOVEMENT, 'echo': CC_ECHO_THROW, 'grit': CC_GRIT}   # the targets CV moves as a CC
+CC_TARGET = {CC_MOVEMENT: 'drift', CC_ECHO_THROW: 'echo', CC_GRIT: 'grit'}
+CC_DESIGNED = {CC_BRIGHTNESS: 64, CC_MOVEMENT: 64}   # where a CC sits before one arrives (others 0)
+
+
+def cc_base(ccs, cc):
+    """The CC's last value, or where the patch sits as designed if none has arrived."""
+    return ccs[cc] if cc in ccs else CC_DESIGNED.get(cc, 0)
+
+
+def route(routing, target):
+    """The target's [CV1 amount, CV1 offset, CV2 amount, CV2 offset], or None if nothing is routed."""
+    r = routing.get(target) if routing else None
+    if r and (r[0] or r[1] or r[2] or r[3]):
+        return r
+    return None
+
+
+def cv_offset(r):
+    """A route's offsets, as a fraction of the target's full range."""
+    return (r[1] + r[3]) / 100.0 if r else 0.0
+
+
+def cv_shift(r, cv):
+    """How far CV (volts, CV1 and CV2) and the offsets move a target, as a fraction of its full range."""
+    if not r:
+        return 0.0
+    return (r[0] * cv[0] + r[2] * cv[1]) / (100.0 * CV_FULL_SCALE_V) + (r[1] + r[3]) / 100.0
+
+
+def filter_cv(r, range_oct, const_hz):
+    """A filter's CV coefficients: its const with the offsets, and ext0/ext1 in octaves per volt."""
+    k = range_oct / (100.0 * CV_FULL_SCALE_V)
+    if not r:
+        return {'const': const_hz, 'ext0': 0, 'ext1': 0}
+    return {'const': const_hz * 2 ** (range_oct * cv_offset(r)), 'ext0': r[0] * k, 'ext1': r[2] * k}
+
+
+def pad_cutoff_coefs(p, routing):
+    """The pad filter's const and CV coefficients."""
+    return filter_cv(route(routing, 'cutoff'), CV_CUTOFF_RANGE_OCT, p['cutoff_hz'])
+
+
+def lead_cutoff_coefs(lead, value, routing):
+    """The lead filter's const at bright CC value `value`, and its CV coefficients."""
+    return filter_cv(route(routing, 'bright'), 2 * BRIGHTNESS_OCT,
+                     lead['cutoff_hz'] * 2 ** (BRIGHTNESS_OCT * centered(value)))
+
+
+def routed_value(cc, ccs, routing, cv):
+    """A CV-moved CC's value (0-127, a float): its MIDI value plus what CV and the offsets add."""
+    base = cc_base(ccs, cc)
+    r = route(routing, CC_TARGET[cc])
+    if r is None:
+        return base
+    v = base + 127 * cv_shift(r, cv)
+    return 0.0 if v < 0 else 127.0 if v > 127 else v
+
+
+def route_messages(target, playing, routing, ccs):
+    """After a filter target's routing changes: its const and CV coefficients, in place."""
+    if target == 'cutoff':
+        coefs = pad_cutoff_coefs(PADS[playing['pad']], routing)
+        return [dict(synth=PAD_SYNTH, osc=osc, filter_freq=coefs) for osc in (OSC_L, OSC_R)]
+    if target == 'bright':
+        lead = LEADS[playing['lead']]
+        coefs = lead_cutoff_coefs(lead, cc_base(ccs, CC_BRIGHTNESS), routing)
+        return [dict(synth=synth, osc=osc, filter_freq=coefs) for synth, osc in lead_filter_oscs(lead)]
+    return []
+
+
+def routing_text(routing):
+    """The routing file's text: a line per routed target, its name then its four values."""
+    lines = []
+    for target in CV_TARGETS:
+        r = route(routing, target)
+        if r:
+            lines.append('%s %d %d %d %d\n' % (target, r[0], r[1], r[2], r[3]))
+    return ''.join(lines)
+
+
+def parse_routing(text):
+    """routing_text() read back. Raises ValueError on anything else."""
+    routing = {}
+    for line in text.split('\n'):
+        words = line.split()
+        if not words:
+            continue
+        if len(words) != 5 or words[0] not in CV_TARGETS or words[0] in routing:
+            raise ValueError('bad CV routing line: %r' % line)
+        values = [int(w) for w in words[1:]]
+        for v in values:
+            if abs(v) > CV_PCT_MAX or v % CV_PCT_STEP:
+                raise ValueError('bad CV routing value: %r' % line)
+        routing[words[0]] = values
+    return routing
 
 
 def drift_hz(tempo_bpm):
@@ -48,14 +146,15 @@ def drift_hz(tempo_bpm):
     return tempo_bpm / 60.0 / (4 * DRIFT_BARS)
 
 
-def pad_messages(p, tempo_bpm=TEMPO_BPM):
-    """Rebuild the pad synth from sound dict `p` (its 'voice' picks the builder), then set its bus effects."""
+def pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
+    """Rebuild the pad synth from sound dict `p` (its 'voice' picks the builder), then set its
+    bus effects. `routing` is the CV routing (None: no CV)."""
     if p['voice'] == 'chord':
-        return chord_pad_messages(p, tempo_bpm)
-    return drift_pad_messages(p, tempo_bpm)
+        return chord_pad_messages(p, tempo_bpm, routing)
+    return drift_pad_messages(p, tempo_bpm, routing)
 
 
-def drift_pad_messages(p, tempo_bpm=TEMPO_BPM):
+def drift_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
     """The 'unison' pad voice: the stereo pair with filter and pan drift. Its bus echo is off."""
     s = PAD_SYNTH
     messages = [
@@ -75,10 +174,9 @@ def drift_pad_messages(p, tempo_bpm=TEMPO_BPM):
     # Opposite LFO polarity on each side: the filter drift and the pan drift both
     # move the two halves of the cluster against each other.
     for osc, sign in ((OSC_L, 1), (OSC_R, -1)):
-        messages.append(dict(synth=s, osc=osc, filter_freq={
-            'const': cutoff_at_zero_volts(p['cutoff_hz']), 'note': FILTER_KEY_TRACK,
-            'eg1': p['filter_env_oct'], 'mod0': sign * p['lfo_oct'],
-            'ext0': CV_FILTER_OCT_PER_VOLT}))
+        ff = {'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct'], 'mod0': sign * p['lfo_oct']}
+        ff.update(pad_cutoff_coefs(p, routing))
+        messages.append(dict(synth=s, osc=osc, filter_freq=ff))
         messages.append(dict(synth=s, osc=osc, pan={
             'const': 0.5 - sign * p['width'] / 2, 'mod1': sign * p['pan_lfo_depth']}))
     messages += [
@@ -108,12 +206,13 @@ def echo_time_wire(echo, echo_div, tempo_bpm):
     return ',%d,,,' % min(echo_ms(echo_div, tempo_bpm), max_ms)
 
 
-def lead_messages(p, tempo_bpm=TEMPO_BPM):
-    """Rebuild the lead synth from sound dict `p`, then set its bus effects."""
+def lead_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
+    """Rebuild the lead synth from sound dict `p`, then set its bus effects. `routing` is the
+    CV routing (None: no CV)."""
     if p['voice'] == 'pair':
-        messages = pair_voice_messages(p)
+        messages = pair_voice_messages(p, routing)
     else:
-        messages = unison_lead_voice_messages(p)
+        messages = unison_lead_voice_messages(p, routing)
     for s in lead_synths(p):
         messages.append(dict(synth=s, portamento=p['glide_ms']))
         messages.append(dict(synth=s, synth_level=p['level']))
@@ -126,7 +225,7 @@ def lead_messages(p, tempo_bpm=TEMPO_BPM):
     return messages
 
 
-def pair_voice_messages(p):
+def pair_voice_messages(p, routing=None):
     """The 'pair' lead voice: LFO-detuned saws -> LPF24 on the sum -> amp envelope -> velocity soft-clip."""
     s = LEAD_SYNTH
     d = p['detune_cents'] / 1200.0
@@ -134,7 +233,7 @@ def pair_voice_messages(p):
                bp0='0,1,0,1,%d,0' % PAIR_RELEASE_MS, mod_source=PAIR_LFO)
     a = dict(saw, osc=PAIR_A, chained_osc=PAIR_B, freq={'mod0': d},
              filter_type=amy.FILTER_LPF24, resonance=p['resonance'], bp1=p['filter_env'],
-             filter_freq={'const': p['cutoff_hz'], 'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']})
+             filter_freq=lead_filter(p, routing))
     b = dict(saw, osc=PAIR_B, freq={'mod0': -d})
     return [
         dict(synth=s, num_voices=0),
@@ -153,7 +252,7 @@ def lead_synths(p):
     return (LEAD_SYNTH,) if p['voice'] == 'pair' else (LEAD_SYNTH, LEAD_R_SYNTH)
 
 
-def unison_lead_voice_messages(p):
+def unison_lead_voice_messages(p, routing=None):
     """The 'unison' lead voice: the stereo unison pair, with vibrato and optional drive.
 
     Each side is its own one-voice synth (LEAD_SYNTH left, LEAD_R_SYNTH right) with a saw
@@ -173,7 +272,7 @@ def unison_lead_voice_messages(p):
         layers=p['layers'], layer_oct=p['layer_oct'],
         bp0=p['amp_env'], bp1=p['filter_env'],
         filter_type=amy.FILTER_LPF24, resonance=p['resonance'],
-        filter_freq={'const': p['cutoff_hz'], 'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']},
+        filter_freq=lead_filter(p, routing),
         freq={'mod0': p['vibrato_oct']}, mod_source=LEAD_VIBRATO, **drive)
     for side, m in zip(sides, pair):
         m['synth'], m['osc'] = side, LEAD_SAW
@@ -201,8 +300,8 @@ def cleanup_messages():
     return [dict(synth=FIRMWARE_DRUM_SYNTH, num_voices=0)]
 
 
-def chord_pad_messages(p, tempo_bpm=TEMPO_BPM):
-    """The 'chord' pad voice: each voice a whole chord on the stereo pair. CV1 sweeps its cutoff like any pad."""
+def chord_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
+    """The 'chord' pad voice: each voice a whole chord on the stereo pair. CV reaches its cutoff like any pad's."""
     s = PAD_SYNTH
     messages = [
         dict(synth=s, num_voices=0),
@@ -212,8 +311,7 @@ def chord_pad_messages(p, tempo_bpm=TEMPO_BPM):
         s, p['copies'], p['cents'], p['width'], OSC_AMP, CHORD_VEL_SENS, chord=p['chord'],
         bp0=p['amp_env'], bp1=p['filter_env'],
         filter_type=amy.FILTER_LPF24, resonance=p['resonance'],
-        filter_freq={'const': cutoff_at_zero_volts(p['cutoff_hz']), 'note': FILTER_KEY_TRACK,
-                     'eg1': p['filter_env_oct'], 'ext0': CV_FILTER_OCT_PER_VOLT})
+        filter_freq=pad_filter(p, routing))
     for side, wave in zip(messages[-2:], p['waves']):
         side['wave'] = wave
         if wave == amy.PULSE:
@@ -226,6 +324,21 @@ def chord_pad_messages(p, tempo_bpm=TEMPO_BPM):
         dict(bus=PAD_BUS, eq=p['eq']),
     ]
     return messages
+
+
+def pad_filter(p, routing):
+    """The pad filter's coefficients: key tracking, its envelope, and the cutoff with CV."""
+    ff = {'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']}
+    ff.update(pad_cutoff_coefs(p, routing))
+    return ff
+
+
+def lead_filter(p, routing):
+    """The lead filter's coefficients: key tracking, its envelope, and the cutoff (bright as
+    designed) with CV."""
+    ff = {'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']}
+    ff.update(lead_cutoff_coefs(p, 64, routing))
+    return ff
 
 
 def tempo_messages(tempo_bpm, playing):
@@ -263,8 +376,9 @@ def cv_messages(lead_gate=CV_LEAD_GATE):
     return messages
 
 
-def program_change(channel, program, playing, tempo_bpm=TEMPO_BPM):
-    """Program `program` (0-127) on `channel` (1-16). `playing` is {'pad': .., 'lead': ..}.
+def program_change(channel, program, playing, tempo_bpm=TEMPO_BPM, routing=None):
+    """Program `program` (0-127) on `channel` (1-16). `playing` is {'pad': .., 'lead': ..};
+    `routing` the CV routing.
 
     Returns (playing, messages): the sounds now selected, and the messages that
     rebuild that part (synth and bus effects) over the preset AMY has just loaded.
@@ -275,12 +389,12 @@ def program_change(channel, program, playing, tempo_bpm=TEMPO_BPM):
         if 0 <= slot < len(PAD_BANK):
             playing = dict(playing)
             playing['pad'] = PAD_BANK[slot]
-        return playing, pad_messages(PADS[playing['pad']], tempo_bpm)
+        return playing, pad_messages(PADS[playing['pad']], tempo_bpm, routing)
     if channel == LEAD_CHANNEL:
         if 0 <= slot < len(LEAD_BANK):
             playing = dict(playing)
             playing['lead'] = LEAD_BANK[slot]
-        return playing, lead_messages(LEADS[playing['lead']], tempo_bpm)
+        return playing, lead_messages(LEADS[playing['lead']], tempo_bpm, routing)
     return playing, []
 
 
@@ -320,11 +434,12 @@ def grit_drive(value):
     return SOFT_CLIP_DRIVE + value / 127.0 * (GRIT_MAX_DRIVE - SOFT_CLIP_DRIVE)
 
 
-def cc_messages(cc, value, playing):
-    """Messages that set expression CC `cc` to `value` (0-127) on the sounds in `playing`."""
+def cc_messages(cc, value, playing, routing=None):
+    """Messages that set expression CC `cc` to `value` (0-127) on the sounds in `playing`. A
+    CV-moved CC (drift, echo, grit) takes the value with CV already added (routed_value())."""
     pad, lead = PADS[playing['pad']], LEADS[playing['lead']]
     if cc == CC_BRIGHTNESS:
-        cutoff = lead['cutoff_hz'] * 2 ** (BRIGHTNESS_OCT * centered(value))
+        cutoff = lead_cutoff_coefs(lead, value, routing)['const']
         return [dict(synth=synth, osc=osc, filter_freq={'const': cutoff})
                 for synth, osc in lead_filter_oscs(lead)]
     if cc == CC_ECHO_THROW:
@@ -346,16 +461,25 @@ def cc_messages(cc, value, playing):
     return []
 
 
-def expression_messages(ccs, playing):
-    """Re-apply every CC received so far ({cc: value}), e.g. after a program change."""
+def expression_messages(ccs, playing, routing=None, cv=(0.0, 0.0)):
+    """Re-apply every CC received so far ({cc: value}), e.g. after a program change, and every
+    CC that CV moves, at CV volts `cv` (CV1, CV2)."""
+    todo = list(ccs)
+    for target in CV_CC:
+        if route(routing, target) and CV_CC[target] not in todo:
+            todo.append(CV_CC[target])
     messages = []
-    for cc in sorted(ccs):
-        messages += cc_messages(cc, ccs[cc], playing)
+    for cc in sorted(todo):
+        if cc in CC_TARGET:
+            value = int(routed_value(cc, ccs, routing, cv) + 0.5)
+        else:
+            value = ccs[cc]
+        messages += cc_messages(cc, value, playing, routing)
     return messages
 
 
-def boot_messages(pad=PAD_SOUND, lead=LEAD_SOUND, tempo_bpm=TEMPO_BPM):
-    """Everything boot sends, in order: free the firmware's leftovers, build the synths, then
-    the bus clippers and volumes, then CV."""
-    return (cleanup_messages() + pad_messages(PADS[pad], tempo_bpm) + lead_messages(LEADS[lead], tempo_bpm)
-            + output_messages() + cv_messages())
+def boot_messages(pad=PAD_SOUND, lead=LEAD_SOUND, tempo_bpm=TEMPO_BPM, routing=None):
+    """Everything boot sends, in order: free the firmware's leftovers, build the synths (with
+    the CV routing's filter coefficients), then the bus clippers and volumes, then CV."""
+    return (cleanup_messages() + pad_messages(PADS[pad], tempo_bpm, routing)
+            + lead_messages(LEADS[lead], tempo_bpm, routing) + output_messages() + cv_messages())
