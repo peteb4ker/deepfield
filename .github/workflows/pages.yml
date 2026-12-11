@@ -28,8 +28,10 @@ jobs:
       - name: Install ffmpeg (MP3 encoding) and ALSA headers (python-rtmidi)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libasound2-dev
       - run: uv sync --dev --locked
+      # The audio renders on AMY with the fixes in bench/amy-patches/, like the tests.
+      - run: scripts/sim-engine.sh
       - name: Build the site
-        run: uv run python web/build_site.py --out _site
+        run: uv run --no-sync python web/build_site.py --out _site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

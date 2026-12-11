@@ -59,10 +59,11 @@ scripts/sim-engine.sh
 uv run --no-sync pytest
 ```
 
-Rebuilds the engine from AMY at the pinned commit with every patch in
-`bench/amy-patches/` applied, then runs the tests on it. `uv sync --dev` builds
-the unpatched commit, and a plain `uv run` re-syncs to it. CI runs the patched
-engine.
+Installs the engine built from AMY at the pinned commit with every patch in
+`bench/amy-patches/` applied, then runs the tests on it. The first run builds
+it into `build/sim-engine/` (about 30 s); later runs reinstall that build.
+`uv sync --dev` builds the unpatched commit, and a plain `uv run` re-syncs to
+it. CI, the project page's build and `scripts/push.sh` use the patched engine.
 
 | Patch | Fixes |
 |---|---|
