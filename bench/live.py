@@ -1,4 +1,4 @@
-"""Play the sketch through the Mac's audio: a score, or MIDI from a USB port (the OXI).
+"""Play the sketch through the Mac's audio: a score, or MIDI from a USB port (a sequencer).
 
 AMY's own live mode doesn't open MIDI inputs on macOS, so incoming messages are
 forwarded with mido into AMY's MIDI parser, the same path the MIDI jack uses.
@@ -22,7 +22,7 @@ def forward(message, sim):
 def choose_port(names, wanted=None):
     """The port whose name contains `wanted` (case-insensitive), else the first one."""
     if not names:
-        raise SystemExit('No MIDI input ports. Plug the OXI in over USB, or play a score with --score.')
+        raise SystemExit('No MIDI input ports. Plug a sequencer in over USB, or play a score with --score.')
     if wanted:
         for name in names:
             if wanted.lower() in name.lower():

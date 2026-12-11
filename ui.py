@@ -27,7 +27,7 @@
 # burn-in: nothing lit stays put); the first touch only wakes it. The encoder's LED
 # shows the part color while the knob is in use, flashes purple on a load and blinks red
 # near CPU overload; otherwise it's dark.
-# Nothing here is needed to play: the OXI and CV work the same with no panel fitted.
+# Nothing here is needed to play: MIDI and CV work the same with no panel fitted.
 import math
 
 W = H = 128
@@ -340,7 +340,7 @@ class Panel:
         return False
 
     def _settle(self, state):
-        """Focus on an item that's gone (drift after the OXI loads Dub) goes back to PAD."""
+        """Focus on an item that's gone (drift after a program change loads Dub) goes back to PAD."""
         if self.focus not in focus_ring(state):
             self.focus = 'pad'
             self.editing = False

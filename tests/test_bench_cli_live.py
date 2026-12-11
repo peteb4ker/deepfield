@@ -21,9 +21,9 @@ def test_parse_args():
 
 
 def test_ports_command(monkeypatch, capsys):
-    monkeypatch.setattr(live, 'input_ports', lambda: ['OXI One', 'IAC Bus'])
+    monkeypatch.setattr(live, 'input_ports', lambda: ['USB Sequencer', 'IAC Bus'])
     cli.main(['ports'])
-    assert capsys.readouterr().out.splitlines() == ['OXI One', 'IAC Bus']
+    assert capsys.readouterr().out.splitlines() == ['USB Sequencer', 'IAC Bus']
 
 
 @pytest.mark.skipif(not available(), reason='AMY engine not built')
@@ -42,10 +42,10 @@ def test_audition_command_plays_dub_the_stab_pattern(tmp_path, capsys):
 
 
 def test_choose_port():
-    assert live.choose_port(['IAC Bus', 'OXI One MKII'], 'oxi') == 'OXI One MKII'
-    assert live.choose_port(['IAC Bus', 'OXI One'], None) == 'IAC Bus'
+    assert live.choose_port(['IAC Bus', 'USB Sequencer MKII'], 'sequencer') == 'USB Sequencer MKII'
+    assert live.choose_port(['IAC Bus', 'USB Sequencer'], None) == 'IAC Bus'
     with pytest.raises(SystemExit, match='No MIDI input matching'):
-        live.choose_port(['IAC Bus'], 'oxi')
+        live.choose_port(['IAC Bus'], 'sequencer')
     with pytest.raises(SystemExit, match='No MIDI input ports'):
         live.choose_port([], None)
 
@@ -83,7 +83,7 @@ def test_live_plays_a_score(monkeypatch, capsys, name):
 def test_live_listens_to_midi_until_interrupted(monkeypatch, capsys):
     import mido
     monkeypatch.setattr(live, 'Sim', FakeSim)
-    monkeypatch.setattr(live, 'input_ports', lambda: ['OXI One'])
+    monkeypatch.setattr(live, 'input_ports', lambda: ['USB Sequencer'])
     opened = {}
 
     class Port:
@@ -104,8 +104,8 @@ def test_live_listens_to_midi_until_interrupted(monkeypatch, capsys):
     s = live.run('sketch.py', sleep=sleep)
     s.midi = lambda data: opened.setdefault('got', data)
     opened['callback'](mido.Message('note_on', channel=1, note=72, velocity=100))
-    assert opened['name'] == 'OXI One' and opened['closed'] and opened['got'] == [0x91, 72, 100]
-    assert 'Listening on MIDI input: OXI One' in capsys.readouterr().out
+    assert opened['name'] == 'USB Sequencer' and opened['closed'] and opened['got'] == [0x91, 72, 100]
+    assert 'Listening on MIDI input: USB Sequencer' in capsys.readouterr().out
 
 
 @pytest.mark.skipif(not available(), reason='AMY engine not built')

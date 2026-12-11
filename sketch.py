@@ -1,5 +1,5 @@
 # AMYboard sketch v0.37: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
-# locked to the OXI's MIDI clock. Two parts, never more.
+# locked to the sequencer's MIDI clock. Two parts, never more.
 #
 # Each voice uses two saw oscillators, one panned left and one right. Each osc
 # carries half of a unison cluster on an interleaved detune grid, so both
@@ -12,13 +12,13 @@
 # saws into one filter and a velocity-driven soft-clip.
 #
 # Sounds are data: PADS and LEADS below. PAD_SOUND / LEAD_SOUND pick which one
-# boots, a program change from the OXI picks from PAD_BANK / LEAD_BANK, and
+# boots, a program change from the sequencer picks from PAD_BANK / LEAD_BANK, and
 # CCs 74-77 move them (brightness, echo throw, pad movement, grit). The front
 # panel (ui.py) shows it all and lets the knob do the same; it's optional.
 # The pad bank holds two kinds of pad voice: the drifting unison pads (Glow,
 # Abyss) and the chord stabs Dub, Pluck and Organ ('chord' voice), which play a whole
 # chord from each note as unison groups on the stereo pair. A stab replaces the pad.
-# The sketch follows MIDI clock: echo times and the pad's drift follow the OXI's tempo.
+# The sketch follows MIDI clock: echo times and the pad's drift follow the sequencer's tempo.
 #
 # Layout: constants and sound banks first; then builders that turn a sound dict
 # into a list of amy.send() keyword dicts (no side effects, so tests/ can check
@@ -49,7 +49,7 @@ LEAD_SOUND = 'hook'       # any key of LEADS
 SOFT_CLIP_DRIVE = 0.7     # gain into the clipper. Higher = louder and more saturated; 0 = clipper off
 OUTPUT_VOLUME = 3.4       # per-bus mixdown gain, 0-11: a 6-note chord plus the lead peaks near -1 dBFS. Trim at the mixer.
 TEMPO_BPM = 124           # the tempo until MIDI clock arrives (and with CLOCK_FOLLOW off)
-CLOCK_FOLLOW = True       # follow the OXI's MIDI clock: echo times and pad drift track its tempo
+CLOCK_FOLLOW = True       # follow the sequencer's MIDI clock: echo times and pad drift track its tempo
 DRIFT_BARS = 8            # the pad's filter and pan drift: one cycle per this many bars
 PAN_DRIFT_PHASE = 0.25    # pan drift starts a quarter cycle after the filter drift, so they don't move in step
 TEMPO_RANGE = (60, 200)   # BPM; a clock reading outside this is ignored
@@ -59,7 +59,7 @@ TEMPO_RANGE = (60, 200)   # BPM; a clock reading outside this is ignored
 # least-squares line through those samples gives the rate. A late timer call (GC) still gives a
 # true (time, ticks) pair, so on the board it beat timestamping each clock byte in a callback:
 # over 1 s, worst 0.6 BPM off versus 9-20 for the callbacks (board trace, 2026-12-10).
-SEQ_TICKS_PER_BEAT = 48   # the sequencer's ticks per beat, on either clock (board, 2026-12-10: OXI 136 read 130 at 50)
+SEQ_TICKS_PER_BEAT = 48   # the sequencer's ticks per beat, on either clock (board, 2026-12-10: the test rig's OXI at 136 read 130 at 50)
 TEMPO_WINDOW_MS = 3000    # the fit spans at most this long: longer is steadier (at 2 s, 180 BPM wandered ±0.7)
 TEMPO_FIRST_MS = 1000     # a fresh fit (after boot, Start or a tempo jump) is shown once it spans this (0.75 s could land 1 BPM off)
 TEMPO_HYSTERESIS_X10 = 7  # tenths of a BPM: the shown tempo moves once the fit is this far from it
@@ -212,7 +212,7 @@ LEAD_BANK = ('saw', 'hook', 'sirens')
 PAD_CHANNEL, LEAD_CHANNEL = 1, 2
 FIRST_PROGRAM = 1         # the program number that picks a bank's first sound
 
-# ---- Expression CCs (from the OXI on ch 1 or 2) ----
+# ---- Expression CCs (from the sequencer on ch 1 or 2) ----
 # The same CC does the same job on every patch, and a program change keeps where it was left.
 # Until a CC arrives, every patch plays as designed.
 CC_BRIGHTNESS = 74        # lead filter cutoff: 0 = BRIGHTNESS_OCT down, 64 = as designed, 127 = BRIGHTNESS_OCT up
@@ -820,7 +820,7 @@ def follow_tempo(reading):
 
 
 def follow_clock():
-    """Start at TEMPO_BPM, then follow the OXI's MIDI clock (tempo, start and stop)."""
+    """Start at TEMPO_BPM, then follow the sequencer's MIDI clock (tempo, start and stop)."""
     try:
         import tulip
         tulip.seq_bpm(TEMPO_BPM)
@@ -976,7 +976,7 @@ def show_strips(display, hw):
     header's MIDI light and the hopping creature made nearly every redraw a full 8 KB: ~180 ms
     on the 400 kHz bus the knob shares, and the knob's reads waited behind it (board,
     2026-12-10: 35 ms a timer call reading the knob, the timer busy 99% of the time while the
-    OXI played). Same picture; the transfer still runs on the firmware's background I2C task."""
+    sequencer played). Same picture; the transfer still runs on the firmware's background I2C task."""
     if display._bg:
         import tulip
         err = tulip.i2c_bg_errors()
@@ -1206,7 +1206,7 @@ def listen_for_overload():
 
 def collect_garbage():
     """Collect now if the heap is nearly full (or a collection was asked for) and nothing
-    changed since the last check: no program change, no expression CC, from the OXI or the
+    changed since the last check: no program change, no expression CC, from the sequencer or the
     knob. Changes come in runs (a sweep, a pattern change), so a quiet ~5 s is a fair bet
     that the next ~300 ms will be quiet too."""
     seen = gc_seen
@@ -1226,9 +1226,9 @@ def collect_garbage():
 
 def service(_timer=None):
     """Every PANEL_PERIOD_MS: follow the clock's tempo, and run the panel. Off the sequencer,
-    so the panel keeps working while the OXI is stopped (its Stop stops our sequencer)."""
+    so the panel keeps working while the sequencer is stopped (its Stop stops ours)."""
     if push_quiet[0]:
-        return     # while the OXI plays, the panel's redraws starve the USB link and a push times out
+        return     # while the sequencer plays, the panel's redraws starve the USB link and a push times out
     service_calls[0] += 1
     try:
         clock_sample(amy.sequencer_ticks(), now_ms())     # read together: a late call is still a true pair
