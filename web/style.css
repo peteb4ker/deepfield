@@ -1,0 +1,220 @@
+/* deepfield project page. The palette is the patch book's (patch-book theme.py). */
+:root {
+  --paper: #F5F0E6;
+  --card: #FFFDF8;
+  --ink: #1C2B3A;
+  --ink-2: #263A4D;
+  --soft: #8A8070;
+  --rule: #D8CFBF;
+  --on-ink: #C9C2B5;
+  --gold: #E9B44C;
+  --pad: #E4572E;
+  --lead: #2A9D8F;
+  --stab: #6C4F8C;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--pad); }
+code { font: 0.88em var(--mono); background: rgba(28, 43, 58, 0.07); padding: 0.05em 0.3em; border-radius: 3px; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
+
+/* ---- Hero ---- */
+.hero {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 72px 0 80px;
+  position: relative;
+  overflow: hidden;
+}
+.hero::after {           /* a faint scan of the OLED's 8-row strips */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 8px);
+  pointer-events: none;
+}
+.hero-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 56px; align-items: center; position: relative; z-index: 1; }
+.eyebrow {
+  font: 600 12px/1 var(--mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin: 0 0 20px;
+}
+.hero h1 {
+  font: 800 clamp(56px, 9vw, 112px)/0.9 var(--sans);
+  letter-spacing: -0.045em;
+  margin: 0 0 24px;
+}
+.lede { font-size: 19px; line-height: 1.6; color: var(--on-ink); max-width: 34em; margin: 0 0 32px; }
+.lede code { background: rgba(255, 255, 255, 0.08); color: var(--paper); }
+.lede a:hover { color: var(--gold); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.button {
+  display: inline-block;
+  padding: 12px 20px;
+  border: 1px solid rgba(245, 240, 230, 0.35);
+  border-radius: 999px;
+  font: 600 14px/1 var(--sans);
+  text-decoration: none;
+  color: var(--paper);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.button:hover { border-color: var(--gold); color: var(--gold); }
+.button.primary { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+.button.primary:hover { background: transparent; color: var(--gold); }
+
+.bezel {
+  justify-self: end;
+  background: #0B1118;
+  padding: 22px;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 30px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.bezel img { display: block; width: min(384px, 100%); height: auto; image-rendering: pixelated; border-radius: 4px; }
+
+/* ---- Sections ---- */
+main > section, .band { padding: 80px 0; }
+.band { background: var(--ink); color: var(--paper); }
+.band .section-note { color: var(--on-ink); }
+.band a:hover { color: var(--gold); }
+.band code { background: rgba(255, 255, 255, 0.08); }
+.section-title {
+  font: 800 clamp(30px, 4vw, 44px)/1.05 var(--sans);
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+}
+.section-note { color: var(--soft); max-width: 46em; margin: 0 0 40px; }
+
+/* ---- Patches ---- */
+.group { margin-top: 48px; }
+.group-title {
+  font: 600 12px/1 var(--mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.group-title::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.group-title.pad { color: var(--pad); }
+.group-title.stab { color: var(--stab); }
+.group-title.lead { color: var(--lead); }
+.group-note { color: var(--soft); font-size: 14px; margin: 0 0 18px; }
+.patches { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+
+.patch {
+  --accent: var(--pad);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+  border-radius: 10px;
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.patch.stab { --accent: var(--stab); }
+.patch.lead { --accent: var(--lead); }
+.patch header { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "tag tag" "name refs"; align-items: baseline; row-gap: 4px; }
+.patch .tag { grid-area: tag; font: 600 11px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.patch h3 { grid-area: name; margin: 0; font: 800 28px/1.1 var(--sans); letter-spacing: -0.03em; }
+.patch .refs { grid-area: refs; margin: 0; font-size: 12px; font-style: italic; color: var(--soft); text-align: right; }
+.patch .character { margin: 0; font-size: 14px; line-height: 1.55; color: #3A4652; }
+
+.play {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 64px;
+  padding: 10px 52px 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--accent);
+  cursor: pointer;
+}
+.play svg { display: block; width: 100%; height: 100%; }
+.play path { fill: currentColor; opacity: 0.85; }
+.play::before {               /* the play triangle */
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  translate: 0 -50%;
+  border-style: solid;
+  border-width: 9px 0 9px 15px;
+  border-color: transparent transparent transparent var(--paper);
+}
+.play.playing::before { border-width: 0; width: 14px; height: 18px; border-left: 5px solid var(--paper); border-right: 5px solid var(--paper); }
+.play.playing path { animation: pulse 1.2s ease-in-out infinite; }
+.play .time { position: absolute; left: 14px; bottom: 4px; font: 10px/1 var(--mono); color: var(--on-ink); opacity: 0.7; }
+.play:hover path { opacity: 1; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
+/* ---- Panel screens ---- */
+.screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 24px; }
+.screens figure { margin: 0; }
+.screens img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  background: #0B1118;
+  padding: 10px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.screens figcaption { margin-top: 10px; font-size: 13px; line-height: 1.45; color: var(--on-ink); }
+
+/* ---- Controls ---- */
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); }
+.controls { width: 100%; border-collapse: collapse; font-size: 14px; }
+.controls th, .controls td { text-align: left; vertical-align: top; padding: 12px 16px; border-top: 1px solid var(--rule); }
+.controls thead th { border-top: 0; font: 600 11px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); background: var(--paper); }
+.controls tbody th { font: 600 13px/1.4 var(--mono); white-space: nowrap; }
+.controls .target { font-weight: 600; color: var(--pad); min-width: 10em; }
+
+/* ---- Getting started and docs ---- */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+pre {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  background: #0B1118;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+pre code { background: none; padding: 0; color: var(--gold); font-size: 14px; }
+.docs { list-style: none; margin: 0; padding: 0; }
+.docs li { padding: 12px 0; border-top: 1px solid rgba(245, 240, 230, 0.12); display: grid; gap: 2px; }
+.docs li a { font-weight: 700; text-decoration: none; }
+.docs li span { font-size: 13px; color: var(--on-ink); }
+
+.footer { padding: 32px 0 48px; font-size: 13px; color: var(--soft); }
+.footer p { margin: 4px 0; }
+
+@media (max-width: 860px) {
+  .hero { padding: 48px 0 56px; }
+  .hero-grid, .two-col { grid-template-columns: 1fr; gap: 40px; }
+  .bezel { justify-self: start; }
+  main > section, .band { padding: 56px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .play.playing path { animation: none; }
+}

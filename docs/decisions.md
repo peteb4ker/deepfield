@@ -82,4 +82,6 @@ The panel's behavior in full is in [control-map](control-map.md).
 
 | Since | Decision |
 |---|---|
+| 2026-12-10 | **A sound-first project page on GitHub Pages**, rebuilt by Actions on every push to `main` and generated entirely from the code and docs: a simulator render of every patch, the panel screens drawn by `ui.py`, the bank, the controls, the patch book PDF and links to the docs. |
+| 2026-12-10 | **Every push and pull request runs the full test suite** in GitHub Actions. |
 | 2026-12-10 | **Public on GitHub as `deepfield`, MIT licensed**, with commits under the GitHub noreply address. The docs hold facts, decisions and open work: no names, quotes or opinions ([project-docs skill](../.claude/skills/project-docs/SKILL.md)). |

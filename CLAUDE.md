@@ -49,9 +49,13 @@ them here.
 - **Tests:** `uv run pytest` runs everything off the board. `tests/` covers
   `sketch.py` (builders, bank ranges, boot order, and a MicroPython compile
   check with `mpy-cross`), and `tests/test_sim.py` plays it on the simulator.
-  The patch-book and project-docs skills have their own suites. Tests check
+  The patch-book and project-docs skills and the project page (`web/`) have
+  their own suites. GitHub Actions runs everything on every push and PR. Tests check
   that the sketch builds and sends what it means to; only the user's ear
   decides how it should sound.
+- **Project page:** <https://peteb4ker.github.io/deepfield/>, built by `web/build_site.py` and deployed by
+  Actions from `main`. It's generated from the code and docs, so change
+  those, never the page.
 - Only one program can hold the serial port. If mpremote hangs, something else
   (screen, the web editor) has it.
 - The user is often playing while we work. Don't play test notes or reboot the

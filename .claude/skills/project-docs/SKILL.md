@@ -31,6 +31,13 @@ Each fact has exactly one home. Other files link to it instead of repeating it.
 
 A new doc needs a row here and in the checker's `DOCS` before it's written.
 
+The [project page](https://peteb4ker.github.io/deepfield/) (`web/build_site.py`)
+is generated from the code and these docs and holds nothing of its own: its
+bank and controls come from the tables below, its intro and commands from
+`README.md`, and its docs index from each doc's title and first scope
+sentence. Write that first sentence so it stands alone. To change the page,
+change the doc.
+
 ## What goes in
 
 Every sentence is one of these:

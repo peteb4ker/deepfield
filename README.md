@@ -7,6 +7,8 @@ board's MicroPython and the [AMY](https://github.com/shorepine/amy) synth
 engine, played over MIDI from a sequencer (built around the OXI One MKII) with
 two CV inputs for expression.
 
+**Hear every patch on the [project page](https://peteb4ker.github.io/deepfield/).**
+
 ## What it does
 
 - **Two parts:** a pad on MIDI channel 1 and a lead on channel 2. Every voice is
@@ -81,6 +83,8 @@ rewrites `sketch.py`.
 | `board/sketch.py` | The loader the firmware imports; it never fails, and falls back to the last good sketch |
 | `scripts/push.sh` | Deploys to the board |
 | `bench/` | The desktop simulator, auditions and panel benchmarks |
+| `web/` | Builds the [project page](https://peteb4ker.github.io/deepfield/) from the code and docs |
+| `.github/workflows/` | Tests on every push and pull request; the project page deploys from `main` |
 | `tests/` | The test suite |
 | `docs/` | The control map, architecture, hardware, the bank, verified AMY and firmware facts, and decisions |
 | `CHANGELOG.md` | What changed in each version |
