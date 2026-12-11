@@ -25,7 +25,7 @@ reportlab is a dev dependency in `pyproject.toml`; `uv run` installs it.
 | Page | Source |
 |---|---|
 | Cover | Version from the `sketch.py` header; git short hash; boot sounds from `PAD_SOUND` / `LEAD_SOUND`. |
-| One page per patch | Every key of `PADS` and `LEADS` in `sketch.py`. Dub (a pad with `voice='chord'`) has no drift LFOs, so its Movement panel reads "static". The comment above each key is the blurb. PC and references come from the "In the bank" table in `docs/patches.md`, matched by name. |
+| One page per patch | Every key of `PADS` and `LEADS` in `sketch.py`. Dub (a pad with `voice='chord'`) has no drift LFOs, so its Movement panel reads "static". The comment above each key is the blurb. The PC comes from the "In the bank" table in `docs/patches.md`, matched by name. |
 | On the drawing board | The "Ideas" table in `docs/patches.md`: rows with no matching key in the sketch. |
 | Live controls | The "MIDI and CV" table in `docs/control-map.md`. |
 

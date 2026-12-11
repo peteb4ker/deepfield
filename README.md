@@ -2,10 +2,15 @@
 
 A stereo poly voice for the [AMYboard](https://github.com/shorepine/tulipcc/tree/main/docs/amyboard)
 Eurorack module, built for melodic techno and deep house: wide, slowly moving
-**pads**, singing **leads** and deep-house **chord stabs**. It runs on the
+**pads**, singing **leads** and deep-house **chord stabs**. The AMYboard can be
+configured almost without limit; deepfield makes those choices up front, in
+code, and leaves a small bank of opinionated patches and a handful of controls,
+so there are no menus to dive into while playing. It runs on the
 board's MicroPython and the [AMY](https://github.com/shorepine/amy) synth
 engine, played over MIDI from a sequencer (built around the OXI One MKII) with
 two CV inputs for expression.
+
+**Hear every patch on the [project page](https://peteb4ker.github.io/deepfield/).**
 
 ## What it does
 
@@ -81,6 +86,8 @@ rewrites `sketch.py`.
 | `board/sketch.py` | The loader the firmware imports; it never fails, and falls back to the last good sketch |
 | `scripts/push.sh` | Deploys to the board |
 | `bench/` | The desktop simulator, auditions and panel benchmarks |
+| `web/` | Builds the [project page](https://peteb4ker.github.io/deepfield/) from the code and docs |
+| `.github/workflows/` | Tests on every push and pull request; the project page deploys from `main` |
 | `tests/` | The test suite |
 | `docs/` | The control map, architecture, hardware, the bank, verified AMY and firmware facts, and decisions |
 | `CHANGELOG.md` | What changed in each version |

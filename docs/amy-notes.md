@@ -146,6 +146,13 @@ and 0.91), measured by changing the sound data in memory
 - `amy.set_cv_from_osc(0, osc)` drives `ext0` from an oscillator's output, read
   as volts. A sine at 0.0001 Hz with `phase=0.25` holds +`amp` volts; a pulse at
   duty 0.99 reads −`amp`, and a saw starts mid-ramp. [sim AMY 9cdf615]
+- **An osc's portamento history starts uninitialized.** Nothing sets
+  `msynth->last_logfreq` before the osc's first rendered block, so with
+  `portamento` set that block glides from whatever the allocation held. The
+  first note on each gliding osc after it is allocated is affected. Upstream
+  `main` still has it. The simulator builds AMY with a one-line fix
+  (`bench/amy-patches/`); the firmware doesn't have it. [source AMY 9cdf615]
+  [sim AMY 9cdf615]
 
 ## Effects, levels and dynamics
 

@@ -15,7 +15,6 @@ class Patch:
     name: str
     blurb: str = ''
     pc: str = '-'
-    refs: str = ''
     voices: int = 1
     glide: float = 0
     level: float = 1.0
@@ -80,7 +79,7 @@ def _pan(st):
 
 
 def build_patch(kind, key, messages, blurb='', plan=None, cv_center_v=2.5, cutoff_hz=1000, right_synth=None):
-    """A Patch from the messages that build it. `plan` adds name, PC and references.
+    """A Patch from the messages that build it. `plan` adds name and PC.
 
     `right_synth`: the synth that carries the right side when a part is split into one synth
     per stereo side (the sketch's unison lead, LEAD_R_SYNTH). Each side is then a saw at osc 0
@@ -102,7 +101,7 @@ def build_patch(kind, key, messages, blurb='', plan=None, cv_center_v=2.5, cutof
     entry = (plan or {}).get(key.lower(), {})
     return Patch(
         kind=kind, key=key, name=entry.get('name', key.title()), blurb=blurb,
-        pc=entry.get('pc', '-'), refs=entry.get('refs', ''),
+        pc=entry.get('pc', '-'),
         voices=params.get('num_voices', 1), glide=params.get('portamento', 0),
         level=params.get('synth_level', 1.0), wave=str(left.get('wave', 'SAW_DOWN')),
         unison=[left.get('unison', [1]), right.get('unison', [1])],
@@ -136,7 +135,7 @@ def _build_pair_patch(kind, key, oscs, params, fx, blurb, plan, cutoff_hz):
     entry = (plan or {}).get(key.lower(), {})
     return Patch(
         kind=kind, key=key, name=entry.get('name', key.title()), blurb=blurb,
-        pc=entry.get('pc', '-'), refs=entry.get('refs', ''), voice='pair',
+        pc=entry.get('pc', '-'), voice='pair',
         voices=params.get('num_voices', 1), glide=params.get('portamento', 0),
         level=params.get('synth_level', 1.0), wave=str(a.get('wave', 'SAW_DOWN')),
         unison=[[1, 0, swing], [1, 0, -swing]] if b else [[1, 0, swing]],

@@ -10,6 +10,7 @@ How each decision works in detail lives in the linked docs.
 
 | Since | Decision |
 |---|---|
+| 2026-12-10 | **A small bank of opinionated, musical patches, decided at build time.** The AMYboard can be configured almost without limit; deepfield fixes those choices in `sketch.py` so that playing needs no menus and no long parameter lists: pick a patch, play it, and shape it with a handful of controls. A new option becomes a build-time choice, not a live parameter or a panel menu. |
 | 2026-11-28 | **The AMYboard plays stereo poly parts: pads, leads and chord stabs.** Bass and mono plucks come from other modules in the case. |
 | 2026-12-09 | **At most two parts: a pad on ch 1 and a lead on ch 2.** Chord stabs live in the pad bank, so picking one replaces the pad. |
 | 2026-11-28 | **The repo owns `sketch.py`.** AMYboard Online never writes to the board. |
@@ -18,7 +19,7 @@ How each decision works in detail lives in the linked docs.
 
 | Since | Decision |
 |---|---|
-| 2026-11-28 | **The sound target and references are in [sound](sound.md).** |
+| 2026-11-28 | **The sound target and design rules are in [sound](sound.md).** Patches and docs name no artists or tracks as references. |
 | 2026-11-28 | **Stereo first.** Mono compatibility isn't a design constraint: the two sides are detuned and modulated against each other freely. Sirens is the exception: mono at the source, stereo from its echo and reverb. |
 | 2026-11-28 | **Partial velocity sensitivity:** pad 0.2, lead 0.25, chord stabs 0.3. |
 | 2026-12-02 | **Patches in a bank play at the same loudness** (K-weighted, measured in the simulator). Trims go in each patch's `level`. |
@@ -82,4 +83,6 @@ The panel's behavior in full is in [control-map](control-map.md).
 
 | Since | Decision |
 |---|---|
+| 2026-12-10 | **A sound-first project page on GitHub Pages**, rebuilt by Actions on every push to `main` and generated entirely from the code and docs: a simulator render of every patch, the panel screens drawn by `ui.py`, the bank, the controls, the patch book PDF and links to the docs. |
+| 2026-12-10 | **Every push and pull request runs the full test suite** in GitHub Actions. |
 | 2026-12-10 | **Public on GitHub as `deepfield`, MIT licensed**, with commits under the GitHub noreply address. The docs hold facts, decisions and open work: no names, quotes or opinions ([project-docs skill](../.claude/skills/project-docs/SKILL.md)). |

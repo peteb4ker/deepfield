@@ -5,12 +5,12 @@ from patchbook.textutil import clean, fmt_hz, nums, wrap
 
 
 @pytest.mark.parametrize('raw,expected', [
-    ('[Lane 8](sound.md) and **Abyss**', 'Lane 8 and Abyss'),
+    ('[Sound](sound.md) and **Abyss**', 'Sound and Abyss'),
     ('`stereo_unison()`', 'stereo_unison()'),
     ('380 → 900 Hz ≈ 2 oct, −12 dB', '380 -> 900 Hz ~ 2 oct, -12 dB'),
     ('“quoted” ’n‘ – dash — break…', '"quoted" \'n\' - dash  -  break...'),
     ('≥ 1, ≤ 2', '>= 1, <= 2'),
-    ('Böhmer ±18 · ×', 'Böhmer ±18 · ×'),   # cp1252 has these
+    ('Größe ±18 · ×', 'Größe ±18 · ×'),   # cp1252 has these
     ('日本', '??'),                           # it doesn't have these
     (42, '42'),
 ])

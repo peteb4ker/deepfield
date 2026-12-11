@@ -7,8 +7,8 @@ tagged `[sim ...]`.
 `bench/` runs `sketch.py` unmodified on the desktop build of AMY, pinned to
 AMY 1.2.211 (`9cdf615`), the commit the firmware build uses. It's the same C
 code as the board's, with the same 256-sample blocks at 44.1 kHz (about 172 a
-second). It runs much faster than real time and gives the same result every
-run. Firmware-only modules (`amyboard`, `midi`, ...) are stubbed out, and the
+second). It runs much faster than real time. With the patches in
+`bench/amy-patches/` applied it gives the same result every run. Firmware-only modules (`amyboard`, `midi`, ...) are stubbed out, and the
 real `amy` module drives the engine.
 
 ## Commands
@@ -53,6 +53,20 @@ its allocation figures understate MicroPython's. For the board's numbers, run
 `uv run mpremote resume run bench/panel_board.py` beside the live sketch: it
 pauses the panel's timer, makes the calls itself with the collector off, and
 prints bytes and microseconds per call. It plays nothing.
+
+```bash
+scripts/sim-engine.sh
+uv run --no-sync pytest
+```
+
+Rebuilds the engine from AMY at the pinned commit with every patch in
+`bench/amy-patches/` applied, then runs the tests on it. `uv sync --dev` builds
+the unpatched commit, and a plain `uv run` re-syncs to it. CI runs the patched
+engine.
+
+| Patch | Fixes |
+|---|---|
+| `0001-init-portamento-history.patch` | A gliding osc's first block read uninitialized memory, so simulator results changed from run to run on Linux |
 
 The simulator's tests are in `tests/test_sim.py`, part of `uv run pytest`. They
 hold every pad and lead pair under −0.5 dBFS and check the bank's loudness

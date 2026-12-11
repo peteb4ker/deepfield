@@ -52,7 +52,7 @@ def test_md_tables_tracks_sections_and_skips_separators():
 def test_patch_plan(mini_repo):
     plan = sources.patch_plan((mini_repo / 'docs' / 'patches.md').read_text())
     assert set(plan) == {'warm', 'cold', 'glass', 'zap', 'drone'}
-    assert plan['warm'] == dict(kind='pad', pc='0', name='Warm', refs='Lane 8', recipe='Saws.')
+    assert plan['warm'] == dict(kind='pad', pc='0', name='Warm', recipe='Saws, see sound.')
     assert plan['cold']['recipe'] == 'Darker -> slower.'
     assert plan['zap']['kind'] == 'lead'
     assert plan['glass']['pc'] == '-'

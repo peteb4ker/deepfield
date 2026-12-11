@@ -13,6 +13,8 @@ in [control-map](control-map.md).
 | `board/sketch.py` | The loader the firmware imports as `/user/current/sketch.py`. It never raises |
 | `scripts/push.sh` | Tests, compiles, installs and checks a new version on the board |
 | `bench/` | The desk simulator, audition scores, panel benchmarks and board measurement scripts ([simulator](simulator.md)) |
+| `web/build_site.py` | Builds the project page from the code and docs: simulator renders of each patch, the panel screens, the bank, controls and docs index, and the patch book |
+| `.github/workflows/` | `test.yml` runs `uv run pytest` on every push and pull request; `pages.yml` builds the project page on pull requests and deploys it from `main` |
 
 ## Layers in `sketch.py`
 

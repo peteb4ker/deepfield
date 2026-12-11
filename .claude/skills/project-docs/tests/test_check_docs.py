@@ -13,7 +13,7 @@ GOOD = {
     'docs/amy-notes.md': '# AMY notes\n\nVerified facts.\n\n## Voices\n\n- A fact. [board 2026-12-10]\n  More of it.\n\nA paragraph. [sim AMY 9cdf615]\n\n| A | B |\n|---|---|\n| 1 | 2 |\n',
     'docs/board-notes.md': '# Board notes\n\nVerified facts.\n\n## Timers\n\n- A fact. [source tulipcc f80b9c8d]\n',
     'docs/decisions.md': '# Decisions\n\nIn force.\n\n## Sound\n\n| Since | Decision |\n|---|---|\n| 2026-12-10 | **Stereo first.** |\n',
-    'docs/patches.md': '# Patches\n\nThe bank.\n\n## In the bank\n\n| Part | PC | Name | Voice | Aiming at | Character |\n|---|---|---|---|---|---|\n| Pad | 1 | Glow | unison | x | y |\n\n## Ideas\n\n| Part | Name | Aiming at | Recipe |\n|---|---|---|---|\n| Pad | Air | x | y |\n',
+    'docs/patches.md': '# Patches\n\nThe bank.\n\n## In the bank\n\n| Part | PC | Name | Voice | Character |\n|---|---|---|---|---|\n| Pad | 1 | Glow | unison | y |\n\n## Ideas\n\n| Part | Name | Recipe |\n|---|---|---|\n| Pad | Air | y |\n',
     'docs/control-map.md': '# Control map\n\nThe interface. See [patches](patches.md).\n\n## MIDI and CV\n\n| Input | Target | Range / behavior |\n|---|---|---|\n| CV1 | Pad cutoff | 0.8 oct/V |\n',
 }
 

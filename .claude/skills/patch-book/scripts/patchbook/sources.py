@@ -55,16 +55,16 @@ _KINDS = {'pad': 'pad', 'lead': 'lead', 'chord stab': 'stab', 'stab': 'stab'}
 def patch_plan(text):
     """docs/patches.md -> {lower name: entry} from "In the bank" and "Ideas".
 
-    In the bank: | Part | PC | Name | Voice | Aiming at | Character |
-    Ideas:       | Part | Name | Aiming at | Recipe |
+    In the bank: | Part | PC | Name | Voice | Character |
+    Ideas:       | Part | Name | Recipe |
     """
     plan = {}
     for section, cells in md_tables(text):
         heading = section.lower()
-        if heading.startswith('in the bank') and len(cells) == 6 and cells[0] != 'Part':
-            part, pc, name, _voice, refs, recipe = cells
-        elif heading.startswith('ideas') and len(cells) == 4 and cells[0] != 'Part':
-            part, name, refs, recipe = cells
+        if heading.startswith('in the bank') and len(cells) == 5 and cells[0] != 'Part':
+            part, pc, name, _voice, recipe = cells
+        elif heading.startswith('ideas') and len(cells) == 3 and cells[0] != 'Part':
+            part, name, recipe = cells
             pc = '-'
         else:
             continue
@@ -72,7 +72,7 @@ def patch_plan(text):
         if not kind:
             continue
         name = clean(name).strip()
-        plan[name.lower()] = dict(kind=kind, pc=pc, name=name, refs=clean(refs), recipe=clean(recipe))
+        plan[name.lower()] = dict(kind=kind, pc=pc, name=name, recipe=clean(recipe))
     return plan
 
 
