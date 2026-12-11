@@ -19,7 +19,7 @@ How each decision works in detail lives in the linked docs.
 
 | Since | Decision |
 |---|---|
-| 2026-11-28 | **The sound target and references are in [sound](sound.md).** |
+| 2026-11-28 | **The sound target and design rules are in [sound](sound.md).** Patches and docs name no artists or tracks as references. |
 | 2026-11-28 | **Stereo first.** Mono compatibility isn't a design constraint: the two sides are detuned and modulated against each other freely. Sirens is the exception: mono at the source, stereo from its echo and reverb. |
 | 2026-11-28 | **Partial velocity sensitivity:** pad 0.2, lead 0.25, chord stabs 0.3. |
 | 2026-12-02 | **Patches in a bank play at the same loudness** (K-weighted, measured in the simulator). Trims go in each patch's `level`. |

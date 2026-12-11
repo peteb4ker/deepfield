@@ -79,7 +79,7 @@ def _pan(st):
 
 
 def build_patch(kind, key, messages, blurb='', plan=None, cv_center_v=2.5, cutoff_hz=1000, right_synth=None):
-    """A Patch from the messages that build it. `plan` adds name, PC and references.
+    """A Patch from the messages that build it. `plan` adds name and PC.
 
     `right_synth`: the synth that carries the right side when a part is split into one synth
     per stereo side (the sketch's unison lead, LEAD_R_SYNTH). Each side is then a saw at osc 0

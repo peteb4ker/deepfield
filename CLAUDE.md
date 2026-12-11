@@ -121,7 +121,7 @@ The user's sign-off on a choice is recorded on its issue. A fix's branch is
 | [docs/board-notes.md](docs/board-notes.md) | Firmware and MicroPython behavior: MIDI callbacks, clock, timers, memory, panel I2C |
 | [docs/architecture.md](docs/architecture.md) | Changing how the sketch is put together |
 | [docs/control-map.md](docs/control-map.md) | Anything about MIDI, CC, program-change, CV or panel control |
-| [docs/sound.md](docs/sound.md) | Designing or tweaking sounds: target, references, design rules |
+| [docs/sound.md](docs/sound.md) | Designing or tweaking sounds: target, roles, design rules |
 | [docs/patches.md](docs/patches.md) | The bank and the ideas not yet built |
 | [docs/simulator.md](docs/simulator.md) | Auditioning or testing patches off the board, and what the sim can't tell |
 | [docs/decisions.md](docs/decisions.md) | Checking whether something is already decided |
