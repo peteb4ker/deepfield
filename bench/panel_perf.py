@@ -10,11 +10,11 @@ sketch's real `start_panel()`, lets it settle for SETTLE_S (the splash, and any 
 warm-up), then measures CALLS calls.
 
 What the numbers mean for the board:
-- **us/call** is the panel's own Python (ui.py and the glue in sketch.py). The drawing
+- **us/call** is the panel's own Python (ui.py and the glue in sketch_parts/panel.py). The drawing
   calls do nothing here; on the board they run in C, and the I2C reads (~12 ms a call)
   and show() (~5-17 ms) come on top. Compare before/after, not against the board.
 - **peak B/call** is tracemalloc's peak above the start of the call: the most memory a
-  call holds at once. **net B** is what ui.py and sketch.py still hold at the end of the
+  call holds at once. **net B** is what ui.py and the sketch still hold at the end of the
   run that they didn't after its first call (caches growing, leaks). CPython
   frees most temporaries at once and recycles floats, so these understate MicroPython,
   where every float, tuple, dict and string stays on the heap until the next ~300 ms
@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from bench import bundle  # noqa: E402
 from bench.loader import load  # noqa: E402
 from bench.oled import FakeDisplay, FakeEncoder, FakeFrameBuffer, NullDisplay, NullFrameBuffer  # noqa: E402
 
@@ -202,9 +203,9 @@ def boot(seed):
 
 
 def panel_memory():
-    """Bytes tracemalloc holds that ui.py or sketch.py allocated (not the benchmark's own)."""
+    """Bytes tracemalloc holds that ui.py or the sketch allocated (not the benchmark's own)."""
     snap = tracemalloc.take_snapshot().filter_traces(
-        (tracemalloc.Filter(True, str(ROOT / 'ui.py')), tracemalloc.Filter(True, str(ROOT / 'sketch.py'))))
+        [tracemalloc.Filter(True, str(p)) for p in [ROOT / 'ui.py'] + bundle.pieces_paths(ROOT / 'sketch.py')])
     return sum(t.size for t in snap.traces)
 
 

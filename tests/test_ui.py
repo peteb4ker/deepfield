@@ -1,4 +1,4 @@
-"""The front panel (ui.py) and its glue in sketch.py, off the board: a fake OLED
+"""The front panel (ui.py) and its glue in sketch_parts/panel.py, off the board: a fake OLED
 framebuffer and a fake encoder stand in for the hardware."""
 import subprocess
 import sys
@@ -391,7 +391,7 @@ def test_splash_draws():
     assert fb.px.max() == ui.HI
 
 
-# ---- Glue in sketch.py ----
+# ---- Glue in sketch_parts/panel.py ----
 
 @pytest.fixture
 def rigged(fresh):

@@ -1,8 +1,9 @@
 # deepfield: stereo poly voice for melodic techno / deep house
 
 An AMYboard (ESP32-S3, MicroPython, AMY synth engine) in a Eurorack case, as a
-10HP module. This repo owns its software. `sketch.py` here is the single
-source of what runs on the board.
+10HP module. This repo owns its software. `sketch.py` and `sketch_parts/` here
+are the single source of what runs on the board, bundled into one file
+(`bench/bundle.py`) so the board gets one sketch.
 
 **Purpose:** rich stereo **pads**, **leads** and **chord stabs**. Mono parts
 (bass, mono plucks) are covered by other modules in the case, so don't build
@@ -42,7 +43,7 @@ constant), not a live parameter or a panel menu.
 - Python tooling lives in the uv project env: `uv run mpremote ...`. Don't
   install tools globally or with brew.
 - To deploy, run `scripts/push.sh`. It runs the unit tests, quiets the panel,
-  compiles `sketch.py` and `ui.py` with `mpy-cross`, copies `ui.mpy`, dry-runs
+  bundles the sketch and compiles it and `ui.py` with `mpy-cross`, copies `ui.mpy`, dry-runs
   the compiled sketch on the board (errors surface before the live sketch is
   replaced), copies `sketch_core.mpy` and the loader `board/sketch.py` (the
   board's `/user/current/sketch.py`), restarts the sketch, checks the new

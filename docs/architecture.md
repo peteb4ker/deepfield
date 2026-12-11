@@ -8,7 +8,9 @@ in [control-map](control-map.md).
 
 | File | Role |
 |---|---|
-| `sketch.py` | Everything the board plays: constants, the sound banks, the message builders, boot, MIDI and CV handling, the clock, and `PanelRig`, which drives the panel hardware |
+| `sketch.py` | The sketch's imports, every tunable constant and the sound banks |
+| `sketch_parts/` | The rest of the sketch, one layer each: `builders.py` (the message builders), `engine.py` (boot's sends, MIDI, CV and the clock), `panel.py` (`PanelRig` and the timer's `service()`) and `start.py` (`boot()`, `loop()`, the dry run). They share `sketch.py`'s names and import nothing |
+| `bench/bundle.py` | Joins `sketch.py` and the parts, in order, into the one file the board runs. The desktop loader runs the same pieces in turn in one namespace |
 | `ui.py` | The front panel's logic and drawing. It touches no hardware: `Panel` turns knob events into actions and draws a state dict onto any framebuf |
 | `board/sketch.py` | The loader the firmware imports as `/user/current/sketch.py`. It never raises |
 | `scripts/push.sh` | Tests, compiles, installs and checks a new version on the board |
@@ -16,13 +18,13 @@ in [control-map](control-map.md).
 | `web/build_site.py` | Builds the project page from the code and docs: simulator renders of each patch, the panel screens, the bank, controls and docs index, and the patch book |
 | `.github/workflows/` | `test.yml` runs `uv run pytest` on every push and pull request; `pages.yml` builds the project page on pull requests and deploys it from `main` |
 
-## Layers in `sketch.py`
+## Layers of the sketch
 
-1. **Constants and sound banks.** Every tunable is a named constant with its
+1. **Constants and sound banks** (`sketch.py`). Every tunable is a named constant with its
    unit and audible effect. `PADS` and `LEADS` hold one dict per sound;
    `PAD_BANK` and `LEAD_BANK` give the program-change order; `PAD_SOUND` and
    `LEAD_SOUND` pick what boots.
-2. **Builders.** Pure functions that return lists of `amy.send()` keyword
+2. **Builders** (`sketch_parts/builders.py`). Pure functions that return lists of `amy.send()` keyword
    dicts and send nothing:
    - `unison_grid()` and `stereo_unison()` build the interleaved stereo pair,
      with unison groups for layers and chords.
@@ -38,7 +40,7 @@ in [control-map](control-map.md).
      `tempo_messages()` return the updates for live control.
    - `boot_messages(pad, lead, tempo_bpm)` returns everything boot sends, in
      order.
-3. **Runtime**, the only code that talks to AMY and the hardware: `boot()`,
+3. **Runtime** (`engine.py`, `panel.py`, `start.py`), the only code that talks to AMY and the hardware: `boot()`,
    the MIDI callback `on_midi`, and `service()` on a hardware timer.
 
 Because the builders are pure, `tests/` checks them against a stub `amy`, the
@@ -112,8 +114,9 @@ it builds its messages and starts nothing.
 
 ## On the board
 
-`scripts/push.sh` compiles `sketch.py` to `sketch_core.mpy` and `ui.py` to
-`ui.mpy`. The firmware imports the loader, `board/sketch.py`, which imports
+`scripts/push.sh` bundles `sketch.py` and `sketch_parts/` into one file and
+compiles it to `sketch_core.mpy`, and `ui.py` to `ui.mpy`. One compiled sketch
+keeps the push's dry run and the loader's last-good copy whole. The firmware imports the loader, `board/sketch.py`, which imports
 `sketch_core` and files it under `sys.modules['sketch']`. If `sketch_core`
 won't load after two tries, the loader imports `sketch_good.mpy`, the last
 version a push saw running. If nothing loads, its `loop()` does nothing and the
