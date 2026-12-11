@@ -39,7 +39,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from bench.loader import load  # noqa: E402
-from bench.oled import FakeEncoder, NullDisplay, NullFrameBuffer  # noqa: E402
+from bench.oled import FakeDisplay, FakeEncoder, FakeFrameBuffer, NullDisplay, NullFrameBuffer  # noqa: E402
 
 PERIOD_MS = 66                 # the sketch's PANEL_PERIOD_MS
 TICKS_PER_MS = 124 * 48 / 60000.0   # the sequencer at 124 BPM, 48 PPQ
@@ -54,11 +54,11 @@ class Board:
     """The amyboard module and amy.render_load: CV and CPU with seeded jitter."""
     PRESS, HELD = 1, 2
 
-    def __init__(self, seed, cpu=0.55, cv=(2.5, 1.2), cv_jitter=0.004, cpu_jitter=0.01):
+    def __init__(self, seed, cpu=0.55, cv=(2.5, 1.2), cv_jitter=0.004, cpu_jitter=0.01, pixels=False):
         self.rng = random.Random(seed)
         self.cpu, self.cv = cpu, list(cv)
         self.cv_jitter, self.cpu_jitter = cv_jitter, cpu_jitter
-        self.display = NullDisplay()
+        self.display = FakeDisplay() if pixels else NullDisplay()
         self.enc = FakeEncoder()
 
     def cv_in(self, channel=0):
@@ -71,27 +71,30 @@ class Board:
         return self.enc
 
 
-def framebuf_module():
-    """MicroPython's framebuf, as far as start_panel() uses it: sprites are null framebufs."""
+def framebuf_module(pixels=False):
+    """MicroPython's framebuf, as far as start_panel() uses it: sprites are null framebufs,
+    or with `pixels` real ones."""
     fb = types.ModuleType('framebuf')
     fb.GS4_HMSB = 2
-    fb.FrameBuffer = lambda buf, w, h, fmt: NullFrameBuffer(w, h)
+    kind = FakeFrameBuffer if pixels else NullFrameBuffer
+    fb.FrameBuffer = lambda buf, w, h, fmt: kind(w, h)
     return fb
 
 
 class Rig:
-    """sketch.py booted against the fakes, on a simulated clock."""
+    """sketch.py booted against the fakes, on a simulated clock. With `pixels` the display
+    and sprites draw real pixels (bench/panel_movie.py); otherwise they only count calls."""
 
-    def __init__(self, seed=1):
+    def __init__(self, seed=1, pixels=False):
         with contextlib.redirect_stdout(io.StringIO()):   # its import-time boot() finds no timer
             self.sk = sk = load(ROOT / 'sketch.py')
-        self.board = Board(seed)
+        self.board = Board(seed, pixels=pixels)
         sk.amyboard = self.board
         sk.amy.render_load = self.board.render_load
         self.now = 0
         sk.now_ms = lambda: self.now
         saved = sys.modules.get('framebuf')
-        sys.modules['framebuf'] = framebuf_module()
+        sys.modules['framebuf'] = framebuf_module(pixels)
         try:
             sk.rig[0] = sk.start_panel()
         finally:

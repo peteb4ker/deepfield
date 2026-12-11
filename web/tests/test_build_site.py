@@ -67,3 +67,12 @@ def test_the_panel_screens_are_drawn_by_ui(tmp_path):
 ])
 def test_a_docs_scope_line_is_its_first_sentence(text, first):
     assert build_site.scope_line(text) == first
+
+
+def test_the_hero_is_the_panel_loop_at_the_screens_size(tmp_path):
+    from PIL import Image
+    shots = build_site.render_screens(tmp_path)
+    movie = build_site.render_movie(tmp_path)
+    with Image.open(tmp_path / movie) as im:
+        assert im.format == 'WEBP' and im.is_animated and im.n_frames > 50
+        assert im.size == build_site.png_size(tmp_path / shots[0][0])

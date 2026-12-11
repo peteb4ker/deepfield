@@ -69,20 +69,26 @@ class FakeFrameBuffer:
 
     def save_png(self, path, scale=4, tint=(235, 245, 255)):
         """The screen as an OLED photo: each pixel a lit square with a hairline gap and a soft glow."""
-        from PIL import Image, ImageFilter
-        lum = (self.px.astype(np.float32) / 15.0) ** 1.4
-        big = np.kron(lum, np.ones((scale, scale), dtype=np.float32))
-        if scale >= 3:
-            big[scale - 1::scale, :] *= 0.55
-            big[:, scale - 1::scale] *= 0.55
-        rgb = np.stack([big * t for t in tint], axis=-1)
-        img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
-        glow = img.filter(ImageFilter.GaussianBlur(scale * 0.9))
-        out = Image.fromarray(np.clip(np.asarray(img, dtype=np.float32) + 0.45 * np.asarray(glow, dtype=np.float32), 0, 255).astype(np.uint8))
-        pad = scale * 4
-        canvas = Image.new('RGB', (out.width + 2 * pad, out.height + 2 * pad), (10, 11, 13))
-        canvas.paste(out, (pad, pad))
-        canvas.save(path)
+        oled_image(self.px, scale, tint).save(path)
+
+
+def oled_image(px, scale=4, tint=(235, 245, 255)):
+    """A PIL image of 4-bit gray pixels `px` (0-15) as the OLED looks: lit squares with a
+    hairline gap and a soft glow, on black glass."""
+    from PIL import Image, ImageFilter
+    lum = (px.astype(np.float32) / 15.0) ** 1.4
+    big = np.kron(lum, np.ones((scale, scale), dtype=np.float32))
+    if scale >= 3:
+        big[scale - 1::scale, :] *= 0.55
+        big[:, scale - 1::scale] *= 0.55
+    rgb = np.stack([big * t for t in tint], axis=-1)
+    img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+    glow = img.filter(ImageFilter.GaussianBlur(scale * 0.9))
+    out = Image.fromarray(np.clip(np.asarray(img, dtype=np.float32) + 0.45 * np.asarray(glow, dtype=np.float32), 0, 255).astype(np.uint8))
+    pad = scale * 4
+    canvas = Image.new('RGB', (out.width + 2 * pad, out.height + 2 * pad), (10, 11, 13))
+    canvas.paste(out, (pad, pad))
+    return canvas
 
 
 class FakeDisplay(FakeFrameBuffer):
