@@ -75,12 +75,24 @@ def test_decay_time():
     assert analysis.decay_time(np.zeros((SR, 2)), SR, 0.0) == 0.0
 
 
-def test_loudest_between():
+def test_onset_between():
     x = np.zeros((SR, 2))
     x[int(0.3 * SR):int(0.31 * SR)] = 0.5
     x[int(0.7 * SR):int(0.71 * SR)] = 0.2
-    assert analysis.loudest_between(x, SR, 0.1, 0.5) == pytest.approx(0.3, abs=0.006)
-    assert analysis.loudest_between(x, SR, 0.5, 0.9) == pytest.approx(0.7, abs=0.006)
+    assert analysis.onset_between(x, SR, 0.1, 0.5) == pytest.approx(0.3, abs=0.006)
+    assert analysis.onset_between(x, SR, 0.5, 0.9) == pytest.approx(0.7, abs=0.006)
+
+
+def test_onset_between_takes_a_beating_repeats_leading_edge():
+    """Two near-equal humps (a detuned unison's beat): the onset is the first edge, whichever
+    hump is louder, and a decaying tail at the band's start doesn't count as a rise."""
+    for second_hump in (0.3, 0.32):   # the second hump just quieter, then just louder
+        x = np.full((SR, 2), 0.01)   # a low floor, so every rise is finite
+        x[:int(0.1 * SR)] = 0.2 * np.linspace(1, 0.5, int(0.1 * SR))[:, None]   # the last repeat's tail
+        x[int(0.3 * SR):int(0.35 * SR)] = 0.31
+        x[int(0.35 * SR):int(0.37 * SR)] = 0.15
+        x[int(0.37 * SR):int(0.42 * SR)] = second_hump
+        assert analysis.onset_between(x, SR, 0.05, 0.5) == pytest.approx(0.3, abs=0.006)
 
 
 # ---- loudness ----
