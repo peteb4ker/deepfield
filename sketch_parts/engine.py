@@ -1,0 +1,212 @@
+# deepfield sketch part: talking to AMY. Boot, program changes, CCs, CV and the clock.
+# Bundled after sketch.py by bench/bundle.py into the one file the board runs: it shares
+# sketch.py's names and imports, and imports nothing itself.
+
+def send_all(messages):
+    for m in messages:
+        amy.send(**m)
+
+
+playing = {'pad': PAD_SOUND, 'lead': LEAD_SOUND}
+
+
+ccs = {}   # expression CC -> last value received
+
+
+held = {PAD_CHANNEL: set(), LEAD_CHANNEL: set()}   # notes down on each part, for the panel
+tempo = [TEMPO_BPM]       # the tempo the sounds are timed to now
+clock_source = ['int']    # 'ext' while MIDI clock drives the sequencer, 'int' on its own
+clock_ticks = array.array('i', bytes(4 * TEMPO_RING))   # the samples: tick count...
+clock_ms = array.array('i', bytes(4 * TEMPO_RING))      # ...and when it was read
+# head (next slot), samples in the current fit, last tick, stopped since the last sample (0/1),
+# off-line run length, its side (+1/-1), fresh fit (0/1: show it as soon as it spans TEMPO_FIRST_MS)
+clock_state = [0, 0, -1, 0, 0, 0, 1]
+# the last fit's line: the time (ms) and tick of its middle, and its slope as BPM x10 (0: none)
+clock_line = [0, 0, 0]
+last_tick = [0, 0]        # the sequencer tick loop() last saw (the panel's beat), and when (ms)
+last_midi_ms = [0]
+lead_note_ms = [-10 ** 9]   # when the last lead note started
+
+
+def now_ms():
+    try:
+        return time.ticks_ms()
+    except AttributeError:     # desktop Python
+        return int(time.time() * 1000)
+
+
+def track_notes(kind, channel, message):
+    notes = held.get(channel)
+    if notes is None or len(message) < 3:
+        return
+    if kind == 0x90 and message[2]:
+        notes.add(message[1])
+        if channel == LEAD_CHANNEL:
+            lead_note_ms[0] = now_ms()    # the panel's creature hops
+    elif kind in (0x80, 0x90):
+        notes.discard(message[1])
+    elif kind == 0xB0 and message[1] in (120, 123):
+        notes.clear()
+
+
+def switch_part(channel, program):
+    """Program `program` on `channel`, with the CCs re-applied: from a PC or the panel."""
+    global playing
+    playing, messages = program_change(channel, program, playing, tempo[0])
+    if messages:
+        messages += expression_messages(ccs, playing)
+        held[channel].clear()     # a rebuild cuts the notes that were sounding
+    send_all(messages)
+
+
+def set_cc(cc, value):
+    ccs[cc] = value
+    send_all(cc_messages(cc, value, playing))
+
+
+def on_midi(message):
+    """midi.add_callback handler: program changes switch sounds; expression CCs move them."""
+    if len(message) < 2:
+        return
+    kind, channel = message[0] & 0xF0, (message[0] & 0x0F) + 1
+    last_midi_ms[0] = now_ms()
+    try:
+        track_notes(kind, channel, message)
+        if kind == 0xC0:
+            switch_part(channel, message[1])
+        elif (kind == 0xB0 and len(message) > 2 and message[1] in EXPRESSION_CCS
+              and channel in (PAD_CHANNEL, LEAD_CHANNEL)):
+            set_cc(message[1], message[2])
+    except Exception as e:   # bad MIDI must never take the sketch down on stage
+        print('MIDI handling failed:', e)
+
+
+def clock_sample(tick, ms):
+    """Every timer call: add the sequencer's tick count and the time it was read to the fit.
+    A stopped sequencer adds nothing; when it moves again, or Start sends the count back, the
+    fit starts over. Samples that leave the fitted line (TEMPO_JUMP_TICKS, TEMPO_JUMP_RUN)
+    mean the tempo jumped: the fit starts again from them."""
+    st = clock_state
+    if tick == st[2]:
+        st[3] = 1                             # stopped (or not ticking yet)
+        return
+    if tick < st[2] or st[3]:
+        st[1] = 0                             # Start, or moving again after a stop: a new fit
+        st[4] = 0
+        st[6] = 1
+        clock_line[2] = 0
+    st[3] = 0
+    st[2] = tick
+    i = st[0]
+    clock_ticks[i] = tick
+    clock_ms[i] = ms & MS_MASK
+    st[0] = (i + 1) % TEMPO_RING
+    if st[1] < TEMPO_RING:
+        st[1] += 1
+    est10 = clock_line[2]
+    if not est10:
+        return
+    off = (tick - clock_line[1]) - ((ms - clock_line[0]) & MS_MASK) * est10 * SEQ_TICKS_PER_BEAT // 600000
+    side = 1 if off > TEMPO_JUMP_TICKS else -1 if off < -TEMPO_JUMP_TICKS else 0
+    if side and side == st[5]:
+        st[4] += 1
+    else:
+        st[4] = 1 if side else 0
+    st[5] = side
+    if st[4] >= TEMPO_JUMP_RUN:               # the tempo jumped: refit from the samples off the line
+        st[1] = TEMPO_JUMP_RUN
+        st[4] = 0
+        st[6] = 1
+        clock_line[2] = 0
+
+
+def clock_fit():
+    """The tempo as BPM x10 from a least-squares line through the samples of the last
+    TEMPO_WINDOW_MS, or 0 when there's too little to go on. Also judges the clock source."""
+    st = clock_state
+    n = st[1]
+    if n < 3:
+        return 0
+    last = (st[0] - 1) % TEMPO_RING
+    t_end = clock_ms[last]
+    i = last
+    m = 0
+    while m < n and (t_end - clock_ms[i]) & MS_MASK <= TEMPO_WINDOW_MS:
+        m += 1
+        i = (i - 1) % TEMPO_RING
+    first = (i + 1) % TEMPO_RING
+    span = (t_end - clock_ms[first]) & MS_MASK
+    if m < 3 or (st[6] and span < TEMPO_FIRST_MS):
+        return 0
+    t0, k0 = clock_ms[first], clock_ticks[first]
+    sx = sy = sxx = sxy = flips = 0
+    i = first
+    odd = k0 & 1
+    for _ in range(m):
+        x = (clock_ms[i] - t0) & MS_MASK
+        y = clock_ticks[i] - k0
+        sx += x
+        sy += y
+        sxx += x * x
+        sxy += x * y
+        if (clock_ticks[i] & 1) != odd:
+            flips += 1
+            odd ^= 1
+        i = (i + 1) % TEMPO_RING
+    den = m * sxx - sx * sx
+    if den <= 0:
+        return 0
+    # ticks per ms = num / den; BPM = that x 60000 / 48 = x 1250; x10 for tenths
+    est10 = ((m * sxy - sx * sy) * 12500 + den // 2) // den
+    clock_line[0] = (t0 + sx // m) & MS_MASK
+    clock_line[1] = k0 + sy // m
+    clock_line[2] = est10
+    if m >= SOURCE_MIN_SAMPLES:
+        if flips <= EXT_PARITY_FLIPS:
+            clock_source[0] = 'ext'
+        elif flips * 4 >= m:
+            clock_source[0] = 'int'
+    return est10
+
+
+def follow_tempo_fit():
+    """Every TEMPO_FIT_CALLS timer calls: show and use the fitted tempo. A fresh fit is taken
+    as it is; after that the tempo moves only once the fit is TEMPO_HYSTERESIS_X10 away."""
+    est10 = clock_fit()
+    if not est10:
+        return
+    if clock_state[4] and not clock_state[6]:
+        return       # samples are leaving the line: maybe a jump, so no small step toward it first
+    if clock_state[6] or abs(est10 - tempo[0] * 10) >= TEMPO_HYSTERESIS_X10:
+        clock_state[6] = 0
+        follow_tempo(((est10 + 5) // 10, clock_source[0]))
+
+
+def follow_tempo(reading):
+    """Retime the sounds to a (bpm, source) reading within TEMPO_RANGE."""
+    bpm, source = reading
+    clock_source[0] = source
+    if TEMPO_RANGE[0] <= bpm <= TEMPO_RANGE[1] and bpm != tempo[0]:
+        tempo[0] = bpm
+        send_all(tempo_messages(bpm, playing))
+
+
+def follow_clock():
+    """Start at TEMPO_BPM, then follow the sequencer's MIDI clock (tempo, start and stop)."""
+    try:
+        import tulip
+        tulip.seq_bpm(TEMPO_BPM)
+        tulip.external_midi_sync(1 if CLOCK_FOLLOW else 0)
+    except Exception as e:   # no clock: the sounds stay timed to TEMPO_BPM
+        print('MIDI clock unavailable:', e)
+
+
+def listen_for_program_changes():
+    """Register on_midi, replacing the one an earlier run of the sketch left behind."""
+    try:
+        for fn in list(midi.MIDI_CALLBACKS):
+            if getattr(fn, '__name__', '') == on_midi.__name__:
+                midi.remove_callback(fn)
+        midi.add_callback(on_midi)
+    except Exception as e:   # no MIDI is better than no sound
+        print('program changes unavailable:', e)

@@ -70,7 +70,7 @@ To deploy, connect the board over USB and run:
 scripts/push.sh
 ```
 
-It runs the tests, compiles `sketch.py` and `ui.py` with `mpy-cross`, dry-runs
+It runs the tests, bundles the sketch and compiles it and `ui.py` with `mpy-cross`, dry-runs
 the new sketch on the board, installs it, restarts it and checks that the new
 version is running. It works while the sequencer plays.
 
@@ -81,7 +81,8 @@ rewrites `sketch.py`.
 
 | Path | What it is |
 |---|---|
-| `sketch.py` | Everything that runs on the board: the sounds, MIDI, CV and clock handling |
+| `sketch.py` | The board's sketch: its constants and the sounds |
+| `sketch_parts/` | The rest of the sketch: the message builders, MIDI, CV and clock handling, the panel glue and boot. Bundled after `sketch.py` into one file for the board |
 | `ui.py` | The optional front panel |
 | `board/sketch.py` | The loader the firmware imports; it never fails, and falls back to the last good sketch |
 | `scripts/push.sh` | Deploys to the board |

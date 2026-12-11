@@ -95,7 +95,8 @@ LFOs, envelopes and pitch CV, never audio.
 2. Sets the sketch's `push_quiet` flag so `service()` skips its work during the
    push. USB copies time out while the panel redraws on every note; the
    restart clears the flag, and so does the script's exit trap.
-3. Compiles `sketch.py` and `ui.py` with `mpy-cross` and copies `ui.mpy`.
+3. Bundles `sketch.py` and `sketch_parts/` into one file, compiles it and
+   `ui.py` with `mpy-cross`, and copies `ui.mpy`.
 4. Dry-runs the compiled sketch on the board as `sketch_dry`, so errors surface
    before the live sketch is replaced.
 5. Copies `sketch_core.mpy` and the loader.

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 SKETCH = Path(__file__).resolve().parents[1] / "sketch.py"
+from bench import bundle
 from bench.loader import load
 
 sk_static = load(SKETCH)  # for parametrizing over the banks
@@ -45,13 +46,59 @@ def wire(s):
 # ---- Compiles for the board ----
 
 def test_compiles_with_micropython_cross_compiler(tmp_path):
-    """CPython accepts syntax MicroPython doesn't (e.g. {**a}); mpy-cross is the real parser."""
+    """CPython accepts syntax MicroPython doesn't (e.g. {**a}); mpy-cross is the real parser.
+    It compiles the bundle, as push.sh does."""
     exe = Path(sys.executable).with_name('mpy-cross')
     if not exe.exists():
         pytest.skip('mpy-cross not installed (uv sync --dev)')
-    result = subprocess.run([str(exe), '-o', str(tmp_path / 'sketch.mpy'), str(SKETCH)],
+    src = tmp_path / 'sketch_core.py'
+    bundle.main([str(src), '--sketch', str(SKETCH)])
+    result = subprocess.run([str(exe), '-o', str(tmp_path / 'sketch_core.mpy'), str(src)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+# ---- One file for the board ----
+
+def test_the_bundle_is_sketch_py_then_every_part_in_order():
+    folder = SKETCH.parent / bundle.PARTS_DIR
+    assert sorted(p.name for p in folder.glob('*.py')) == sorted(bundle.PARTS)
+    text = bundle.source(SKETCH)
+    marks = [line for line in text.splitlines() if line.startswith('# ==== ')]
+    assert marks == ['# ==== sketch.py ===='] + ['# ==== %s/%s ====' % (bundle.PARTS_DIR, p) for p in bundle.PARTS]
+    for path, piece in bundle.pieces(SKETCH):
+        assert piece in text
+
+
+def test_the_parts_import_nothing_at_module_level():
+    """Every import is sketch.py's, so the bundle has one set; a part shares its names."""
+    for path in bundle.parts(SKETCH):
+        for line in path.read_text().splitlines():
+            assert not line.startswith(('import ', 'from ')), (path.name, line)
+
+
+def test_the_bundle_runs_as_the_loader_runs_the_parts():
+    """The tests load the parts one after another (bench/loader.py); the board runs their
+    joined text. Both must boot alike."""
+    import builtins
+    from bench import loader
+    amy = loader.AmyStub()
+    names = ('amy', 'gc') + loader.FIRMWARE_MODULES
+    saved = {k: sys.modules.get(k) for k in names}
+    sys.modules['amy'] = amy
+    sys.modules['gc'] = loader.MicroGC()
+    for k in loader.FIRMWARE_MODULES:
+        sys.modules[k] = loader.Anything()
+    g = {'__name__': 'sketch', '__builtins__': builtins}
+    try:
+        exec(compile(bundle.source(SKETCH), 'sketch_core.py', 'exec'), g)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    assert amy.sent == load(SKETCH).amy.sent
 
 
 # ---- Boot ----
@@ -1064,7 +1111,7 @@ def test_a_dry_run_builds_everything_and_starts_nothing(capsys, name):
         sys.modules[k] = loader.Anything()
     g = {'__name__': name, '__file__': str(SKETCH)}
     try:
-        exec(compile(SKETCH.read_text(), str(SKETCH), 'exec'), g)
+        exec(compile(bundle.source(SKETCH), str(SKETCH), 'exec'), g)
     finally:
         for k, v in saved.items():
             if v is None:
@@ -1283,7 +1330,7 @@ def test_with_nothing_to_load_the_loader_stays_and_does_nothing(monkeypatch):
 
 def test_the_last_good_sketch_boots_under_its_own_name():
     """The fallback copy must boot, not dry run."""
-    assert "if __name__ in ('sketch', 'sketch_core', 'sketch_good'):" in SKETCH.read_text()
+    assert "if __name__ in ('sketch', 'sketch_core', 'sketch_good'):" in bundle.source(SKETCH)
 
 
 def test_the_board_loader_is_valid_micropython():

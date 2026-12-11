@@ -1,5 +1,6 @@
 #!/bin/sh
-# Push sketch.py and ui.py (the front panel) to the AMYboard, compiled, and restart the sketch.
+# Push the sketch (sketch.py and sketch_parts/, bundled into one file) and ui.py (the front panel) to the
+# AMYboard, compiled, and restart the sketch.
 # Usage: scripts/push.sh
 # The board gets sketch_core.mpy and ui.mpy (compiled here with mpy-cross, bytecode v6.3 like
 # the firmware) and board/sketch.py, a small loader the firmware imports. Compiling ~58 KB of
@@ -26,7 +27,8 @@ restarted=
 trap '[ -n "$restarted" ] || uv run mpremote resume exec "$RESUME_PANEL" || true' EXIT
 mkdir -p build
 uv run mpy-cross -o build/ui.mpy ui.py
-uv run mpy-cross -o build/sketch_core.mpy sketch.py
+uv run --no-sync python -m bench.bundle build/sketch_core.py   # sketch.py + sketch_parts/: one file
+uv run mpy-cross -o build/sketch_core.mpy build/sketch_core.py
 # ui is guarded in the sketch (a failing import just means no panel), so it can go first; a
 # ui.py left on the board would win over ui.mpy, so it goes. Then dry run the compiled sketch
 # against it under another name (it builds every message and starts nothing) before the live

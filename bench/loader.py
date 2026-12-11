@@ -1,4 +1,4 @@
-"""Load sketch.py on the desktop.
+"""Load sketch.py, with its parts (bench/bundle.py), on the desktop.
 
 The sketch's contract: module-level PADS, LEADS, PAD_SOUND and LEAD_SOUND, and
 boot_messages(pad, lead) returning the amy.send() keyword dicts boot sends.
@@ -9,6 +9,8 @@ own names, or the real AMY Python module, so boot plays into the engine.
 """
 import sys
 import types
+
+from bench import bundle
 
 FIRMWARE_MODULES = ('amyboard', 'midi', 'tulip', 'sequencer')
 
@@ -77,8 +79,10 @@ def load(path, amy=None, name='sketch'):
     module = types.ModuleType(name)
     module.__file__ = path
     try:
-        with open(path) as f:
-            exec(compile(f.read(), path, 'exec'), module.__dict__)
+        # sketch.py, then its parts (bench/bundle.py), each run in the one namespace in turn:
+        # what the bundle the board compiles does, with tracebacks naming the part's own file.
+        for piece, text in bundle.pieces(path):
+            exec(compile(text, str(piece), 'exec'), module.__dict__)
     finally:
         for k, v in saved.items():
             if v is None:
