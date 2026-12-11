@@ -61,8 +61,9 @@ class FakeSim:
     """Stands in for a live Sim so tests never open the speakers."""
     made = []
 
-    def __init__(self, sketch_path, pad=None, lead=None, cv_volts=None, live=False):
+    def __init__(self, sketch_path, pad=None, lead=None, cv_volts=None, live=False, routing=None):
         self.args = (sketch_path, pad, lead, cv_volts, live)
+        self.routing = routing
         self.pad, self.lead, self.cv = pad or 'abyss', lead or 'hook', 2.5 if cv_volts is None else cv_volts
         self.sketch = types.SimpleNamespace(TEMPO_BPM=124)
         self.played = []

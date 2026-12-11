@@ -290,11 +290,6 @@ def test_stereo_unison_defaults_to_one_layer(sk):
 
 # ---- Pad ----
 
-def test_cutoff_at_zero_volts_lands_on_cutoff_at_center(sk):
-    c0 = sk.cutoff_at_zero_volts(900)
-    assert c0 * 2 ** (sk.CV_FILTER_OCT_PER_VOLT * sk.CV_FILTER_CENTER_V) == pytest.approx(900)
-
-
 @pytest.fixture
 def pad(sk):
     return sk.PADS[sk.PAD_SOUND]
@@ -336,8 +331,8 @@ def test_pad_filter_and_pan_move_the_sides_against_each_other(sk, pad):
     assert pan[sk.OSC_L]['const'] == pytest.approx(0.5 - pad['width'] / 2)
     assert pan[sk.OSC_R]['const'] == pytest.approx(0.5 + pad['width'] / 2)
     for o in (sk.OSC_L, sk.OSC_R):
-        assert ff[o]['ext0'] == sk.CV_FILTER_OCT_PER_VOLT
-        assert ff[o]['const'] == pytest.approx(sk.cutoff_at_zero_volts(pad['cutoff_hz']))
+        assert ff[o]['ext0'] == ff[o]['ext1'] == 0            # no CV routed: CV does nothing
+        assert ff[o]['const'] == pad['cutoff_hz']
         assert ff[o]['note'] == sk.FILTER_KEY_TRACK
         assert ff[o]['eg1'] == pad['filter_env_oct']
 
@@ -395,7 +390,7 @@ def test_lead_voice(sk, lead):
         (m,) = osc_msgs(msgs, s, sk.LEAD_SAW)
         assert m['bp0'] == lead['amp_env'] and m['bp1'] == lead['filter_env']
         assert m['filter_freq'] == {'const': lead['cutoff_hz'], 'note': sk.FILTER_KEY_TRACK,
-                                    'eg1': lead['filter_env_oct']}
+                                    'eg1': lead['filter_env_oct'], 'ext0': 0, 'ext1': 0}
         assert m['freq'] == {'mod0': lead['vibrato_oct']}
         assert m['mod_source'] == sk.LEAD_VIBRATO
         sides.append(m)
@@ -529,7 +524,7 @@ def test_pair_filter_sits_on_the_sum_of_the_saws(sk, pair):
     (b,) = osc_msgs(msgs, sk.LEAD_SYNTH, sk.PAIR_B)
     assert a['filter_type'] == sk.amy.FILTER_LPF24 and a['bp1'] == pair['filter_env']
     assert a['filter_freq'] == {'const': pair['cutoff_hz'], 'note': sk.FILTER_KEY_TRACK,
-                                'eg1': pair['filter_env_oct']}
+                                'eg1': pair['filter_env_oct'], 'ext0': 0, 'ext1': 0}
     assert 'filter_type' not in b, 'a second filter would double the slope'
 
 
@@ -832,13 +827,14 @@ def test_a_chord_voice_is_a_whole_chord_on_the_stereo_pair(sk, key):
 
 
 @pytest.mark.parametrize('key', CHORD_KEYS)
-def test_cv1_sweeps_a_chord_pads_cutoff_like_every_pad(sk, key):
+def test_cv_reaches_a_chord_pads_cutoff_like_every_pad(sk, key):
     p = sk.PADS[key]
-    msgs = sk.pad_messages(p)
+    msgs = sk.pad_messages(p, routing={'cutoff': [100, -50, -40, 0]})
+    k = sk.CV_CUTOFF_RANGE_OCT / sk.CV_FULL_SCALE_V
     for osc in (sk.OSC_L, sk.OSC_R):
         assert merged(osc_msgs(msgs, sk.PAD_SYNTH, osc), 'filter_freq') == {
-            'const': pytest.approx(sk.cutoff_at_zero_volts(p['cutoff_hz'])), 'note': sk.FILTER_KEY_TRACK,
-            'eg1': p['filter_env_oct'], 'ext0': sk.CV_FILTER_OCT_PER_VOLT}
+            'const': pytest.approx(p['cutoff_hz'] / 2 ** (sk.CV_CUTOFF_RANGE_OCT / 2)), 'note': sk.FILTER_KEY_TRACK,
+            'eg1': p['filter_env_oct'], 'ext0': pytest.approx(k), 'ext1': pytest.approx(-0.4 * k)}
 
 
 @pytest.mark.parametrize('key', CHORD_KEYS)

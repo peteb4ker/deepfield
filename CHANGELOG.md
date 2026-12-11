@@ -3,6 +3,17 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.38 (2026-12-11)
+
+- CV1 and CV2 are routable: each adds to the pad's cutoff and drift and the
+  lead's bright, echo and grit through an amount and an offset, set on a new
+  CV page beside System and saved on the board.
+- With no routing saved, CV does nothing. CV1 no longer sweeps the pad
+  cutoff by default: route CV1 to pad cutoff at +100 %, offset −50 % for the
+  old sweep.
+- The pad filter sits at each patch's cutoff with no CV (before: at the
+  cutoff only with CV1 at 2.5 V, and 2 octaves below it at 0 V).
+
 ## v0.37 (2026-12-10)
 
 - Organ chord stab in the pad bank (PC 5 on ch 1): triangles at the root,

@@ -11,6 +11,10 @@ playing = {'pad': PAD_SOUND, 'lead': LEAD_SOUND}
 
 
 ccs = {}   # expression CC -> last value received
+routing = {}              # the CV routing: target -> [CV1 amount, CV1 offset, CV2 amount, CV2 offset] (%)
+routing_dirty = [False]   # changed on the panel since it was last saved
+cv_now = [0.0, 0.0]       # CV1, CV2 in volts, read every timer call
+cv_sent = {}              # CV-moved CC -> the value (with CV) it was last sent at
 
 
 held = {PAD_CHANNEL: set(), LEAD_CHANNEL: set()}   # notes down on each part, for the panel
@@ -52,16 +56,90 @@ def track_notes(kind, channel, message):
 def switch_part(channel, program):
     """Program `program` on `channel`, with the CCs re-applied: from a PC or the panel."""
     global playing
-    playing, messages = program_change(channel, program, playing, tempo[0])
+    playing, messages = program_change(channel, program, playing, tempo[0], routing)
     if messages:
-        messages += expression_messages(ccs, playing)
+        messages += expression_messages(ccs, playing, routing, cv_now)
         held[channel].clear()     # a rebuild cuts the notes that were sounding
+        cv_sent.clear()           # follow_cv() sends the CV-moved CCs afresh
     send_all(messages)
 
 
 def set_cc(cc, value):
     ccs[cc] = value
-    send_all(cc_messages(cc, value, playing))
+    if cc in CC_TARGET and route(routing, CC_TARGET[cc]):
+        v = routed_value(cc, ccs, routing, cv_now)
+        cv_sent[cc] = v
+        value = int(v + 0.5)
+    send_all(cc_messages(cc, value, playing, routing))
+
+
+# ---- CV ----
+
+def read_cv():
+    try:
+        cv_now[0] = float(amyboard.cv_in(0))
+        cv_now[1] = float(amyboard.cv_in(1))
+    except Exception:
+        cv_now[0] = cv_now[1] = 0.0
+
+
+def follow_cv():
+    """Every timer call: move drift, echo and grit by their CV routing, sending each once it
+    has moved CV_RESEND_CC from where it was last sent. (The filters follow CV inside AMY.)"""
+    for target in CV_CC:
+        if route(routing, target) is None:
+            continue
+        cc = CV_CC[target]
+        v = routed_value(cc, ccs, routing, cv_now)
+        last = cv_sent.get(cc)
+        if last is None or abs(v - last) >= CV_RESEND_CC:
+            cv_sent[cc] = v
+            send_all(cc_messages(cc, int(v + 0.5), playing, routing))
+
+
+def set_route(target, slot, value):
+    """The panel set one of a target's four values (slot 0-3: CV1 amount, offset, CV2 amount,
+    offset) to `value` %. Applied at once; saved when the edit closes (save_routing())."""
+    r = routing.get(target)
+    if r is None:
+        r = routing[target] = [0, 0, 0, 0]
+    r[slot] = value
+    routing_dirty[0] = True
+    if target in CV_CC:
+        cc = CV_CC[target]
+        cv_sent.pop(cc, None)
+        if route(routing, target) is None:     # nothing routed now: back to the CC alone
+            send_all(cc_messages(cc, cc_base(ccs, cc), playing, routing))
+    else:
+        send_all(route_messages(target, playing, routing, ccs))
+
+
+def load_routing():
+    """The saved routing, or none if there's no file. A file that can't be read is reported
+    and ignored: the board boots and plays with no CV routing."""
+    try:
+        with open(CV_ROUTING_FILE) as f:
+            text = f.read()
+    except OSError:
+        return {}
+    try:
+        return parse_routing(text)
+    except Exception as e:
+        print('CV routing file ignored:', e)
+        return {}
+
+
+def save_routing():
+    """Write the routing beside the sketch: to a new file, then renamed over the old one, so
+    a power cut leaves either the old routing or the new one."""
+    routing_dirty[0] = False
+    tmp = CV_ROUTING_FILE + '.new'
+    try:
+        with open(tmp, 'w') as f:
+            f.write(routing_text(routing))
+        os.rename(tmp, CV_ROUTING_FILE)
+    except Exception as e:     # the routing still plays; it's lost at the next boot
+        print('CV routing not saved:', e)
 
 
 def on_midi(message):

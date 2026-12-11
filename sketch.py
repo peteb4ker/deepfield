@@ -1,4 +1,4 @@
-# AMYboard sketch v0.37: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
+# AMYboard sketch v0.38: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
 # locked to the sequencer's MIDI clock. Two parts, never more.
 #
 # Each voice uses two saw oscillators, one panned left and one right. Each osc
@@ -13,7 +13,8 @@
 #
 # Sounds are data: PADS and LEADS below. PAD_SOUND / LEAD_SOUND pick which one
 # boots, a program change from the sequencer picks from PAD_BANK / LEAD_BANK, and
-# CCs 74-77 move them (brightness, echo throw, pad movement, grit). The front
+# CCs 74-77 move them (brightness, echo throw, pad movement, grit), and CV1 and CV2 add to
+# those and the pad cutoff as routed on the panel's CV page. The front
 # panel (ui.py) shows it all and lets the knob do the same; it's optional.
 # The pad bank holds two kinds of pad voice: the drifting unison pads (Glow,
 # Abyss) and the chord stabs Dub, Pluck and Organ ('chord' voice), which play a whole
@@ -31,6 +32,7 @@ import sys
 import time
 import gc
 import array
+import os
 import amyboard
 if 'ui' in sys.modules:       # restart_sketch keeps imported modules: load a freshly pushed ui.py
     del sys.modules['ui']
@@ -100,7 +102,7 @@ PAD_FILTER_DECAY_MS = 4000  # filter envelope: time from its peak (2x attack) do
 #   width         base L/R spread (1.0 = hard); the pan LFO swings around it
 #   level         synth level; trimmed so the patches in a bank match in loudness
 #   attack_ms, release_ms                  amp envelope
-#   cutoff_hz     filter base with CV1 at CV_FILTER_CENTER_V
+#   cutoff_hz     filter base (CV can add to it: the CV page)
 #   resonance     filter Q (0.7 = flat)
 #   filter_env_oct, filter_sustain         how far the slow filter envelope opens, and how much it holds
 #   lfo_oct                                filter drift depth; L and R move in opposite directions
@@ -199,10 +201,20 @@ LEADS = {
 }
 
 # ---- CV in ----
-# CV1 (amyboard.cv_in channel 0, AMY 'ext0') sweeps the pad filter cutoff, exponentially.
-CV_FILTER_CENTER_V = 2.5      # at this voltage the cutoff is the pad's cutoff_hz (0-5 V source)
-CV_FILTER_OCT_PER_VOLT = 0.8  # 0-5 V spans 4 octaves: 2 below to 2 above cutoff_hz
-# The old CV gate/pitch lead trigger also listened to CV1, so it is off while CV1 drives the filter.
+# CV1 and CV2 (amyboard.cv_in channels 0 and 1; AMY 'ext0' and 'ext1') each add to any of
+# CV_TARGETS through an attenuverter set on the panel's CV page: an amount and an offset, in
+# percent of the target's full range. 0 V adds nothing. A target's value is its MIDI value plus,
+# for each input, amount x volts / CV_FULL_SCALE_V + offset. The routing belongs to the part
+# (pad, lead), stays through program changes, and is saved on the board (CV_ROUTING_FILE); it is
+# never set here: with no saved file, CV does nothing.
+CV_TARGETS = ('cutoff', 'drift', 'bright', 'echo', 'grit')   # pad: cutoff, drift; lead: bright, echo, grit
+CV_PCT_MAX = 100              # amounts and offsets run -100..+100 %
+CV_PCT_STEP = 5               # the panel sets them in steps of this many %
+CV_FULL_SCALE_V = 5.0         # at amount 100 %, this many volts sweep the target's full range
+CV_CUTOFF_RANGE_OCT = 4.0     # pad cutoff's full range in octaves: at 100 %, 0.8 oct/V (0-5 V = 4 octaves up)
+CV_RESEND_CC = 1.0            # drift, echo and grit follow CV in CC steps: resent once they move this far (CV noise is ~0.13)
+CV_ROUTING_FILE = '/user/current/cv_routing.txt'   # the panel's routing, one target a line: name, then CV1 and CV2 amount and offset
+# The old CV gate/pitch lead trigger also listened to CV1: off by default, as CV1 may be routed.
 # It plays synth 2 only, i.e. just the left side of a 'unison' lead: extend it before turning it on.
 CV_LEAD_GATE = False          # True: CV1 = lead gate, CV2 = lead pitch (1V/oct)
 # ---- Program changes ----
@@ -241,7 +253,7 @@ PANEL_MAX_FAILS = 8       # the panel switches off after this many errors in a r
 REBUILD_AFTER_MS = 1000   # ms after a failsafe before the rebuild: after the warning tones
 PANEL_REDRAW_TICKS = 4    # redraw for meters at most every this many timer calls
 TEMPO_FIT_CALLS = 4       # fit the tempo every this many timer calls (~4 a second)
-VERSION = 'V0.37'
+VERSION = 'V0.38'
 
 ZERO_VOLT_NOTE = 48
 

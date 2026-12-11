@@ -12,7 +12,7 @@ Verified firmware behavior is in [board-notes](board-notes.md).
   tempo. The test rig's sequencer is an OXI One MKII.
 - **Line Out** (row 2, right jack): stereo TRS into a TRS to 2× TS splitter.
 - **DIP switches** (back): all on for Eurorack 10 Vpp, all off for line level.
-- **CV1 in:** a 0–5 V source mapped to the pad filter. **CV2 in:** free.
+- **CV1 and CV2 in:** routed on the panel's CV page ([control map](control-map.md#cv-routing)).
 - **USB-C** to a computer for development only. On stage the board runs from
   rack power alone.
 

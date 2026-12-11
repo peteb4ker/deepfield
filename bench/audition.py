@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import analysis, scores
 from .loader import load
-from .sim import Sim
+from .sim import CV1_CUTOFF, Sim
 
 
 @dataclass
@@ -36,7 +36,7 @@ def write_wav(path, x, sr):
 
 
 def audition(sketch_path, kind, key, score, out_dir=None):
-    sim = Sim(sketch_path, **{kind: key})
+    sim = Sim(sketch_path, routing=CV1_CUTOFF, cv_volts=2.5, **{kind: key})   # CV1 sweeps the pad cutoff; 2.5 V: as designed
     x = sim.play(score)
     path = None
     if out_dir is not None:

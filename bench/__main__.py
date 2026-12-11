@@ -14,7 +14,7 @@ def parse_args(argv=None):
     lv = sub.add_parser('live', help='play through the speakers, from MIDI or a score')
     lv.add_argument('--pad')
     lv.add_argument('--lead')
-    lv.add_argument('--cv', type=float, help='CV1 volts (default: the sketch center, 2.5 V)')
+    lv.add_argument('--cv', type=float, help='CV1 volts, routed to the pad cutoff at 100 %% with offset -50 %% (default 2.5 V: the patch as designed)')
     lv.add_argument('--score', choices=['chord', 'sweep', 'phrase', 'stabs'], help='play this instead of listening to MIDI (stabs: use with --pad dub)')
     lv.add_argument('--port', help='MIDI input name to match (default: the first)')
     sub.add_parser('ports', help='list MIDI inputs')

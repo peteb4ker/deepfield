@@ -11,7 +11,7 @@ import pytest
 
 from bench import analysis, scores
 from bench.loader import load
-from bench.sim import Sim, available
+from bench.sim import CV1_CUTOFF, Sim, available
 
 pytestmark = pytest.mark.skipif(not available(), reason='AMY engine not built (uv sync --dev)')
 
@@ -22,6 +22,9 @@ SR = 44100
 
 
 def sim(**kw):
+    """A Sim. Given CV1 volts, CV1 is routed to the pad cutoff (CV1_CUTOFF), unless a routing is given."""
+    if 'cv_volts' in kw:
+        kw.setdefault('routing', CV1_CUTOFF)
     return Sim(SKETCH, **kw)
 
 
@@ -721,3 +724,10 @@ def test_boot_frees_the_firmwares_drum_kit():
     s = sim()
     s.sketch.send_all(s.sketch.cleanup_messages())   # already gone (the sim boots without it): still fine
     assert analysis.rms_dbfs(midi_phrase(s)) > -40
+
+
+def test_with_nothing_routed_cv1_changes_nothing():
+    """CV routing (#26): with no routing saved, CV does nothing."""
+    a = sim(pad='abyss', cv_volts=0.0, routing={}).play(scores.pad_chord(notes=(57,), hold=1, tail=0))
+    b = sim(pad='abyss', cv_volts=5.0, routing={}).play(scores.pad_chord(notes=(57,), hold=1, tail=0))
+    assert np.array_equal(a, b)

@@ -6,7 +6,7 @@ forwarded with mido into AMY's MIDI parser, the same path the MIDI jack uses.
 import time
 
 from . import scores
-from .sim import Sim
+from .sim import CV1_CUTOFF, Sim
 
 
 def input_ports():
@@ -32,7 +32,8 @@ def choose_port(names, wanted=None):
 
 
 def run(sketch_path, pad=None, lead=None, cv=None, score=None, port=None, sleep=time.sleep):
-    sim = Sim(sketch_path, pad=pad, lead=lead, cv_volts=cv, live=True)
+    sim = Sim(sketch_path, pad=pad, lead=lead, cv_volts=2.5 if cv is None else cv, live=True,
+              routing=CV1_CUTOFF)   # CV1 sweeps the pad cutoff, as the sweep score expects
     print('Live: %s pad + %s lead, CV1 %.2f V. Ctrl-C stops.' % (sim.pad, sim.lead, sim.cv))
     if score:
         tempo = sim.sketch.TEMPO_BPM

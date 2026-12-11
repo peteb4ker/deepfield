@@ -20,6 +20,9 @@ except ImportError:   # the AMY engine isn't built: `uv sync --dev`
     amy = c_amy = None
 
 CV_OSC = 249   # a spare osc at the top of AMY's pool that feeds CV1 (ext0)
+# The CV routing the simulator's CV1 sweeps play through: CV1 into the pad cutoff at 100 %, offset
+# -50 %, so 0-5 V spans 2 octaves below to 2 above the patch's cutoff (2.5 V: as designed).
+CV1_CUTOFF = {'cutoff': [100, -50, 0, 0]}
 
 
 def available():
@@ -27,7 +30,7 @@ def available():
 
 
 class Sim:
-    def __init__(self, sketch_path='sketch.py', pad=None, lead=None, cv_volts=None, live=False):
+    def __init__(self, sketch_path='sketch.py', pad=None, lead=None, cv_volts=None, live=False, routing=None):
         if not available():
             raise RuntimeError('The AMY engine is not installed; run `uv sync --dev`.')
         if live:
@@ -39,11 +42,14 @@ class Sim:
         self.sketch = load(sketch_path, amy=amy)   # boots its default sounds into the engine
         self.pad = pad or self.sketch.PAD_SOUND
         self.lead = lead or self.sketch.LEAD_SOUND
-        if (self.pad, self.lead) != (self.sketch.PAD_SOUND, self.sketch.LEAD_SOUND):
-            self.sketch.send_all(self.sketch.boot_messages(self.pad, self.lead))
+        if routing is not None:          # as if set on the panel's CV page
+            self.sketch.routing.clear()
+            self.sketch.routing.update(routing)
+        if routing or (self.pad, self.lead) != (self.sketch.PAD_SOUND, self.sketch.LEAD_SOUND):
+            self.sketch.send_all(self.sketch.boot_messages(self.pad, self.lead, routing=self.sketch.routing))
             self.sketch.playing = {'pad': self.pad, 'lead': self.lead}   # so CCs and tempo act on these sounds
         self.cv = None
-        self.set_cv(self.sketch.CV_FILTER_CENTER_V if cv_volts is None else cv_volts)
+        self.set_cv(0.0 if cv_volts is None else cv_volts)
         self.blocks = 0
 
     sample_rate = property(lambda self: int(amy.AMY_SAMPLE_RATE))

@@ -123,7 +123,7 @@ def test_hold_toggles_the_system_page_and_press_returns():
     p = panel()
     p.hold(state(), 0)
     assert p.page == 'info'
-    assert p.turn(1, state(), 0) == [] and p.focus == 'pad'  # the knob does nothing there
+    assert p.turn(-1, state(), 0) == [] and p.focus == 'pad' and p.page == 'info'
     p.press(state(), 0)
     assert p.page == 'home'
 
@@ -163,7 +163,109 @@ def test_the_led_shows_the_part_only_while_the_knob_is_in_use():
     assert p.led(state(), ui.LED_PART_MS + 1) == (0, 0, 0)
 
 
+# ---- The CV page ----
+
+def test_the_cv_page_is_the_system_pages_neighbor():
+    p = panel()
+    p.hold(state(), 0)
+    assert p.turn(1, state(), 0) == [] and (p.page, p.cv_cell) == ('cv', 0)
+    p.turn(3, state(), 0)
+    assert p.cv_cell == 3
+    p.turn(50, state(), 0)
+    assert p.cv_cell == ui.CV_CELLS - 1                     # the last cell stops it
+    p.turn(-(ui.CV_CELLS - 1), state(), 0)
+    assert (p.page, p.cv_cell) == ('cv', 0)
+    p.turn(-1, state(), 0)
+    assert p.page == 'info'                                  # back past the first cell
+    p.turn(1, state(), 0)
+    p.hold(state(), 0)
+    assert p.page == 'home'
+
+
+def test_a_cv_cell_sets_amount_then_offset_in_steps():
+    p = cv_page(cell=3)                                      # drift, CV2
+    st = state(cv_routing={'drift': [0, 0, 10, -20]})
+    p.press(st, 0)
+    assert p.editing and p.cv_field == 0
+    assert p.turn(1, st, 0) == [('cv', 'drift', 2, 15)]
+    assert p.turn(-1, st, 1000) == [('cv', 'drift', 2, 5)]
+    p.press(st, 2000)
+    assert p.cv_field == 1
+    assert p.turn(1, st, 3000) == [('cv', 'drift', 3, -15)]
+    p.press(st, 4000)
+    assert not p.editing and p.page == 'cv'
+
+
+def test_a_cv_amount_stops_at_100_percent():
+    p = cv_page(cell=0, editing=True)
+    assert p.turn(30, state(cv_routing={'cutoff': [95, 0, 0, 0]}), 0) == [('cv', 'cutoff', 0, 100)]
+    assert p.turn(-30, state(cv_routing={'cutoff': [-95, 0, 0, 0]}), 500) == [('cv', 'cutoff', 0, -100)]
+
+
+def test_a_fast_turn_takes_bigger_cv_steps():
+    p = cv_page(cell=0, editing=True)
+    st = state()
+    p.turn(1, st, 0)
+    p.turn(1, st, 10)
+    p.turn(1, st, 20)
+    assert p.turn(1, st, 30)[0][3] == 2 * ui.CV_STEP_UI
+
+
+def test_hold_puts_an_open_cv_cell_back():
+    p = cv_page(cell=1)
+    p.press(state(cv_routing={'cutoff': [0, 0, 40, 10]}), 0)
+    moved = state(cv_routing={'cutoff': [0, 0, 70, -5]})
+    assert p.hold(moved, 0) == [('cv', 'cutoff', 2, 40), ('cv', 'cutoff', 3, 10)]
+    assert not p.editing and p.page == 'cv'
+    p.press(moved, 0)
+    assert p.hold(moved, 0) == []                            # nothing changed since it opened
+
+
+def test_a_forgotten_cv_cell_closes():
+    p = cv_page(cell=0)
+    p.press(state(), 0)
+    p.tick(ui.EDIT_TIMEOUT_MS + 1)
+    assert not p.editing and p.page == 'cv'
+
+
+def test_the_cv_page_lists_the_sketchs_targets_and_ranges():
+    assert tuple(t for t, _, _ in ui.CV_ROWS) == SK.CV_TARGETS
+    assert (ui.CV_MAX_UI, ui.CV_STEP_UI) == (SK.CV_PCT_MAX, SK.CV_PCT_STEP)
+    assert {t for t, part, _ in ui.CV_ROWS if part == 'PAD'} == {'cutoff', 'drift'}
+
+
+def test_a_dub_load_does_not_close_an_open_cv_cell():
+    p = cv_page(cell=2, editing=True)                       # drift, which Dub doesn't have
+    p.draw(FakeFrameBuffer(), state(pad='dub', pad_voice='chord'), 0)
+    assert p.editing and p.page == 'cv'
+
+
+def test_the_cv_cursor_is_the_inverse_plate():
+    fb = FakeFrameBuffer()
+    cv_page(cell=4).draw(fb, state(cv_routing=ROUTED), 0)
+    x, y = ui.CV_COL_X[0], ui.CV_TOP + 2 * ui.CV_ROW_H
+    assert fb.px[y - 2, x - 1] == ui.HI
+    assert fb.px[y - 2, ui.CV_COL_X[1] - 1] == ui.BLACK
+
+
+def test_the_led_shows_the_cv_cells_part():
+    p = cv_page(cell=0)
+    p.last_input = 0
+    assert p.led(state(), 1) == ui.LED_PAD
+    p.cv_cell = 4
+    assert p.led(state(), 1) == ui.LED_LEAD
+
+
 # ---- Drawing ----
+
+ROUTED = {'cutoff': [100, -50, 0, 0], 'drift': [0, 0, -35, 20], 'echo': [5, 0, 0, -100], 'grit': [0, 100, 0, 0]}
+
+
+def cv_page(cell=0, editing=False, field=0):
+    p = panel()
+    p.page, p.cv_cell, p.editing, p.cv_field = 'cv', cell, editing, field
+    return p
+
 
 def every_screen():
     for pad in PADS:
@@ -178,6 +280,9 @@ def every_screen():
     yield 'edit grit', p, state(ccs={74: 0, 75: 127, 76: 127, 77: 50})
     p = panel(); p.hold(state(), 0)
     yield 'info', p, state(cpu=0.95, cv=(6.3, -1.0))
+    yield 'cv page', cv_page(), state(cv_routing=ROUTED)
+    yield 'cv page, nothing routed', cv_page(), state()
+    yield 'cv cell open', cv_page(cell=3, editing=True, field=1), state(cv_routing=ROUTED)
     yield 'extremes', panel(), state(pad_cutoff=20.0, lead_cutoff=20000.0, pad_notes=9, lead_notes=3)
 
 
@@ -453,21 +558,28 @@ def test_the_screen_redraws_on_input_and_not_when_nothing_changed(rigged):
     assert disp.shows == first + 1
 
 
+def read_and_service(sk, t):
+    """One timer call's CV read (the sketch's service() does it), then the panel's."""
+    sk.read_cv()
+    sk.rig[0].service(0, t)
+
+
 def test_cv_noise_does_not_redraw_the_home_screen(rigged):
     sk, enc, disp = rigged
+    sk.routing['cutoff'] = [100, 0, 0, 0]          # CV1 into the pad cutoff
     volts = [1.00, 0.30]
     sk.amyboard.cv_in = lambda channel=0: volts[channel]
     sk.amy.render_load = lambda: 0.5
-    sk.rig[0].service(0, 0)
+    read_and_service(sk, 0)
     first = disp.shows
     for t in range(1, 40):                       # a few mV of wobble on both CV ins
         volts[0] = 1.00 + (0.004 if t % 2 else -0.004)
         volts[1] = 0.30 + (0.004 if t % 3 else -0.004)
-        sk.rig[0].service(0, t)
+        read_and_service(sk, t)
     assert disp.shows == first
     volts[0] = 3.0                                # CV1 opens the pad filter: more stars
     for t in range(100, 100 + sk.PANEL_REDRAW_TICKS):
-        sk.rig[0].service(0, t)
+        read_and_service(sk, t)
     assert disp.shows == first + 1
 
 
@@ -554,11 +666,11 @@ def test_cv_changes_redraw_the_info_page(rigged):
     sk.amyboard.cv_in = lambda channel=0: volts[channel]
     sk.amy.render_load = lambda: 0.5
     sk.rig[0].panel.page = 'info'
-    sk.rig[0].service(0, 0)
+    read_and_service(sk, 0)
     first = disp.shows
     volts[1] = 0.50                               # CV2 only shows on the info page
     for t in range(100, 100 + sk.PANEL_REDRAW_TICKS):
-        sk.rig[0].service(0, t)
+        read_and_service(sk, t)
     assert disp.shows == first + 1
 
 
@@ -843,6 +955,11 @@ def screens_on_stage():
         yield 'bpm', panel(), state(bpm=bpm, clock='int')
     p = panel(); p.hold(state(), 0)
     yield 'info', p, state(cpu=0.42, cv=(-0.5, 5.0), pad_notes=3, lead_notes=1, bpm=136, clock='ext')
+    for value in range(-100, 101, 5):
+        routing = {t: [value, -value, value, value] for t, _, _ in ui.CV_ROWS}
+        for cell in range(ui.CV_CELLS):
+            for editing, field in ((False, 0), (True, 0), (True, 1)):
+                yield 'cv', cv_page(cell, editing, field), state(cv_routing=routing)
 
 
 def test_after_the_warm_up_no_screen_makes_a_sprite(sprites):
