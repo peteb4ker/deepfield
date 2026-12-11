@@ -68,6 +68,16 @@ engine.
 |---|---|
 | `0001-init-portamento-history.patch` | A gliding osc's first block read uninitialized memory, so simulator results changed from run to run on Linux |
 
+```bash
+uv run python -m bench.panel_movie
+```
+
+Plays the sketch's own panel code on the same fake hardware, drawing real
+pixels: a held pad chord, a lead note a beat, and the knob worked through a
+macro edit (undone), a pad-bank browse (cancelled) and the System page, 24 s
+that end where they began. It writes an animated WebP with the OLED look to
+`printouts/panel.webp`. The project page's hero is this loop.
+
 The simulator's tests are in `tests/test_sim.py`, part of `uv run pytest`. They
 hold every pad and lead pair under −0.5 dBFS and check the bank's loudness
 match, and are skipped when the engine isn't built (`uv sync --dev` builds it).

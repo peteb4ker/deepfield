@@ -3,8 +3,8 @@
     uv run python web/build_site.py [--out _site]
 
 Everything on the page is generated: each patch's audio is rendered by the
-desktop simulator from the current sketch, the panel screens are drawn by
-ui.py, and the bank, controls and docs index are read from the docs. Needs
+desktop simulator from the current sketch, the panel screens and the hero's
+animated panel (bench/panel_movie.py) are drawn by ui.py, and the bank, controls and docs index are read from the docs. Needs
 ffmpeg for the MP3s. GitHub Actions runs it on every push to main
 (.github/workflows/pages.yml).
 """
@@ -30,6 +30,7 @@ from bench import scores                # noqa: E402
 from bench.audition import write_wav    # noqa: E402
 from bench.loader import load           # noqa: E402
 from bench.oled import FakeFrameBuffer  # noqa: E402
+from bench.panel_movie import save_webp  # noqa: E402
 from bench.sim import Sim               # noqa: E402
 from patchbook import sources           # noqa: E402
 
@@ -260,13 +261,20 @@ def _tracks_html(tracks, entries):
     return ''.join(groups)
 
 
+def render_movie(out):
+    """The hero: the panel played and turned, as an animated WebP. Returns its file."""
+    (out / 'screens').mkdir(parents=True, exist_ok=True)
+    save_webp(out / 'screens' / 'panel.webp', scale=SCREEN_SCALE)
+    return 'screens/panel.webp'
+
+
 def png_size(path):
     """(width, height) from a PNG's IHDR chunk."""
     data = Path(path).read_bytes()[16:24]
     return int.from_bytes(data[:4], 'big'), int.from_bytes(data[4:], 'big')
 
 
-def page(info, tracks, entries, shots, rows, docs, commands, book, out):
+def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=None):
     screens = ''.join('''
         <figure><img src="{src}" width="{w}" height="{h}" alt="{alt}" loading="lazy"><figcaption>{cap}</figcaption></figure>'''
                       .format(src=src, w=png_size(out / src)[0], h=png_size(out / src)[1],
@@ -280,6 +288,14 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out):
         for title, path, scope in docs)
     steps = ''.join('<pre><code>%s</code></pre>' % html.escape(c) for c in commands)
     hero_shot = shots[0][0]
+    hero_img = '<img src="{src}" width="%d" height="%d" alt="{alt}">' % (hero_w, hero_h)
+    if movie:
+        # The loop, or the still home screen for anyone who asks for less motion.
+        hero = ('<picture><source media="(prefers-reduced-motion: reduce)" srcset="%s">' % hero_shot
+                + hero_img.format(src=movie, alt="The deepfield front panel playing: the sketch's own panel code, "
+                                  "turned through a macro, the pad bank and the System page") + '</picture>')
+    else:
+        hero = hero_img.format(src=hero_shot, alt="The deepfield front panel's home screen, drawn by ui.py")
     return '''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -302,7 +318,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out):
         <a class="button" href="{repo}">Source on GitHub</a>
       </nav>
     </div>
-    <div class="bezel"><img src="{hero_shot}" width="{hero_w}" height="{hero_h}" alt="The deepfield front panel's home screen, drawn by ui.py"></div>
+    <div class="bezel">{hero}</div>
   </div>
 </header>
 
@@ -365,8 +381,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out):
 </body>
 </html>
 '''.format(desc=html.escape(info['description']), version=html.escape(info['version']),
-           intro=md_inline(info['intro'], base=''), book=book, repo=REPO, hero_shot=hero_shot,
-           hero_w=hero_w, hero_h=hero_h,
+           intro=md_inline(info['intro'], base=''), book=book, repo=REPO, hero=hero,
            groups=_tracks_html(tracks, entries), screens=screens, table=table, steps=steps,
            docs=doc_list, sha=info['sha'], short=info['sha'][:7])
 
@@ -389,9 +404,10 @@ def build(out):
     (out / '.nojekyll').write_text('')
     tracks = render_audio(out)
     shots = render_screens(out)
+    movie = render_movie(out)
     book = render_patch_book(out)
     (out / 'index.html').write_text(page(project_info(), tracks, bank(), shots, controls(),
-                                         docs_index(), getting_started(), book, out))
+                                         docs_index(), getting_started(), book, out, movie))
     return out
 
 
