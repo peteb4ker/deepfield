@@ -1,0 +1,23 @@
+# Weekly version updates. Each ecosystem's updates are grouped into one pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+    ignore:
+      # Pinned to the AMY commit the board firmware runs, so the simulator matches the board.
+      - dependency-name: amy
+      # Matches the board's MicroPython 1.24, which loads the .mpy files scripts/push.sh compiles.
+      - dependency-name: mpy-cross
