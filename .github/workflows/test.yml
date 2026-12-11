@@ -24,4 +24,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       # The dev group builds the desktop AMY engine from source, so the simulator tests run too.
       - run: uv sync --dev --locked
-      - run: uv run pytest -q
+      # AMY at the pinned commit reads uninitialized memory on a gliding osc's first block, which
+      # made the simulator tests flaky here. This rebuilds it with the fix in bench/amy-patches/.
+      - run: scripts/sim-engine.sh
+      - run: uv run --no-sync pytest -q
