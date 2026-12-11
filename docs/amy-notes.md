@@ -60,9 +60,17 @@ by `bench/cpu_board.py`, at 4 pad voices. Peaks swing ±0.03 run to run.
 | Dub chord + Hook | 0.60 |
 | Abyss + Hook after 5 program changes | 0.75 |
 
-A chord stab holds 2 notes, each a whole chord. Organ with 2 notes and a Hook
-note held 2.5 s, injected with `amy.process_single_midi_byte` while the
-sequencer clock ran, peaks at 0.57. [board 2026-12-11]
+Peaks with 4 notes held (Am7) and a Hook note held 2.5 s, injected with
+`amy.process_single_midi_byte` while the sequencer clock ran, sampled every
+20 ms. A chord stab holds 2 voices, so 2 of its 4 notes sound. [board 2026-12-11]
+
+| Patch | Peak |
+|---|---|
+| Glow, 4 notes + Hook | 0.76 |
+| Abyss, 4 notes + Hook | 0.76 |
+| Dub, 4 notes + Hook | 0.60 |
+| Pluck, 4 notes + Hook | 0.62 |
+| Organ, 4 notes + Hook | 0.57 |
 
 What each change saved from Abyss or Glow with Hook at 6 pad voices (peak 0.92
 and 0.91), measured by changing the sound data in memory
