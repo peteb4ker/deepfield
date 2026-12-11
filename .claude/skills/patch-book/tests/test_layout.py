@@ -129,7 +129,7 @@ def test_whole_book_text_stays_on_the_page(mini_book, recording_canvas_class, ou
 
 def test_drawing_board_cards_hold_their_text(mini_book, recording_canvas, outside):
     long = 'Pulse unison with PWM: each side swept by an LFO in opposite directions. ' * 6
-    ideas = [dict(kind=k, pc=str(i), name='Idea %d' % i, refs='Someone', recipe=long)
+    ideas = [dict(kind=k, pc=str(i), name='Idea %d' % i, recipe=long)
              for i, k in enumerate(['pad', 'lead', 'stab'] * 4)]   # more than fit
     pages.drawing_board(recording_canvas, ideas, 6, mini_book.info, False)
     names = [s for s in recording_canvas.words() if s.startswith('Idea')]

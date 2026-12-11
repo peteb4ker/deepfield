@@ -8,6 +8,13 @@ source of what runs on the board.
 (bass, mono plucks) are covered by other modules in the case, so don't build
 them here.
 
+**Principle:** take the AMYboard's near-limitless configurability and constrain
+it to a small set of opinionated, straightforward, musical patches. Decisions
+are made up front, at build time in `sketch.py`, so playing stays simple: no
+deep menu diving, no long parameter lists, just a few controls that play the
+module and make music. A new option becomes a build-time choice (a patch, a
+constant), not a live parameter or a panel menu.
+
 ## Hard constraints
 
 - **The panel is optional.** The OLED and encoder were fitted on 2026-12-09
@@ -49,9 +56,13 @@ them here.
 - **Tests:** `uv run pytest` runs everything off the board. `tests/` covers
   `sketch.py` (builders, bank ranges, boot order, and a MicroPython compile
   check with `mpy-cross`), and `tests/test_sim.py` plays it on the simulator.
-  The patch-book and project-docs skills have their own suites. Tests check
+  The patch-book and project-docs skills and the project page (`web/`) have
+  their own suites. GitHub Actions runs everything on every push and PR. Tests check
   that the sketch builds and sends what it means to; only the user's ear
   decides how it should sound.
+- **Project page:** <https://peteb4ker.github.io/deepfield/>, built by `web/build_site.py` and deployed by
+  Actions from `main`. It's generated from the code and docs, so change
+  those, never the page.
 - Only one program can hold the serial port. If mpremote hangs, something else
   (screen, the web editor) has it.
 - The user is often playing while we work. Don't play test notes or reboot the
@@ -110,7 +121,7 @@ The user's sign-off on a choice is recorded on its issue. A fix's branch is
 | [docs/board-notes.md](docs/board-notes.md) | Firmware and MicroPython behavior: MIDI callbacks, clock, timers, memory, panel I2C |
 | [docs/architecture.md](docs/architecture.md) | Changing how the sketch is put together |
 | [docs/control-map.md](docs/control-map.md) | Anything about MIDI, CC, program-change, CV or panel control |
-| [docs/sound.md](docs/sound.md) | Designing or tweaking sounds: target, references, design rules |
+| [docs/sound.md](docs/sound.md) | Designing or tweaking sounds: target, roles, design rules |
 | [docs/patches.md](docs/patches.md) | The bank and the ideas not yet built |
 | [docs/simulator.md](docs/simulator.md) | Auditioning or testing patches off the board, and what the sim can't tell |
 | [docs/decisions.md](docs/decisions.md) | Checking whether something is already decided |

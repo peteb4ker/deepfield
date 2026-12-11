@@ -20,8 +20,8 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", ".claude/skills/patch-book/tests", ".claude/skills/project-docs/tests"]
-pythonpath = [".", ".claude/skills/patch-book/scripts", ".claude/skills/project-docs/scripts"]
+testpaths = ["tests", ".claude/skills/patch-book/tests", ".claude/skills/project-docs/tests", "web/tests"]
+pythonpath = [".", ".claude/skills/patch-book/scripts", ".claude/skills/project-docs/scripts", "web"]
 addopts = "--import-mode=importlib"
 
 [tool.uv.sources]

@@ -1,0 +1,12 @@
+diff --git a/src/amy.c b/src/amy.c
+index e006b02f..7d0fd7b2 100644
+--- a/src/amy.c
++++ b/src/amy.c
+@@ -1083,6 +1083,7 @@ void reset_modosc(struct mod_synthinfo *pmsynth) {
+         pmsynth->amp = 0;  // This matters for wave=PARTIAL, where msynth amp is effectively 1-frame delayed.
+         pmsynth->last_amp = 0;
+         pmsynth->logfreq = 0;
++        pmsynth->last_logfreq = 0;
+         pmsynth->filter_logfreq = 0;
+         AMY_UNSET(pmsynth->last_filter_logfreq);
+         pmsynth->duty = 0.5f;

@@ -14,3 +14,6 @@ printouts/
 # agent worktrees and local Claude settings
 .claude/worktrees/
 .claude/settings.local.json
+
+# the built project page (web/build.py)
+_site/

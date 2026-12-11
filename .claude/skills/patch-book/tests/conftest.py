@@ -82,18 +82,18 @@ PATCHES_MD = textwrap.dedent('''\
 
     ## In the bank
 
-    | Part | PC | Name | Voice | Aiming at | Character |
-    |---|---|---|---|---|---|
-    | Pad | 0 | **Warm** | unison | [Lane 8](sound.md) | Saws. |
-    | Pad | 1 | **Cold** | unison | Afterlife | Darker → slower. |
-    | Lead | 0 | **Zap** | unison | General | Saw lead. |
+    | Part | PC | Name | Voice | Character |
+    |---|---|---|---|---|
+    | Pad | 0 | **Warm** | unison | Saws, see [sound](sound.md). |
+    | Pad | 1 | **Cold** | unison | Darker → slower. |
+    | Lead | 0 | **Zap** | unison | Saw lead. |
 
     ## Ideas
 
-    | Part | Name | Aiming at | Recipe |
-    |---|---|---|---|
-    | Pad | **Glass** | Leger | Triangles, very wide, octave and fifth layers, a gentle high-pass. |
-    | Chord stab | **Drone** | Dub techno | Minor 7th from unison groups. |
+    | Part | Name | Recipe |
+    |---|---|---|
+    | Pad | **Glass** | Triangles, very wide, octave and fifth layers, a gentle high-pass. |
+    | Chord stab | **Drone** | Minor 7th from unison groups. |
     ''')
 
 CONTROL_MD = textwrap.dedent('''\

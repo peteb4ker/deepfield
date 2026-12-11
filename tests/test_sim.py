@@ -180,8 +180,8 @@ def test_echo_repeats_at_the_tempo_sized_time(lead):
     s = sim(lead=lead)
     x = s.play(scores.lead_ping(length=0.08, tail=2.0))
     ms = SK.echo_ms(SK.LEADS[lead]['echo_div'], SK.TEMPO_BPM) / 1000
-    first = analysis.loudest_between(x, SR, ms * 0.7, ms * 1.4)
-    second = analysis.loudest_between(x, SR, first + ms * 0.7, first + ms * 1.3)
+    first = analysis.onset_between(x, SR, ms * 0.7, ms * 1.4)
+    second = analysis.onset_between(x, SR, first + ms * 0.7, first + ms * 1.3)
     assert second - first == pytest.approx(ms, abs=0.03)
 
 
@@ -515,8 +515,8 @@ def test_a_tempo_change_mid_tail_keeps_the_lead_echo_going_on_the_new_grid():
     for x in (changed, late):
         assert np.isfinite(x).all()
     # the repeats land one new echo time apart, and fade like the control's
-    first = analysis.loudest_between(changed, SR, 0.08 + new_ms * 0.8, 0.08 + new_ms * 1.2)
-    second = analysis.loudest_between(changed, SR, first + new_ms * 0.8, first + new_ms * 1.2)
+    first = analysis.onset_between(changed, SR, 0.08 + new_ms * 0.8, 0.08 + new_ms * 1.2)
+    second = analysis.onset_between(changed, SR, first + new_ms * 0.8, first + new_ms * 1.2)
     assert second - first == pytest.approx(new_ms, abs=0.03)
     for lo, hi in ((0.4, 1.0), (1.0, 1.8), (1.8, 2.6)):
         a, b = changed[int(lo * SR):int(hi * SR)], control[int(lo * SR):int(hi * SR)]

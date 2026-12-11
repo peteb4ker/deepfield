@@ -1,0 +1,69 @@
+"""The project page's generated parts, off the network and without ffmpeg."""
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import build_site
+import check_docs
+from bench.loader import load
+
+ROOT = Path(__file__).resolve().parents[2]
+SK = load(ROOT / 'sketch.py')
+
+
+def test_inline_markdown_renders_code_bold_and_links_to_github():
+    out = build_site.md_inline('**Hook** at `0.7` <b>, see [notes](amy-notes.md) and [AMY](https://x.org)')
+    assert '<strong>Hook</strong>' in out and '<code>0.7</code>' in out and '&lt;b&gt;' in out
+    assert 'href="%s/blob/main/docs/amy-notes.md"' % build_site.REPO in out
+    assert 'href="https://x.org"' in out
+
+
+def test_relative_links_resolve_from_the_doc_folder():
+    assert build_site._resolve('docs/', '../CHANGELOG.md') == 'CHANGELOG.md'
+    assert build_site._resolve('docs/', '../board_snapshot/default_sketch.py') == 'board_snapshot/default_sketch.py'
+
+
+def test_the_bank_lists_every_patch_the_sketch_plays_in_order():
+    names = [e['name'].lower() for e in build_site.bank()]
+    assert names == list(SK.PAD_BANK) + list(SK.LEAD_BANK)
+    assert all(e['pc'] != '-' and e['recipe'] for e in build_site.bank())
+
+
+def test_the_controls_come_from_the_control_map():
+    rows = build_site.controls()
+    assert rows and all(len(r) == 3 for r in rows)
+    assert any(r[0].startswith('CV1') for r in rows)
+
+
+def test_the_docs_index_covers_the_doc_set_but_the_readme_and_agent_brief():
+    index = build_site.docs_index()
+    assert [path for _, path, _ in index] == [d for d in check_docs.DOCS if d not in ('README.md', 'CLAUDE.md')]
+    assert all(title and scope.endswith('.') for title, _, scope in index)
+
+
+def test_getting_started_has_the_readme_commands():
+    assert build_site.getting_started() == ['uv sync --dev', 'uv run pytest',
+                                            'uv run python -m bench audition', 'scripts/push.sh']
+
+
+def test_the_waveform_is_a_closed_path_across_the_full_width():
+    x = np.sin(np.linspace(0, 200, 44100))[:, None] * np.linspace(0, 1, 44100)[:, None] * [1, 1]
+    path = build_site.waveform_path(x, points=10)
+    assert path.startswith('M0,') and path.endswith('Z') and 'L9,' in path
+
+
+def test_the_panel_screens_are_drawn_by_ui(tmp_path):
+    shots = build_site.render_screens(tmp_path)
+    assert [Path(s).stem for s, _ in shots] == ['home', 'browse', 'macro', 'system', 'saver']
+    for src, caption in shots:
+        w, h = build_site.png_size(tmp_path / src)
+        assert w == h > 128 and caption
+
+
+@pytest.mark.parametrize('text, first', [
+    ('# T\n\nOne. Two.\n\n## S\n', 'One.'),
+    ('# T\n\nA line\nwrapped here. More.\n', 'A line wrapped here.'),
+])
+def test_a_docs_scope_line_is_its_first_sentence(text, first):
+    assert build_site.scope_line(text) == first

@@ -82,11 +82,21 @@ def decay_time(x, sr, start_s, floor_db=-60.0):
     return float(times[last + 1] - start_s)
 
 
-def loudest_between(x, sr, lo_s, hi_s, window_s=0.005):
-    """Time (s) of the loudest window between lo_s and hi_s: where an echo repeat lands."""
+def onset_between(x, sr, lo_s, hi_s, within_db=6.0, window_s=0.005):
+    """Time (s) where an echo repeat starts between lo_s and hi_s: of the windows within
+    `within_db` of the band's loudest, the one with the steepest 10 ms rise into it.
+
+    A detuned unison beats, so one repeat can have two near-equal humps. The loudest window
+    can land on either, and which one wins changes with the platform's float math; the
+    repeat's sharp leading edge doesn't move. Requiring the window to be loud keeps a rise
+    out of a beat's dip, well below the repeat, from counting."""
     times, levels = envelope_db(x, sr, window_s)
-    band = np.where((times >= lo_s) & (times <= hi_s))[0]
-    return float(times[band[np.argmax(levels[band])]])
+    back = max(1, int(round(0.01 / window_s)))
+    band = np.where((times >= lo_s) & (times <= hi_s) & (np.arange(len(times)) >= back))[0]
+    loud = band[levels[band] >= levels[band].max() - within_db]
+    with np.errstate(invalid='ignore'):
+        rise = levels[loud] - levels[loud - back]
+    return float(times[loud[np.argmax(rise)]])
 
 
 def _biquad(x, b, a):

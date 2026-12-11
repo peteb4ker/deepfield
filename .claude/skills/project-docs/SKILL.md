@@ -22,7 +22,7 @@ Each fact has exactly one home. Other files link to it instead of repeating it.
 | `docs/control-map.md` | The performance interface: the MIDI and CV table, the front panel | Implementation | A control, range or panel behavior changes. The sketch follows this file |
 | `docs/architecture.md` | How the code is organized and runs: files, layers, synths and buses, boot order, runtime, deploy chain | Measurements, history | The structure changes |
 | `docs/patches.md` | The bank, and ideas not yet built | Listening notes | A patch is added, removed or renumbered; an idea is added or dropped |
-| `docs/sound.md` | The sound target: roles, references, design rules | Per-patch detail | The target changes (a decision) |
+| `docs/sound.md` | The sound target: genre, roles, design rules | Per-patch detail | The target changes (a decision) |
 | `docs/amy-notes.md` | Verified AMY engine facts: `amy.*` behavior, gotchas, CPU costs, patterns | Firmware or MicroPython facts | An AMY fact is verified or disproved |
 | `docs/board-notes.md` | Verified firmware and MicroPython facts: sketch loading, MIDI into Python, clock and sequencer, timers, memory, the panel's I2C costs | AMY engine facts | An `amyboard.*`, `tulip.*`, `midi.*`, `machine`, `gc` or I2C fact is verified |
 | `docs/simulator.md` | Using the desk simulator, how it works, what it can't tell | Findings (they belong in `amy-notes.md`) | `bench/` changes |
@@ -30,6 +30,13 @@ Each fact has exactly one home. Other files link to it instead of repeating it.
 | GitHub issues | Open work, one issue each | Facts that belong in a doc, finished work | Work is found, changes or is finished |
 
 A new doc needs a row here and in the checker's `DOCS` before it's written.
+
+The [project page](https://peteb4ker.github.io/deepfield/) (`web/build_site.py`)
+is generated from the code and these docs and holds nothing of its own: its
+bank and controls come from the tables below, its intro and commands from
+`README.md`, and its docs index from each doc's title and first scope
+sentence. Write that first sentence so it stands alone. To change the page,
+change the doc.
 
 ## What goes in
 
@@ -87,8 +94,8 @@ Open work never goes in a doc: it's an issue.
   table with an ISO date in the first column. The decision is in bold, then at
   most one factual reason. When a decision replaces one, edit that row and its
   date. Don't add a second row.
-- `docs/patches.md`: `## In the bank`, a `| Part | PC | Name | Voice | Aiming at | Character |`
-  table; `## Ideas`, a `| Part | Name | Aiming at | Recipe |` table. The patch
+- `docs/patches.md`: `## In the bank`, a `| Part | PC | Name | Voice | Character |`
+  table; `## Ideas`, a `| Part | Name | Recipe |` table. The patch
   book parses both.
 - `docs/control-map.md`: `## MIDI and CV`, a `| Input | Target | Range / behavior |`
   table. The patch book parses it.

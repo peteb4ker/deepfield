@@ -49,8 +49,8 @@ PAD_MSGS = [
 
 def test_build_patch_pad():
     p = model.build_patch('pad', 'warm', PAD_MSGS, blurb='b', cv_center_v=2.5,
-                          plan={'warm': dict(name='Warm', pc='3', refs='Lane 8')})
-    assert (p.name, p.pc, p.refs, p.blurb) == ('Warm', '3', 'Lane 8', 'b')
+                          plan={'warm': dict(name='Warm', pc='3')})
+    assert (p.name, p.pc, p.blurb) == ('Warm', '3', 'b')
     assert (p.voices, p.level, p.bus, p.wave) == (6, 0.9, 0, 'SAW_DOWN')
     assert p.cutoff_0v == 100 and p.cutoff == pytest.approx(100 * 2 ** 2)
     assert (p.ext0, p.eg1, p.lfo_oct, p.resonance) == (0.8, 2, 0.4, 1.5)
@@ -67,7 +67,7 @@ def test_build_patch_lead_defaults():
                  dist_clip=1, dist_drive=2.0, amp=0.5, pan=0.1),
             dict(synth=2, osc=2, freq=5.5)]
     p = model.build_patch('lead', 'hook', msgs)
-    assert p.name == 'Hook' and p.pc == '-' and p.refs == ''
+    assert p.name == 'Hook' and p.pc == '-'
     assert p.cutoff == p.cutoff_0v == 700, 'no CV1 means no center-voltage shift'
     assert (p.glide, p.vibrato, p.drive, p.vel_sens) == (40, 0.003, 2.0, 1)
     assert p.pans == [(0.1, 0), (0.5, 0)]

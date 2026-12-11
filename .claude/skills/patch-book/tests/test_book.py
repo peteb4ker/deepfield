@@ -22,7 +22,7 @@ def test_collect_patches(mini_book):
     assert cold.blurb == ''
     assert warm.cutoff == pytest.approx(800) and cold.cutoff == pytest.approx(300)
     assert warm.lfos == {2: 0.1, 3: 0.05} and cold.lfos[2] == 0.05
-    assert zap.refs == 'General' and zap.drive == 1.5 and zap.glide == 40
+    assert zap.pc == '0' and zap.drive == 1.5 and zap.glide == 40
 
 
 def test_collect_ideas_are_the_unbuilt_rows(mini_book):
