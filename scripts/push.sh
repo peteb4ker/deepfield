@@ -9,8 +9,8 @@ cd "$(dirname "$0")/.."
 DEST=/user/current
 scripts/sim-engine.sh                      # the simulator tests run on AMY with bench/amy-patches/
 uv run --no-sync pytest -q tests           # unit tests: a sketch that crashes at boot gets replaced on the board
-# While the OXI plays, the panel's redraws starve the USB link and big transfers time out
-# (board, 2026-12-10: 1 of 4 copies got through, taking 36 s; 12 s with the OXI stopped). So the
+# While the sequencer plays, the panel's redraws starve the USB link and big transfers time out
+# (board, 2026-12-10: 1 of 4 copies got through, taking 36 s; 12 s with the test rig's OXI stopped). So the
 # sketch's timer work (panel and tempo) is skipped for the push (push_quiet). The restart at the
 # end clears it; this trap does if the push stops partway. (Timer.deinit() doesn't stop it.)
 PAUSE_PANEL="import sys

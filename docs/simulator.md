@@ -36,7 +36,8 @@ uv run python -m bench live --score chord
 ```
 
 Plays through the computer's speakers. Without `--score` it listens on a MIDI
-input instead (`--port oxi`; `uv run python -m bench ports` lists them), so a
+input instead (`--port` and part of a port's name; `uv run python -m bench
+ports` lists them), so a
 sequencer can play the simulator over USB. `--pad`, `--lead` and `--cv` pick
 the sounds and the CV1 voltage. Say so before using it while someone is
 playing.

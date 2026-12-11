@@ -7,8 +7,8 @@ configured almost without limit; deepfield makes those choices up front, in
 code, and leaves a small bank of opinionated patches and a handful of controls,
 so there are no menus to dive into while playing. It runs on the
 board's MicroPython and the [AMY](https://github.com/shorepine/amy) synth
-engine, played over MIDI from a sequencer (built around the OXI One MKII) with
-two CV inputs for expression.
+engine, played over MIDI from any sequencer, with two CV inputs for
+expression.
 
 **Hear every patch on the [project page](https://peteb4ker.github.io/deepfield/).**
 
