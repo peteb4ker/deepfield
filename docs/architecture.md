@@ -1,0 +1,118 @@
+# Architecture
+
+How the code is organized and how it runs on the board. Measured costs are in
+[amy-notes](amy-notes.md) and [board-notes](board-notes.md); the controls are
+in [control-map](control-map.md).
+
+## Files
+
+| File | Role |
+|---|---|
+| `sketch.py` | Everything the board plays: constants, the sound banks, the message builders, boot, MIDI and CV handling, the clock, and `PanelRig`, which drives the panel hardware |
+| `ui.py` | The front panel's logic and drawing. It touches no hardware: `Panel` turns knob events into actions and draws a state dict onto any framebuf |
+| `board/sketch.py` | The loader the firmware imports as `/user/current/sketch.py`. It never raises |
+| `scripts/push.sh` | Tests, compiles, installs and checks a new version on the board |
+| `bench/` | The desk simulator, audition scores, panel benchmarks and board measurement scripts ([simulator](simulator.md)) |
+
+## Layers in `sketch.py`
+
+1. **Constants and sound banks.** Every tunable is a named constant with its
+   unit and audible effect. `PADS` and `LEADS` hold one dict per sound;
+   `PAD_BANK` and `LEAD_BANK` give the program-change order; `PAD_SOUND` and
+   `LEAD_SOUND` pick what boots.
+2. **Builders.** Pure functions that return lists of `amy.send()` keyword
+   dicts and send nothing:
+   - `unison_grid()` and `stereo_unison()` build the interleaved stereo pair,
+     with unison groups for layers and chords.
+   - `pad_messages(p)` dispatches on the pad's `voice`:
+     `drift_pad_messages()` for `'unison'`, `chord_pad_messages()` for
+     `'chord'`. `lead_messages(p)` picks `unison_lead_voice_messages()` (the
+     stereo pair) or `pair_voice_messages()` (the chained Sirens voice). Each
+     includes its bus effects.
+   - `cleanup_messages()` frees what the firmware builds that no patch uses.
+   - `output_messages()` sets each bus's clipper and volume; `cv_messages()`
+     sets the CV routing.
+   - `program_change()`, `cc_messages()`, `expression_messages()` and
+     `tempo_messages()` return the updates for live control.
+   - `boot_messages(pad, lead, tempo_bpm)` returns everything boot sends, in
+     order.
+3. **Runtime**, the only code that talks to AMY and the hardware: `boot()`,
+   the MIDI callback `on_midi`, and `service()` on a hardware timer.
+
+Because the builders are pure, `tests/` checks them against a stub `amy`, the
+simulator boots the same sketch into the desktop AMY engine, and the patch book
+draws its pages from `boot_messages()`.
+
+## Synths and buses
+
+| Synth | MIDI ch | Bus | Voices | Oscillators per voice | Used by |
+|---|---|---|---|---|---|
+| 1 | 1 | 0 | 4 | 4: left saw unison, right saw unison, filter LFO, pan LFO | Drifting pads (`voice='unison'`: Glow, Abyss) |
+| 1 | 1 | 0 | 2 | 2: left and right unison, each carrying the whole chord as unison groups | Chord stabs (`voice='chord'`: Dub, Pluck, Organ) |
+| 2 and 18 | 2 | 1 | 1 each | 2 each: that side's unison and its vibrato LFO | Unison leads (Saw, Hook). Synth 2 is left, 18 right, so the two render on different cores. Synth 2's note map plays every ch 2 note on both; its CC maps pass on the pedal and all-notes-off |
+| 2 | 2 | 1 | 1 | 4: a silent head (amp envelope, velocity soft-clip), saw A (a filter on the sum), saw B, the detune LFO | The pair lead (Sirens), mono at the source |
+
+- **Bus 0 (pad):** chorus, reverb and EQ. Echo is off on the drifting pads; a
+  chord stab sets its tempo-timed echo, and the drifting pads turn it off
+  again.
+- **Bus 1 (lead):** a tempo-timed echo, reverb and EQ, set by each lead. Chorus
+  off.
+- Each bus ends in AMY's soft-clipper (`SOFT_CLIP_DRIVE`, 0.7) at volume
+  `OUTPUT_VOLUME` (3.4), which puts the clipper's ceiling just under full
+  scale.
+- CV1 (`ext0`) adds to the pad's `filter_freq`.
+
+## Boot order
+
+1. Free the firmware's drum kit, then drop the default voices with
+   `num_voices=0`. Both lead sides are dropped before either is built, so they
+   get neighboring voice numbers and so different cores.
+2. Rebuild each synth with `oscs_per_voice`, then set synth 2's MIDI maps
+   (rebuilding clears them).
+3. Configure the oscillators.
+4. Set the bus effects, then each bus's clipper and volume.
+5. Set the CV routing.
+
+The sketch boots only when imported as `sketch`, `sketch_core` or
+`sketch_good`. Under any other name (`__main__`, or `sketch_dry` during a push)
+it builds its messages and starts nothing.
+
+## Runtime
+
+- **MIDI.** `on_midi` handles program changes and the expression CCs. A program
+  change rebuilds that part over the preset AMY has just loaded, then
+  `expression_messages()` re-applies the last CC values (`ccs`). Notes never
+  pass through Python: AMY plays them directly.
+- **The timer.** `service()` runs on `machine.Timer` every 66 ms, independent
+  of the sequencer, so the panel keeps running when the sequencer stops. It
+  samples the clock, polls the knob, redraws the panel when something visible
+  changed, and handles the overload rebuild.
+- **Clock.** Boot turns on `tulip.external_midi_sync`. Each timer call stores
+  the sequencer's tick count and the time (`clock_sample()`); about 4 times a
+  second `clock_fit()` fits a line through the last 3 s for the tempo, and the
+  count's parity gives the source (`EXT` or `INT`). When the shown tempo
+  changes, `tempo_messages()` retimes the echoes and the pad LFOs in place.
+- **Overload.** `on_overload` replaces the firmware's handler. After a failsafe,
+  `service()` resends the boot messages for the selected sounds
+  `REBUILD_AFTER_MS` (1 s) later.
+- **The panel.** `PanelRig` owns the hardware (`amyboard.display`,
+  `amyboard.encoder()`). Every hardware call is guarded, and a fault turns that
+  piece off. It sends only the 8-row screen strips that changed
+  (`show_strips()`).
+- **Memory.** A garbage collection stops Python for over 100 ms
+  ([board-notes](board-notes.md)), which delays program changes and CCs. So `panel_read()` refills one state dict and
+  recomputes sound-derived values only when the sounds, tempo or CCs change;
+  the redraw check compares two reused lists; changing numbers are drawn a
+  digit at a time from glyph sprites; `ui.warm_jobs()` builds the sprites a
+  few per call after boot (`PANEL_WARM_MS`); and `collect_garbage()` collects
+  only when the heap is nearly full and no program change or CC arrived since
+  the last check.
+
+## On the board
+
+`scripts/push.sh` compiles `sketch.py` to `sketch_core.mpy` and `ui.py` to
+`ui.mpy`. The firmware imports the loader, `board/sketch.py`, which imports
+`sketch_core` and files it under `sys.modules['sketch']`. If `sketch_core`
+won't load after two tries, the loader imports `sketch_good.mpy`, the last
+version a push saw running. If nothing loads, its `loop()` does nothing and the
+next boot tries again. Details are in [hardware](hardware.md).

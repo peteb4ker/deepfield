@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.DS_Store
+printouts/
+
+# Reference tracks dropped in for analysis (copyrighted; never commit)
+/*.mp3
+/*.wav
+/*.aif*
+
+# compiled for the board by scripts/push.sh
+/build/
+
+# agent worktrees and local Claude settings
+.claude/worktrees/
+.claude/settings.local.json

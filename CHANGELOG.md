@@ -1,0 +1,174 @@
+# Changelog
+
+What changed in each version, in sound or behavior, newest first. The version
+is `VERSION` in `sketch.py`.
+
+## v0.37 (2026-12-10)
+
+- Organ chord stab in the pad bank (PC 5 on ch 1): triangles at the root,
+  octave and twelfth, a key-click filter blip, chorus and a light echo.
+
+## v0.36 (2026-12-10)
+
+- The screensaver has a second band of stars, half a screen from the first.
+
+## v0.35 (2026-12-10)
+
+- After 1 minute untouched the panel goes dark but for a band of drifting
+  stars, which moves to another screen strip each minute. Replaces the dimmed
+  home screen after 2 minutes.
+
+## v0.34 (2026-12-10)
+
+- A warning triangle in the panel's top-right corner shows while the board runs
+  the last good sketch.
+
+## v0.33 (2026-12-10)
+
+- A sketch that won't load falls back to the last good one
+  (`sketch_good.mpy`), which `scripts/push.sh` saves after each push that runs.
+
+## v0.32 (2026-12-10)
+
+- Pluck chord stab in the pad bank (PC 4 on ch 1): a minor add9 chord, saw left
+  and pulse right, a short resonant filter blip and a dotted-8th echo.
+
+## v0.31 (2026-12-10)
+
+- The patch name is the part's focus target on the panel; the `PAD` and `LEAD`
+  tags are gone.
+
+## v0.30 (2026-12-10)
+
+- A patch browse shows the part's MIDI channel and the browsed patch's program
+  change.
+
+## v0.29 (2026-12-10)
+
+- The edit modal takes style C, "pocket LCD": a double frame with a hard shadow
+  and an inverse title strip.
+
+## v0.28 (2026-12-10)
+
+- Meters tick at 0: drift, echo and grit from the left, bright around the
+  center. The patch browse uses the modal box.
+
+## v0.27 (2026-12-10)
+
+- Setting a macro opens a modal box over the dimmed screen. No PRESS/HOLD hint
+  bar.
+
+## v0.26 (2026-12-10)
+
+- No focus bar. The picture holds still only while an edit is open.
+
+## v0.25 (2026-12-10)
+
+- The moons and the creature's eyes hold still while the knob is in use.
+
+## v0.24 (2026-12-10)
+
+- The screen holds still while the knob is in use.
+
+## v0.23 (2026-12-10)
+
+- The panel sends only the 8-row screen strips that changed.
+
+## v0.22 (2026-12-10)
+
+- No CPU readout on the home screen (it's on the System page).
+
+## v0.21 (2026-12-10)
+
+- The board runs the sketch compiled to `.mpy`, through the loader
+  `board/sketch.py`.
+
+## v0.20 (2026-12-10)
+
+- The panel's animations pause while the knob is in use.
+
+## v0.19 (2026-12-10)
+
+- Macro tags are pictograms that open to words on focus.
+
+## v0.18 (2026-12-10)
+
+- Pushes work while the sequencer plays: `push.sh` quiets the panel during a
+  push.
+
+## v0.17 (2026-12-10)
+
+- After a CPU failsafe the board rebuilds its sounds and plays again about 1 s
+  after the warning tones.
+
+## v0.16 (2026-12-10)
+
+- The pad holds 4 notes, not 6; a 5th steals the oldest. The pedal and
+  all-notes-off reach both parts.
+
+## v0.15 (2026-12-10)
+
+- The unison lead is split into one synth per stereo side, so the two sides
+  render on different cores. Same sound, more CPU headroom.
+
+## v0.14 (2026-12-10)
+
+- The tempo follows a clock change in about 1.5 s.
+
+## v0.13 (2026-12-10)
+
+- The tempo reads correctly under MIDI clock. The clock source reads `EXT`.
+
+## v0.12 (2026-12-09)
+
+- A lighter panel: CV noise no longer redraws the home screen, and garbage
+  collection runs only at quiet moments. The firmware's drum kit is freed at
+  boot.
+
+## v0.11 (2026-12-09)
+
+- The little-worlds panel. The tempo is measured from the sequencer's tick
+  rate.
+
+## v0.10 (2026-12-09)
+
+- Follows MIDI clock: echo times and the pad's drift lock to the tempo.
+- Dub chord stab in the pad bank (PC 3 on ch 1).
+- The panel runs on its own timer.
+
+## v0.9 (2026-12-09)
+
+- Expression CCs 74–77: lead brightness, echo throw, pad movement, grit.
+- The front panel: OLED and push encoder (`ui.py`).
+
+## v0.8 (2026-12-07)
+
+- Program changes load the sketch's own patches, numbered from 1, instead of
+  AMY's presets.
+
+## v0.7 (2026-12-06)
+
+- Sounds as data: pads Glow and Abyss, leads Saw, Hook and Sirens.
+- A soft-clipper on each bus, at volume 3.4.
+
+## v0.6 (2026-11-28)
+
+- CV1 sweeps the pad filter. A slower, shallower filter LFO.
+
+## v0.5 (2026-11-28)
+
+- A thicker, brighter pad: an octave unison layer, a higher cutoff and a high
+  shelf.
+
+## v0.4 (2026-11-28)
+
+- Partial velocity sensitivity: pad 0.2, lead 0.25.
+
+## v0.3 (2026-11-28)
+
+- Custom stereo unison pad and lead, a hot output, pad filter and pan
+  movement.
+
+## v0.1 (2026-11-28)
+
+- Juno patches 101 (pad, ch 1) and 32 (lead, ch 2) with shared effects.

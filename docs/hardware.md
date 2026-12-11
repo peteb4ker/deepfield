@@ -1,0 +1,107 @@
+# Hardware
+
+The rig, the jacks and their electrical limits, where things live on the
+board, how it boots and recovers, and how a new version gets onto it.
+Verified firmware behavior is in [board-notes](board-notes.md).
+
+## The rig
+
+- **AMYboard** in a 10HP Eurorack slot, on rack power.
+- **MIDI In** (front row 3, left jack) from the OXI One MKII's TRS MIDI Out
+  (Type A). Sequencer track 1 sends on ch 1 (pad), track 2 on ch 2 (lead). The
+  OXI sends MIDI clock.
+- **Line Out** (row 2, right jack): stereo TRS into a TRS to 2× TS splitter.
+- **DIP switches** (back): all on for Eurorack 10 Vpp, all off for line level.
+- **CV1 in:** a 0–5 V source mapped to the pad filter. **CV2 in:** free.
+- **USB-C** to a computer for development only. On stage the board runs from
+  rack power alone.
+
+### Front panel (optional)
+
+Fitted to the stock faceplate cutouts. The sketch plays the same without it.
+
+| Part | Adafruit | Notes |
+|---|---|---|
+| 1.5" 128×128 SSD1327 OLED | 4741 | Mount on M2 screws with nuts as spacers: the glass cracks if clamped to the panel |
+| I2C rotary encoder, pre-soldered | 5880 | Mounts by its M7×0.75 bushing; the nut may not ship with it. Needs a knob |
+| Grove to STEMMA QT cable | 4528 | The board's I2C port is Grove 2.0 mm, not STEMMA QT |
+| 50 mm STEMMA QT cable | 4399 | Encoder to display |
+| Slim rubber D-shaft knob | 5093 | Push fit |
+
+The encoder's LED shows through a hole drilled in the panel.
+
+## CV inputs
+
+- Two inputs on an ADS1015, 12-bit. The jacks tolerate ±10 V, but readings clip
+  at about +6.3 V. The step is about 5 mV (about 6 cents at 1 V/oct).
+- Refreshed in the background about every 5.8 ms (one audio block).
+- `amyboard.cv_in(channel=0)` reads CV1 in volts, `channel=1` CV2.
+- In AMY `CtrlCoefs`, CV1 is `ext0` and CV2 `ext1`, in volts. On `freq` and
+  `filter_freq` they act in octaves per volt: `freq = const * 2^(ext0 * volts)`.
+- An unpatched input doesn't read 0 V: CV2 read a steady 1.41 V unpatched.
+
+## CV outputs are not for audio
+
+`amyboard.set_cv_out(channel, synth)` writes only the first sample of each
+audio block to the GP8413 DAC over I2C, then silences that synth's audio
+(`external_cv_render()` in tulipcc's `amy_connector.c`). The output is a
+staircase at about 172 Hz, with anything above about 86 Hz aliased. It suits
+LFOs, envelopes and pitch CV, never audio.
+
+## Board environment
+
+- Firmware: MicroPython 1.24 preview, built 2026-11-25 (`82e69df-dirty`), with
+  AMY 9cdf615.
+- Serial port: `/dev/cu.usbmodem2101` (`AMYboard`). Only one program can hold
+  it; if `mpremote` hangs, something else has the port.
+- The REPL's working directory is `/user`. The live sketch is
+  `/user/current/sketch.py`. Use absolute mpremote paths
+  (`:/user/current/sketch.py`); relative ones like `:user/current` don't
+  resolve.
+- Files in `/user/current/` are importable from the sketch. A file can't shadow
+  a frozen built-in module.
+- About 2 MB of the filesystem is free. `os.rename` over an existing file
+  works.
+- The factory default sketch is kept in
+  [board_snapshot/default_sketch.py](../board_snapshot/default_sketch.py).
+
+## Boot and recovery
+
+- **The firmware's self-heal:** if importing `sketch.py` raises, the firmware
+  overwrites it with its factory default and imports that (`run_sketch` in the
+  firmware's `amyboard.py`). Every later boot then plays the factory sound.
+- **The loader never raises,** so the self-heal never fires. `board/sketch.py`
+  tries `sketch_core` twice, with a garbage collection in between for a
+  fragmented heap, then `sketch_good.mpy`. If nothing loads, its `loop()` does
+  nothing and the next boot tries again.
+- **The fallback is flagged:** while `sketch_good` runs, the panel shows a
+  warning triangle in its top-right corner. A successful push clears it.
+- `amyboard.restart_sketch()` reloads the sketch without a reboot.
+  `mpremote resume reset` reboots, and the sketch runs at boot.
+- **Safe mode:** hold BOOT while powering up. The sketch is skipped and a
+  self-test runs.
+- **Overload failsafe:** when AMY runs out of CPU, the board cuts every note and
+  plays four descending tones. The sketch rebuilds its sounds about 1 s later
+  ([architecture](architecture.md)).
+- **Control API:** MIDI SysEx runs Python (`zP`), reboots (`zB`) and transfers
+  files (`zT`), and `X` frames report errors. It's the way in if the serial
+  REPL isn't available (upstream `control_api.md`).
+
+## Deploying
+
+`scripts/push.sh`, with the board on USB:
+
+1. Runs the unit tests (`tests/`).
+2. Sets the sketch's `push_quiet` flag so `service()` skips its work during the
+   push. USB copies time out while the panel redraws on every note; the
+   restart clears the flag, and so does the script's exit trap.
+3. Compiles `sketch.py` and `ui.py` with `mpy-cross` and copies `ui.mpy`.
+4. Dry-runs the compiled sketch on the board as `sketch_dry`, so errors surface
+   before the live sketch is replaced.
+5. Copies `sketch_core.mpy` and the loader.
+6. Restarts the sketch and checks that the new `VERSION` runs. If it doesn't, it
+   reboots the board: after many restarts the heap can be too fragmented to
+   load the sketch.
+7. Saves the running version as `sketch_good.mpy`.
+
+Pushing works while the sequencer plays.

@@ -1,0 +1,1414 @@
+# ui.py: the AMYboard front panel. A 128x128 SSD1327 OLED (16 grays) and one push
+# encoder (Adafruit 5880, with one RGB LED). Runs on the board's MicroPython and on
+# the desktop (tests, mockups), so it touches no hardware: the sketch feeds it a state
+# dict and input events, draws it onto any framebuf-like object, and carries out the
+# actions it returns.
+#
+# Controls (one knob):
+#   turn            move the focus, top to bottom: PAD, drift, LEAD, bright, echo, grit.
+#   press           edit the focused item. A patch: turn to browse, press to load (pressing
+#                   on the patch that's already playing just closes). A macro: a modal box
+#                   opens over the dimmed screen; turn to set it live (faster turns take
+#                   bigger steps), press when done.
+#   hold            back or undo: cancels a browse, puts a macro back where the edit began,
+#                   or opens/closes the system page (CPU, CV in, notes, tempo).
+# The screen is two little worlds, in the spirit of the Pocket Operators:
+#   pad   dunes that scroll with the tempo and rise and fall with the drift (CC 76 sets
+#         how far), a moon per held note, stars that thin as CV1 closes the filter.
+#   lead  a creature that hops on each note, with echo ghosts hopping after it (echo, CC 75);
+#         it glows with bright (CC 74), grows spikes with grit (CC 77) and closes its eyes
+#         when no note is held.
+# Each world has its patch name (the part's focus target) and its macro tags. A macro's tag is a pictogram (a wave for drift,
+# a sun for bright, dying taps for echo, teeth for grit); with focus it opens to pictogram
+# and word. Its value is a thin line under the tag; editing it opens a modal box (a drop
+# shadow over the dimmed, still screen) with pictogram, word and value, big, and a meter.
+# Focus is an inverse plate, the same on every item.
+# After SAVER_MS untouched the screen goes dark but for a thin band of drifting stars (OLED
+# burn-in: nothing lit stays put); the first touch only wakes it. The encoder's LED
+# shows the part color while the knob is in use, flashes purple on a load and blinks red
+# near CPU overload; otherwise it's dark.
+# Nothing here is needed to play: the OXI and CV work the same with no panel fitted.
+import math
+
+W = H = 128
+# Gray levels (0-15)
+BLACK, RULE, DIM, MID, SOFT, HI = 0, 2, 4, 8, 11, 15
+
+EDIT_TIMEOUT_MS = 8000     # an unconfirmed browse or edit closes after this long untouched
+# The screensaver (2026-12-10): after a minute untouched the screen goes dark but for stars
+# that keep moving (OLED burn-in), at the least update cost. A few stars drifting left, all inside one 8-row band, the strip the sketch sends whole
+# when anything in it changes. So a frame sends one strip (512 B), not the whole screen
+# (8 KB, which a field of stars spread over every strip cost). Each minute the band moves to
+# another strip, visiting all 16 in turn. Two bands, half a screen apart so they never share
+# a strip: two strips (1 KB) a frame.
+SAVER_MS = 60 * 1000       # the screensaver starts after this long without input (OLED burn-in)
+SAVER_FRAME_MS = 250       # it moves the stars at most this often (~4 frames a second)
+SAVER_BAND_MS = 60 * 1000  # the band of stars moves to another strip this often
+SAVER_BAND_ROWS = 8        # px: the band's height, the sketch's SHOW_STRIP_ROWS
+SAVER_BAND_STEP = 7        # strips the bands jump each move (coprime with 16: each visits every strip)
+SAVER_BAND_GAP = 8         # strips between the two bands: half the screen
+# Each band's stars: (x, row in the band, gray, px per second leftward, a cross or a dot); near
+# stars bright and fast
+SAVER_BANDS = (((10, 3, HI, 4, True), (52, 1, DIM, 1, False), (77, 5, MID, 2, False),
+                (101, 2, DIM, 1, False), (118, 6, MID, 2, False)),
+               ((30, 2, DIM, 1, False), (66, 4, HI, 3, True), (89, 6, DIM, 1, False),
+                (124, 1, MID, 2, False)))
+SPLASH_MS = 1200           # the boot screen stays up this long
+LED_PART_MS = EDIT_TIMEOUT_MS  # after a knob touch the LED shows the focused part this long
+CPU_WARN = 0.85            # from here the LED blinks red and the System page's CPU turns bright (home shows no CPU, 2026-12-10)
+BLINK_MS = 300             # warning blink half-period
+ANIM_MS = 66               # mid-hop, the creature redraws this often (at most once a panel call)
+# While an edit is open (a macro's value, a patch browse) the picture holds still: the screen
+# redraws only for the knob, so dialling in a value is snappy (2026-12-10). What holds:
+# the dunes' phase, the moons (held pad notes), the creature's eyes (held lead notes) and its hop.
+STILL_KEYS = ('drift_phase', 'pad_notes', 'lead_notes')
+LED_LOAD = (90, 0, 120)    # purple: a patch just loaded
+LED_WARN = (120, 0, 0)     # red: CPU near overload
+ACCEL_WINDOW_MS = 200      # macro acceleration counts the detents turned in this window
+ACCEL_STEPS = ((2, 1), (4, 2), (7, 4))  # (up to this many detents in the window, CC step)
+ACCEL_MAX_STEP = 8         # CC step for a hard spin: a full 0-127 sweep in about 16 detents
+
+# Classic 5x7 glyphs, one byte per column, LSB at the top.
+FONT = {
+    ' ': b'\x00\x00\x00\x00\x00', '%': b'\x23\x13\x08\x64\x62', '(': b'\x00\x1c\x22\x41\x00',
+    ')': b'\x00\x41\x22\x1c\x00', '+': b'\x08\x08\x3e\x08\x08', '-': b'\x08\x08\x08\x08\x08',
+    '.': b'\x00\x60\x60\x00\x00', '/': b'\x20\x10\x08\x04\x02', ':': b'\x00\x36\x36\x00\x00',
+    '<': b'\x08\x14\x22\x41\x00', '>': b'\x00\x41\x22\x14\x08', '=': b'\x14\x14\x14\x14\x14',
+    '#': b'\x14\x7f\x14\x7f\x14',
+    '0': b'\x3e\x51\x49\x45\x3e', '1': b'\x00\x42\x7f\x40\x00', '2': b'\x42\x61\x51\x49\x46',
+    '3': b'\x21\x41\x45\x4b\x31', '4': b'\x18\x14\x12\x7f\x10', '5': b'\x27\x45\x45\x45\x39',
+    '6': b'\x3c\x4a\x49\x49\x30', '7': b'\x01\x71\x09\x05\x03', '8': b'\x36\x49\x49\x49\x36',
+    '9': b'\x06\x49\x49\x29\x1e',
+    'A': b'\x7e\x11\x11\x11\x7e', 'B': b'\x7f\x49\x49\x49\x36', 'C': b'\x3e\x41\x41\x41\x22',
+    'D': b'\x7f\x41\x41\x22\x1c', 'E': b'\x7f\x49\x49\x49\x41', 'F': b'\x7f\x09\x09\x09\x01',
+    'G': b'\x3e\x41\x49\x49\x7a', 'H': b'\x7f\x08\x08\x08\x7f', 'I': b'\x00\x41\x7f\x41\x00',
+    'J': b'\x20\x40\x41\x3f\x01', 'K': b'\x7f\x08\x14\x22\x41', 'L': b'\x7f\x40\x40\x40\x40',
+    'M': b'\x7f\x02\x0c\x02\x7f', 'N': b'\x7f\x04\x08\x10\x7f', 'O': b'\x3e\x41\x41\x41\x3e',
+    'P': b'\x7f\x09\x09\x09\x06', 'Q': b'\x3e\x41\x51\x21\x5e', 'R': b'\x7f\x09\x19\x29\x46',
+    'S': b'\x46\x49\x49\x49\x31', 'T': b'\x01\x01\x7f\x01\x01', 'U': b'\x3f\x40\x40\x40\x3f',
+    'V': b'\x1f\x20\x40\x20\x1f', 'W': b'\x3f\x40\x38\x40\x3f', 'X': b'\x63\x14\x08\x14\x63',
+    'Y': b'\x07\x08\x70\x08\x07', 'Z': b'\x61\x51\x49\x45\x43',
+}
+
+
+# ---- Drawing primitives ----
+
+def text_width(s, scale=1):
+    return len(s) * 6 * scale - scale if s else 0
+
+
+def _glyph_bits(ch):
+    """A glyph as a 7-row x 5-column grid of 0/1."""
+    cols = FONT.get(ch, FONT[' '])
+    return [[(cols[c] >> r) & 1 for c in range(5)] for r in range(7)]
+
+
+_SMOOTH = {}
+
+
+def _smooth_glyph(ch):
+    """The glyph at 2x, smoothed with EPX: [(x, y, full)] where full=False marks a soft edge.
+
+    EPX fills the inner corners of diagonals and trims the outer ones; those pixels
+    are drawn half-bright, so diagonals and curves read as anti-aliased."""
+    g = _SMOOTH.get(ch)
+    if g is not None:
+        return g
+    out = _SMOOTH[ch] = _epx(_glyph_bits(ch))
+    return out
+
+
+def _epx(b):
+    """A grid of 0/1 (a glyph or a label bitmap) at 2x, smoothed: [(x, y, full)]."""
+    h, w = len(b), len(b[0])
+
+    def at(r, c):
+        return b[r][c] if 0 <= r < h and 0 <= c < w else 0
+    out = []
+    for r in range(h):
+        for c in range(w):
+            p, a, rt, lf, dn = b[r][c], at(r - 1, c), at(r, c + 1), at(r, c - 1), at(r + 1, c)
+            quads = [p, p, p, p]   # top-left, top-right, bottom-left, bottom-right
+            if lf == a and lf != dn and a != rt:
+                quads[0] = a
+            if a == rt and a != lf and rt != dn:
+                quads[1] = rt
+            if dn == lf and dn != rt and lf != a:
+                quads[2] = lf
+            if rt == dn and rt != a and dn != lf:
+                quads[3] = dn
+            for q in range(4):
+                if quads[q] or p:
+                    out.append((c * 2 + (q & 1), r * 2 + (q >> 1), bool(quads[q] and p)))
+    return out
+
+
+# Text is slow to draw pixel by pixel in MicroPython, so it's drawn once into small sprites
+# and then blitted (framebuf.blit runs in C). The sketch sets MAKE_SPRITE to a function
+# (w, h) -> blank GS4 framebuf; without it, text is drawn directly.
+# Two kinds of sprite, both kept in _sprites[style][string]:
+#   whole strings  every fixed string the panel draws (names, tags, labels), made ahead
+#                  of time by warm(); one blit each.
+#   glyphs         one character; any other string (a value that changes, like the CPU
+#                  or a macro's readout) is drawn from these, a blit a character, so a new
+#                  value makes no new string or sprite. Made the first time they're needed.
+# A style is a gray, scale and shadow packed into one int (no tuple to build per call).
+# Characters never overlap their neighbors (the 1 px gap covers the shadow), so a string
+# drawn a glyph at a time is the same picture as drawn whole.
+MAKE_SPRITE = None
+GLYPH_CACHE_SIZE = 400     # glyph sprites made on the fly at most; past this, text is drawn directly
+INK_KEY = 1                # black text sits on this gray in its sprite, which blit leaves out
+_sprites = {}              # style -> {string: sprite}
+_made = [0]                # glyph sprites made on the fly, against GLYPH_CACHE_SIZE
+_DIGITS = ('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
+
+
+def _style(col, scale, shadow):
+    return col | scale << 4 | (shadow + 1) << 8
+
+
+def _new_sprite(s, col, scale, shadow):
+    """A sprite with `s` drawn in its top-left corner, blitted with key `0 if col else INK_KEY`."""
+    spr = MAKE_SPRITE(text_width(s, scale) + 2, 7 * scale + 2)
+    spr.fill(0 if col else INK_KEY)
+    _draw_text(spr, s.upper(), 0, 0, col, scale, shadow)
+    return spr
+
+
+def text(fb, s, x, y, col, scale=1, shadow=-1):
+    """Draw `s` (upper-cased): the 5x7 font at 1x, smoothed at 2x, blocky above that.
+
+    `shadow` >= 0 adds a drop shadow in that gray."""
+    if MAKE_SPRITE is not None and (col or shadow < 0) and hasattr(fb, 'blit'):
+        style = col | scale << 4 | (shadow + 1) << 8
+        cache = _sprites.get(style)
+        if cache is None:
+            cache = _sprites[style] = {}
+        spr = cache.get(s)
+        if spr is not None:
+            fb.blit(spr, x, y, 0 if col else INK_KEY)
+            return
+        _glyph_text(fb, s, x, y, col, scale, shadow, cache)
+        return
+    _draw_text(fb, s.upper(), x, y, col, scale, shadow)
+
+
+def _glyph_text(fb, s, x, y, col, scale, shadow, cache):
+    """`s` a character at a time from glyph sprites (made here the first time)."""
+    key = 0 if col else INK_KEY
+    for ch in s:
+        if ch != ' ':
+            spr = cache.get(ch)
+            if spr is None:
+                if _made[0] >= GLYPH_CACHE_SIZE:
+                    _draw_text(fb, ch.upper(), x, y, col, scale, shadow)
+                    x += 6 * scale
+                    continue
+                spr = cache[ch] = _new_sprite(ch, col, scale, shadow)
+                _made[0] += 1
+            fb.blit(spr, x, y, key)
+        x += 6 * scale
+
+
+def digit_count(v):
+    """How many characters '%d' % v has, for an int v >= 0."""
+    n = 1
+    while v >= 10:
+        v //= 10
+        n += 1
+    return n
+
+
+def number(fb, v, x, y, col, scale=1):
+    """'%d' % v for an int v >= 0 at (x, y): a digit at a time from glyph sprites, so a changing value makes
+    no new string. Returns the width drawn."""
+    n = digit_count(v)
+    step = 6 * scale
+    x += (n - 1) * step
+    while True:
+        text(fb, _DIGITS[v % 10], x, y, col, scale)
+        v //= 10
+        if not v:
+            break
+        x -= step
+    return n * step - scale
+
+
+def _draw_text(fb, s, x, y, col, scale, shadow):
+    if shadow >= 0:
+        _draw_text(fb, s, x + 1, y + 1, shadow, scale, -1)
+    soft = col // 2
+    for ch in s:
+        if scale == 2:
+            for gx, gy, full in _smooth_glyph(ch):
+                fb.pixel(x + gx, y + gy, col if full else soft)
+        else:
+            cols = FONT.get(ch, FONT[' '])
+            for cx in range(5):
+                bits = cols[cx]
+                row = 0
+                while bits:
+                    if bits & 1:
+                        if scale == 1:
+                            fb.pixel(x + cx, y + row, col)
+                        else:
+                            fb.fill_rect(x + cx * scale, y + row * scale, scale, scale, col)
+                    bits >>= 1
+                    row += 1
+        x += 6 * scale
+
+
+def text_right(fb, s, right, y, col, scale=1):
+    text(fb, s, right - text_width(s, scale), y, col, scale)
+
+
+def text_center(fb, s, cx, y, col, scale=1, shadow=-1):
+    text(fb, s, cx - text_width(s, scale) // 2, y, col, scale, shadow)
+
+
+def frame(fb, x, y, w, h, col):
+    """A rectangle with clipped corners."""
+    fb.hline(x + 1, y, w - 2, col)
+    fb.hline(x + 1, y + h - 1, w - 2, col)
+    fb.vline(x, y + 1, h - 2, col)
+    fb.vline(x + w - 1, y + 1, h - 2, col)
+
+
+def dotted_vline(fb, x, y, h, col):
+    for yy in range(y, y + h, 2):
+        fb.pixel(x, yy, col)
+
+
+# ---- The panel ----
+
+BIPOLAR = (74,)            # macros whose 0 is in the middle: bright (64 = as designed), shown -64..+63
+DESIGNED = {74: 64, 76: 64}   # where a macro sits as designed, before any CC: bright, and drift (0 = still)
+PART_OF = {'pad': 'pad', 76: 'pad', 'lead': 'lead', 74: 'lead', 75: 'lead', 77: 'lead'}
+# The knob walks the screen top to bottom: each part's patch, then the macros drawn in its half.
+FOCUS = ('pad', 76, 'lead', 74, 75, 77)
+FOCUS_CHORD = tuple(f for f in FOCUS if f != 76)    # Dub has no drift, so no drift tag
+LEAD_MACROS = (74, 75, 77)                          # the macro tags in the lead's world, left to right
+SIGNATURE_SIZE = 3             # values in Panel.signature()
+# The encoder LED's colors (r, g, b 0-255), made once so a call builds no tuple
+LED_OFF = (0, 0, 0)
+LED_PAD = (0, 40, 50)          # teal: the pad's, while the knob is in use
+LED_LEAD = (60, 30, 0)         # amber: the lead's
+LED_EDIT = 3                   # editing: the part's color this many times brighter
+LED_PAD_EDIT = (LED_PAD[0] * LED_EDIT, LED_PAD[1] * LED_EDIT, LED_PAD[2] * LED_EDIT)
+LED_LEAD_EDIT = (LED_LEAD[0] * LED_EDIT, LED_LEAD[1] * LED_EDIT, LED_LEAD[2] * LED_EDIT)
+
+
+def focus_ring(state):
+    """FOCUS without what does nothing right now: drift on a pad with no drift LFOs (Dub)."""
+    if state.get('pad_voice') == 'chord':
+        return FOCUS_CHORD
+    return FOCUS
+
+
+class Panel:
+    """What the knob has done: the page, focus and any edit in progress. Draws the state."""
+
+    def __init__(self, pad_bank, lead_bank, now=0):
+        self.banks = {'pad': tuple(pad_bank), 'lead': tuple(lead_bank)}
+        self.page = 'home'
+        self.focus = 'pad'        # an item of FOCUS
+        self.editing = False
+        self.browse = 0           # bank index while browsing a patch
+        self.undo = None          # a macro's value when its edit began: hold puts it back
+        self.turns = []           # time, detents, time, ... of recent macro turns, for acceleration
+        self.last_input = now
+        self.still_now = 0        # while an edit holds the picture: the time the creature is drawn at...
+        self.still = None         # ...and STILL_KEYS' values (taken at the edit's first redraw)
+        self.backdrop = False     # a macro edit's dimmed picture is in _dim[2] (made at its first redraw)
+        self.live = [None] * len(STILL_KEYS)   # the state's own values, put back after a still redraw
+        self.flash_until = 0      # the "loaded" flash after a patch change
+        self.dirty = True
+
+    # -- input: each returns a list of actions for the sketch --
+    # ('load', part, name)   switch a part to a patch
+    # ('cc', number, value)  set an expression macro
+
+    def _touch(self, now):
+        self.last_input = now
+        self.dirty = True
+
+    def _wake(self, now):
+        """True if this input only woke the screensaver."""
+        if self.asleep(now):
+            self._touch(now)
+            return True
+        return False
+
+    def _settle(self, state):
+        """Focus on an item that's gone (drift after the OXI loads Dub) goes back to PAD."""
+        if self.focus not in focus_ring(state):
+            self.focus = 'pad'
+            self.editing = False
+            self.dirty = True
+            return True
+        return False
+
+    def _step(self, delta, now):
+        """The CC step for this turn: 1 for a slow turn, up to ACCEL_MAX_STEP for a hard spin."""
+        turns = self.turns          # flat: time, detents, time, detents... (no tuple per turn)
+        rate = kept = 0
+        for i in range(0, len(turns), 2):
+            if now - turns[i] < ACCEL_WINDOW_MS:     # still in the window: keep, in order
+                turns[kept] = turns[i]
+                turns[kept + 1] = turns[i + 1]
+                rate += turns[i + 1]
+                kept += 2
+        while len(turns) > kept:
+            turns.pop()
+        turns.append(now)
+        turns.append(abs(delta))
+        rate += abs(delta)
+        for limit, step in ACCEL_STEPS:
+            if rate <= limit:
+                return step
+        return ACCEL_MAX_STEP
+
+    def turn(self, delta, state, now):
+        if self._wake(now):
+            return []
+        self._touch(now)
+        if self._settle(state) or self.page != 'home' or not delta:
+            return []           # a focus that had gone reappears on PAD first
+        item = self.focus
+        if not self.editing:
+            ring = focus_ring(state)
+            self.focus = ring[(ring.index(item) + delta) % len(ring)]
+            return []
+        if item in ('pad', 'lead'):
+            n = len(self.banks[item])
+            self.browse = (self.browse + delta) % n
+            return []
+        value = macro_value(state, item) + delta * self._step(delta, now)
+        value = 0 if value < 0 else 127 if value > 127 else value
+        return [('cc', item, value)]
+
+    def press(self, state, now):
+        if self._wake(now):
+            return []
+        self._touch(now)
+        self._settle(state)
+        if self.page != 'home':
+            self.page = 'home'
+            return []
+        item = self.focus
+        if not self.editing:
+            self.editing = True
+            if item in ('pad', 'lead'):
+                self.browse = self.banks[item].index(state[item])
+            else:
+                self.undo = macro_value(state, item)
+                self.turns = []
+            return []
+        self.editing = False
+        if item in ('pad', 'lead'):
+            name = self.banks[item][self.browse]
+            if name == state[item]:
+                return []           # already playing: reloading would only cut its notes
+            self.flash_until = now + 600
+            return [('load', item, name)]
+        return []
+
+    def hold(self, state, now):
+        """Back or undo: cancel a browse, put a macro back, or open/close the system page."""
+        if self._wake(now):
+            return []
+        self._touch(now)
+        self._settle(state)
+        if self.editing:
+            self.editing = False
+            item = self.focus
+            if item not in ('pad', 'lead') and self.undo is not None \
+                    and macro_value(state, item) != self.undo:
+                return [('cc', item, self.undo)]
+            return []
+        self.page = 'info' if self.page == 'home' else 'home'
+        return []
+
+    def tick(self, now):
+        """Time passing: close a forgotten edit. Returns True when the screen should redraw."""
+        if self.editing and now - self.last_input > EDIT_TIMEOUT_MS:
+            self.editing = False
+            self.dirty = True
+        return self.dirty
+
+    def asleep(self, now):
+        return now - self.last_input > SAVER_MS
+
+    def saver_frame(self, now):
+        """The screensaver's frame number (-1 while awake)."""
+        if not self.asleep(now):
+            return -1
+        return now // SAVER_FRAME_MS
+
+    def signature(self, state, now):
+        """What changes the picture besides the state: the screensaver's frame, the dunes'
+        frame and, mid-hop, the creature's."""
+        out = [0] * SIGNATURE_SIZE
+        self.signature_into(state, now, out, 0)
+        return tuple(out)
+
+    def signature_into(self, state, now, out, i):
+        """signature(), written into out[i:i + SIGNATURE_SIZE]: the sketch compares it every
+        few calls, so it builds no tuple. While the knob is in use the dunes' and creature's
+        frames don't count: they only move when the knob's own redraws happen."""
+        out[i] = self.saver_frame(now)
+        if out[i] >= 0:                    # the screensaver: only its stars move
+            out[i + 1] = out[i + 2] = -3
+            return
+        if self.editing:
+            out[i + 1] = out[i + 2] = -2
+            return
+        out[i + 1] = drift_frame(state)
+        out[i + 2] = now // ANIM_MS if lead_animating(state, now) else -1
+
+
+    def animating(self, state, now):
+        """True while something is mid-move: the sketch then redraws more often (not while
+        the knob is in use)."""
+        return not self.editing and not self.asleep(now) and lead_animating(state, now)
+
+    # -- LED: (r, g, b) 0-255 for the encoder's pixel --
+
+    def led(self, state, now):
+        if now < self.flash_until:
+            return LED_LOAD
+        if state.get('cpu', 0) >= CPU_WARN:
+            return LED_WARN if (now // BLINK_MS) % 2 == 0 else LED_OFF
+        if self.editing or now - self.last_input < LED_PART_MS:
+            if PART_OF[self.focus] == 'pad':
+                return LED_PAD_EDIT if self.editing else LED_PAD
+            return LED_LEAD_EDIT if self.editing else LED_LEAD
+        return LED_OFF            # idle: dark (a beat pulse wasn't useful)
+
+    # -- drawing --
+
+    def draw(self, fb, state, now):
+        self._settle(state)
+        fb.fill(BLACK)
+        if self.asleep(now):
+            draw_saver(fb, now)
+        elif self.page == 'info':
+            draw_info(fb, state)
+        elif self.editing:
+            # an edit: a modal box over the screen as it was when the edit opened, dimmed.
+            # The dimmed picture is made once; each turn blits it and draws the box.
+            if not self.backdrop:
+                buf = dim_begin(fb)
+                self._draw_still(buf, state, now)
+                if buf is fb:              # no sprites (desktop): dim in place, every redraw
+                    dim_end(fb, fb, 0, 0)
+                else:
+                    _dim[2].blit(buf, 0, 0, -1, _dim[1])
+                    self.backdrop = True
+            if self.backdrop:
+                fb.blit(_dim[2], 0, 0)
+            if self.focus in WORDS:
+                modal(fb, self.focus, state)
+            else:
+                bank = self.banks[self.focus]
+                modal_patch(fb, self.focus, bank[self.browse], state[self.focus], bank)
+        else:
+            self.still = None
+            self.draw_home(fb, state, now)
+        if not self.editing:
+            self.backdrop = False
+        self.dirty = False
+
+    def _draw_still(self, fb, state, now):
+        """The home screen as it was when the edit opened (STILL_KEYS and its time), focus
+        showing: an edit's backdrop."""
+        live = self.live
+        for k in range(len(STILL_KEYS)):
+            live[k] = state.get(STILL_KEYS[k], 0)
+        if self.still is None:
+            self.still = list(live)
+            self.still_now = now
+        for k in range(len(STILL_KEYS)):
+            state[STILL_KEYS[k]] = self.still[k]
+        self.draw_home(fb, state, self.still_now)
+        for k in range(len(STILL_KEYS)):
+            state[STILL_KEYS[k]] = live[k]
+
+    def draw_home(self, fb, state, now):
+        """The two worlds and the header (an edit's modal draws over them)."""
+        look = _look              # one dict, refilled: a redraw builds none
+        look['focus'] = self.focus
+        look['now'] = now
+        draw_pad(fb, state['pad'], self.banks['pad'], state, look)
+        draw_lead(fb, state['lead'], self.banks['lead'], state, look, now)
+        draw_header(fb, state, now)
+
+
+_look = {'focus': None, 'now': 0}   # draw_home's look, refilled each redraw
+_dim = [None, None, None]   # the off-screen buffer, the half-gray palette, a macro edit's dimmed backdrop
+
+
+def draw_dimmed(fb, draw, dx, dy):
+    """The screensaver: `draw` paints the normal screen off-screen, which lands on `fb` at half
+    gray, shifted by (dx, dy). On the board that's one palette blit (~11 ms)."""
+    buf = dim_begin(fb)
+    draw(buf)
+    dim_end(fb, buf, dx, dy)
+
+
+def _dim_buffers():
+    if _dim[0] is None:
+        _dim[0] = MAKE_SPRITE(W, H)
+        _dim[1] = MAKE_SPRITE(16, 1)
+        for g in range(16):
+            _dim[1].pixel(g, 0, g // 2)
+        _dim[2] = MAKE_SPRITE(W, H)
+
+
+def dim_begin(fb):
+    """Where to draw the screen that will be dimmed: the off-screen buffer, cleared (or `fb`
+    itself without sprites)."""
+    if MAKE_SPRITE is not None and hasattr(fb, 'blit'):
+        _dim_buffers()
+        buf = _dim[0]
+        buf.fill(BLACK)
+        return buf
+    return fb
+
+
+def dim_end(fb, buf, dx, dy):
+    """Put what dim_begin's buffer holds on `fb` at half gray, shifted by (dx, dy)."""
+    if buf is not fb:
+        fb.blit(buf, dx, dy, -1, _dim[1])
+        return
+    rows = [[fb.pixel(x, y) for x in range(W)] for y in range(H)]
+    fb.fill(BLACK)
+    for y in range(H):
+        for x in range(W):
+            g = rows[y][x]
+            if g and 0 <= x + dx < W and 0 <= y + dy < H:
+                fb.pixel(x + dx, y + dy, g // 2)
+
+
+def macro_value(state, cc):
+    """The macro's CC value, or where the patch sits as designed if no CC has arrived."""
+    if cc in state['ccs']:
+        return state['ccs'][cc]
+    return DESIGNED.get(cc, 0)
+
+
+def plate(fb, label, x, y):
+    """An inverse label: white plate, dark text. The one look for focus, everywhere."""
+    w = text_width(label) + 4
+    fb.fill_rect(x, y, w, 9, HI)
+    text(fb, label, x + 2, y + 1, BLACK)
+    return w
+
+
+def draw_header(fb, state, now):
+    """The tempo, big, and where it comes from (an EXT plate while MIDI clock drives the
+    board, INT when it runs on its own) and the MIDI-in light. No CPU: it was a distraction
+    there, and its changes cost redraws (2026-12-10); it's on the System page."""
+    x = 2 + number(fb, state.get('bpm', 124), 2, 2, HI, 2) + 4
+    text(fb, 'BPM', x, 1, MID)
+    if state.get('clock') == 'ext':
+        plate(fb, 'EXT', x - 2, 8)
+    else:
+        text(fb, 'INT', x, 9, SOFT)
+    fb.fill_rect(W - 5, 12, 3, 3, HI if state.get('midi_flash') else RULE)
+    if state.get('fallback'):
+        fallback_icon(fb, W - 7, 1)
+    fb.hline(0, 17, W, RULE)
+
+
+FALLBACK_ICON_W, FALLBACK_ICON_H = 9, 8   # px: the warning triangle
+
+
+def fallback_icon(fb, cx, y):
+    """The board is running the last good sketch because the pushed one wouldn't load (the
+    loader's fallback): a warning triangle with a '!', apex at (cx, y), in the header's top
+    corner (2026-12-10)."""
+    for r in range(FALLBACK_ICON_H):
+        half = (r + 1) // 2
+        fb.hline(cx - half, y + r, 2 * half + 1, HI)
+    fb.vline(cx, y + 2, 3, BLACK)
+    fb.pixel(cx, y + 6, BLACK)
+
+
+def macro_tag(fb, cc, x, y, state, look):
+    """A macro's tag (its pictogram; focused, a plate with pictogram and word) with its
+    value as a thin line underneath; bipolar macros grow from a center tick (their 0).
+    Returns the x after it."""
+    value = macro_value(state, cc)
+    w = label_tag(fb, cc, x, y, look['focus'] == cc)
+    line = y + MACRO_PLATE_H + 1
+    fb.hline(x, line, w, RULE)
+    pos = x + (value * (w - 1) + 63) // 127
+    if cc in BIPOLAR:
+        mid = x + w // 2
+        lo, hi = (mid, pos) if pos >= mid else (pos, mid)
+        fb.hline(lo, line, hi - lo + 1, HI if cc in state['ccs'] else MID)
+        fb.pixel(mid, line + 1, SOFT)
+    elif value > 0:
+        fb.hline(x, line, pos - x + 1, HI if cc in state['ccs'] else MID)
+    return x + w + 3
+
+
+# An edit's modal box (2026-12-10): it should be evident that a value is set in a modal
+# window, so a big box with a shadow over the dimmed screen, for macros and patch browses
+# alike, in style C, "pocket LCD" (picked from three mockups, bench/modal_styles.py): a square
+# double frame with a hard shadow, an inverse title strip, the value big, chunky segments.
+MODAL_X, MODAL_Y, MODAL_W, MODAL_H = 6, 24, 113, 80   # px: the box, under the header
+MODAL_SHADOW = 3           # px: the hard drop shadow's offset, right and down
+MODAL_SHADOW_COL = DIM     # its gray: darker than the frame, light enough to show on the black sky
+MODAL_TITLE_H = 13         # px: the inverse title strip inside the double frame
+MODAL_SEGS = 14            # the meter's segments (even, so a bipolar 0 sits on a gap)...
+MODAL_SEG = 6              # ...px apart (5 lit, 1 gap)...
+MODAL_SEG_H = 9            # ...and tall
+MODAL_BLOCK_W = 18         # px: a browse's block per bank patch
+_cc_tags = {}              # cc -> 'CC74', made once
+_slots = {}                # (part, bank index) -> 'CH1 PC3', made once
+MIDI_CHANNEL = {'pad': 1, 'lead': 2}   # the sketch's PAD_CHANNEL and LEAD_CHANNEL
+FIRST_PROGRAM_UI = 1       # the sketch's FIRST_PROGRAM: the program change for a bank's first patch
+
+
+def modal_box(fb):
+    """The double frame, its hard shadow and the inverse title strip. Returns (x, y, w, h)."""
+    x, y, w, h = MODAL_X, MODAL_Y, MODAL_W, MODAL_H
+    fb.fill_rect(x + MODAL_SHADOW, y + MODAL_SHADOW, w, h, MODAL_SHADOW_COL)
+    fb.fill_rect(x, y, w, h, BLACK)
+    fb.rect(x, y, w, h, HI)
+    fb.rect(x + 2, y + 2, w - 4, h - 4, MID)
+    fb.fill_rect(x + 2, y + 2, w - 4, MODAL_TITLE_H, HI)
+    return x, y, w, h
+
+
+def modal(fb, cc, state):
+    """Setting a macro: the title strip (pictogram, word, CC number), the value at 3x and a
+    segmented meter with a 0 marker (2026-12-10): at the left for unipolar macros; in
+    the center for bipolar ones, whose value shows signed (-64..+63)."""
+    x, y, w, h = modal_box(fb)
+    for key, bits in _label_parts(cc, False):
+        bitmap(fb, key, bits, x + 6, y + 5, BLACK)
+    text(fb, WORDS_CAPS[cc], x + 19, y + 5, BLACK)
+    tag = _cc_tags.get(cc)
+    if tag is None:
+        tag = _cc_tags[cc] = 'CC%d' % cc
+    text_right(fb, tag, x + w - 6, y + 5, BLACK)
+    value = macro_value(state, cc)
+    shown = value - 64 if cc in BIPOLAR else value
+    mag = -shown if shown < 0 else shown
+    signed = cc in BIPOLAR and shown != 0
+    vx = x + (w - ((digit_count(mag) + signed) * 18 - 3)) // 2
+    if signed:
+        text(fb, '-' if shown < 0 else '+', vx, y + 24, HI, 3)
+        vx += 18
+    number(fb, mag, vx, y + 24, HI, 3)
+    n = MODAL_SEGS
+    sx = x + (w - n * MODAL_SEG) // 2
+    sy = y + h - 22
+    zero = n // 2 if cc in BIPOLAR else 0
+    lit = (value * n + 63) // 127
+    lo, hi = (zero, lit) if lit >= zero else (lit, zero)
+    col = HI if cc in state['ccs'] else MID          # MID: no CC yet, the patch as designed
+    for i in range(n):
+        fb.fill_rect(sx + i * MODAL_SEG, sy, MODAL_SEG - 1, MODAL_SEG_H, col if lo <= i < hi else RULE)
+    zx = sx + zero * MODAL_SEG - 1                     # the 0 marker: a little triangle under the gap
+    for i in range(4):
+        fb.hline(zx - i, sy + MODAL_SEG_H + 3 + i, 1 + 2 * i, SOFT)
+
+
+def slot_tag(part, i):
+    """'CH1 PC3': the part's MIDI channel and the program change that loads bank patch i."""
+    tag = _slots.get((part, i))
+    if tag is None:
+        tag = _slots[(part, i)] = 'CH%d PC%d' % (MIDI_CHANNEL[part], i + FIRST_PROGRAM_UI)
+    return tag
+
+
+def modal_patch(fb, part, name, playing, bank):
+    """Browsing a part's patches: the part, its MIDI channel and the browsed patch's program
+    change on the title strip (2026-12-10), the patch big between arrows, what's still playing, and a block per bank
+    patch (the browsed one bright, the playing one gray)."""
+    x, y, w, h = modal_box(fb)
+    text(fb, 'PAD' if part == 'pad' else 'LEAD', x + 6, y + 5, BLACK)
+    n = len(bank)
+    i = bank.index(name) + 1
+    text_right(fb, slot_tag(part, i - 1), x + w - 6, y + 5, BLACK)
+    text(fb, '<', x + 5, y + 27, SOFT, 2)
+    text(fb, '>', x + w - 16, y + 27, SOFT, 2)
+    text_center(fb, name, x + w // 2, y + 26, HI, 2, shadow=RULE)
+    # text_center(fb, 'NOW ' + playing, ...), drawn in two parts: no string to build
+    nx = x + w // 2 - ((4 + len(playing)) * 6 - 1) // 2
+    text(fb, 'NOW', nx, y + 46, MID)
+    text(fb, playing, nx + 24, y + 46, MID)
+    bx = x + (w - n * (MODAL_BLOCK_W + 3) + 3) // 2
+    for k in range(n):
+        p = bank[k]
+        fb.fill_rect(bx + k * (MODAL_BLOCK_W + 3), y + h - 18, MODAL_BLOCK_W, 7,
+                     HI if p == name else MID if p == playing else RULE)
+
+
+# ---- Macro labels: a pictogram, and a word on focus (option C of four mockups) ----
+# At rest each macro is a 9x7 pictogram; the focused macro's plate opens to pictogram and
+# word, and its readout shows both at 2x. Each label is a bitmap drawn once into a sprite
+# (warmed at boot) and blitted: a tag costs one or two blits, like a text tag.
+WORDS = {76: 'drift', 74: 'bright', 75: 'echo', 77: 'grit'}
+WORDS_CAPS = {76: 'DRIFT', 74: 'BRIGHT', 75: 'ECHO', 77: 'GRIT'}   # the modal's title strip
+MACRO_PLATE_H = 11         # px: a macro's plate (the words' descenders need 2 px more than text)
+
+# Lowercase, proportional: 9 rows (0-1 ascender, 2-6 x-height, 7-8 descender), 1 px apart.
+LOWER = {
+    'b': ('#...', '#...', '###.', '#..#', '#..#', '#..#', '###.', '....', '....'),
+    'c': ('....', '....', '.###', '#...', '#...', '#...', '.###', '....', '....'),
+    'd': ('...#', '...#', '.###', '#..#', '#..#', '#..#', '.###', '....', '....'),
+    'e': ('....', '....', '.##.', '#..#', '####', '#...', '.###', '....', '....'),
+    'f': ('.##', '#..', '###', '#..', '#..', '#..', '#..', '...', '...'),
+    'g': ('....', '....', '.###', '#..#', '#..#', '#..#', '.###', '...#', '###.'),
+    'h': ('#...', '#...', '###.', '#..#', '#..#', '#..#', '#..#', '....', '....'),
+    'i': ('#', '.', '#', '#', '#', '#', '#', '.', '.'),
+    'o': ('....', '....', '.##.', '#..#', '#..#', '#..#', '.##.', '....', '....'),
+    'r': ('....', '....', '#.##', '##..', '#...', '#...', '#...', '....', '....'),
+    't': ('...', '#..', '###', '#..', '#..', '#..', '.##', '...', '...'),
+}
+
+# Pictograms, 9 x 7 (the text's cap height).
+ICONS = {
+    76: ('.........',       # drift: a slow wave
+         '.##......',
+         '#..#.....',
+         '....#....',
+         '.....#..#',
+         '......##.',
+         '.........'),
+    74: ('...#...',         # bright: a sun
+         '.#...#.',
+         '..###..',
+         '#.###.#',
+         '..###..',
+         '.#...#.',
+         '...#...'),
+    75: ('#........',       # echo: taps dying away
+         '#........',
+         '#.#......',
+         '#.#......',
+         '#.#.#....',
+         '#.#.#.#..',
+         '#.#.#.#.#'),
+    77: ('..#...#..',       # grit: teeth
+         '..#...#..',
+         '.#.#.#.#.',
+         '.#.#.#.#.',
+         '#...#...#',
+         '#...#...#',
+         '.........'),
+}
+
+
+def word_bits(s):
+    """A lowercase word as one 9-row bitmap: rows of 0/1."""
+    g = [[] for _ in range(9)]
+    for i in range(len(s)):
+        rows = LOWER[s[i]]
+        for r in range(9):
+            if i:
+                g[r].append(0)
+            for ch in rows[r]:
+                g[r].append(1 if ch == '#' else 0)
+    return g
+
+
+def icon_bits(cc):
+    return [[1 if ch == '#' else 0 for ch in row] for row in ICONS[cc]]
+
+
+def _draw_bitmap(fb, bits, x, y, col, scale):
+    """A label bitmap: 1x pixel for pixel, 2x smoothed like the big text."""
+    if scale == 2:
+        soft = col // 2
+        for gx, gy, full in _epx(bits):
+            fb.pixel(x + gx, y + gy, col if full else soft)
+        return
+    for r in range(len(bits)):
+        row = bits[r]
+        for c in range(len(row)):
+            if row[c]:
+                fb.pixel(x + c, y + r, col)
+
+
+def _bitmap_sprite(key, bits, col, scale):
+    """The sprite for a label bitmap, made the first time. It's kept with the text sprites
+    under a key no text uses (text is upper case; the keys are '@n' and lowercase words)."""
+    style = _style(col, scale, -1)
+    cache = _sprites.get(style)
+    if cache is None:
+        cache = _sprites[style] = {}
+    spr = cache.get(key)
+    if spr is None:
+        spr = cache[key] = MAKE_SPRITE(len(bits[0]) * scale + 1, len(bits) * scale + 1)
+        spr.fill(0 if col else INK_KEY)
+        _draw_bitmap(spr, bits, 0, 0, col, scale)
+    return spr
+
+
+def bitmap(fb, key, bits, x, y, col, scale=1):
+    """Draw a label bitmap: one blit of its sprite."""
+    if MAKE_SPRITE is not None and hasattr(fb, 'blit'):
+        fb.blit(_bitmap_sprite(key, bits, col, scale), x, y, 0 if col else INK_KEY)
+        return
+    _draw_bitmap(fb, bits, x, y, col, scale)
+
+
+_parts = {}                # cc << 1 | focused -> that label's parts, made once
+
+
+def _label_parts(cc, focused):
+    """What a macro's label shows: [(sprite key, bits)], left to right, 2 px apart: the
+    pictogram, and the word when focused. Made once per look, so a redraw builds nothing."""
+    k = cc << 1 | (1 if focused else 0)
+    parts = _parts.get(k)
+    if parts is None:
+        parts = [('@%d' % cc, icon_bits(cc))]
+        if focused:
+            parts.append((WORDS[cc], word_bits(WORDS[cc])))
+        _parts[k] = parts
+    return parts
+
+
+def _parts_w(parts, scale):
+    w = 0
+    for _, bits in parts:
+        w += len(bits[0]) * scale + 2 * scale
+    return w - 2 * scale
+
+
+def label_tag(fb, cc, x, y, focused):
+    """A macro's tag: its pictogram, soft; focused, an inverse plate with pictogram and
+    word. Returns its width."""
+    parts = _label_parts(cc, focused)
+    w = _parts_w(parts, 1) + 4
+    col = SOFT
+    if focused:
+        fb.fill_rect(x, y, w, MACRO_PLATE_H, HI)
+        col = BLACK
+    px = x + 2
+    for key, bits in parts:
+        bitmap(fb, key, bits, px, y + 1, col)
+        px += len(bits[0]) + 2
+    return w
+
+
+def label_warm_jobs():
+    """A job per label sprite: each pictogram soft (at rest) and dark (the modal's title
+    strip), and pictogram and word on a plate (focused)."""
+    jobs = []
+    for cc in (76, 74, 75, 77):
+        for focused, col, scale in ((False, SOFT, 1), (False, BLACK, 1), (True, BLACK, 1)):
+            for key, bits in _label_parts(cc, focused):
+                jobs.append((WARM_LABEL, key, bits, col, scale))
+    return jobs
+
+
+def part_name(fb, part, y, name, look):
+    """The part's patch name, big: the part's focus target (2026-12-10: no PAD/LEAD
+    tag), on the inverse plate when focused, bright while one of its macros is."""
+    focus = look['focus']
+    if focus == part:
+        fb.fill_rect(2, y - 1, text_width(name, 2) + 4, 16, HI)
+        text(fb, name, 4, y, BLACK, 2)
+    else:
+        text(fb, name, 4, y, HI if PART_OF.get(focus) == part else SOFT, 2, shadow=BLACK)
+    return 4 + text_width(name, 2)
+
+
+# ---- The pad's world: stars, moons and dunes ----
+
+PAD_TOP, PAD_BOTTOM = 18, 69       # the pad's world, y
+LEAD_TOP = 71                      # the lead's world runs to the bottom of the screen
+FRAMES_PER_BAR = 8                 # the dunes move this many times a bar
+DRIFT_BARS_UI = 8                  # bars per drift cycle (the sketch's DRIFT_BARS): drift_phase covers these
+DUNES = ((64, 2, MID, 4, 49, 10, False),    # (period px, height px, gray, bars per period,
+         (48, 3, SOFT, 2, 54, 10, False),   #  top y, strip height, dithered fill below)
+         (32, 3, HI, 1, 59, 11, True))
+DRIFT_RISE = 3                     # px the dunes rise and fall at full drift
+STAR_MAX = 24                      # stars with the pad filter wide open
+MOONS = 6                          # moons drawn at most (one per held pad note)
+_SIN = [math.sin(2 * math.pi * i / 64) for i in range(64)]
+_STARS = tuple(((i * 37 + 11) % 124 + 2, PAD_TOP + 2 + (i * 23 + 5) % 15) for i in range(STAR_MAX))
+_LOG2 = math.log(2)
+_dunes = {}                        # layer index -> its sprite
+_rise = [None, 0]                  # pad_drift_oct, and the dunes' rise in px it gives
+
+
+def drift_frame(state):
+    """Which frame of the drift cycle the dunes and stars are on."""
+    return int(state.get('drift_phase', 0.0) * DRIFT_BARS_UI * FRAMES_PER_BAR)
+
+
+def _dune_strip(fb, x0, y0, period, amp, h, col, fill):
+    for x in range(W + period):
+        y = y0 + amp + int(-amp * _SIN[(x * 64 // period) % 64])
+        fb.pixel(x0 + x, y, col)
+        if fill:
+            for yy in range(y + 2 - (x % 2), y0 + h, 2):
+                fb.pixel(x0 + x, yy, RULE)
+
+
+def _dune_sprite(i):
+    spr = _dunes.get(i)
+    if spr is None:
+        period, amp, col, _, _, h, fill = DUNES[i]
+        spr = MAKE_SPRITE(W + period, h)
+        spr.fill(0)
+        _dune_strip(spr, 0, 0, period, amp, h, col, fill)
+        _dunes[i] = spr
+    return spr
+
+
+def dunes(fb, state):
+    """Three layers of dunes scrolling with the tempo (the front one a period a bar), the whole
+    field rising and falling with the pad's drift. Each layer is one sprite, blitted."""
+    if state.get('pad_voice') == 'chord':
+        rise = 0
+    else:
+        drift = state.get('pad_drift_oct', 0.0)
+        if _rise[0] is not drift:           # worked out once per drift depth, not per redraw
+            _rise[0], _rise[1] = drift, min(DRIFT_RISE, int(DRIFT_RISE * drift + 0.5))
+        rise = _rise[1]
+    # no rise, no sine: -int(round(0 * sin)) is 0
+    dy = -int(round(rise * math.sin(2 * math.pi * state.get('drift_phase', 0.0)))) if rise else 0
+    frames = drift_frame(state)
+    sprites = MAKE_SPRITE is not None and hasattr(fb, 'blit')
+    for i in range(len(DUNES)):
+        period, amp, col, per_bars, top, h, fill = DUNES[i]
+        frame_n = frames % (per_bars * FRAMES_PER_BAR)
+        off = frame_n * period // (per_bars * FRAMES_PER_BAR)
+        if sprites:
+            fb.blit(_dune_sprite(i), -off, top + dy, 0)
+        else:
+            _dune_strip(fb, -off, top + dy, period, amp, h, col, fill)
+
+
+def star_count(fc):
+    """How many stars show for a pad cutoff in Hz: four per octave above 100 Hz."""
+    n = int(4 * math.log(max(fc, 1.0) / 100.0) / _LOG2)
+    return 0 if n < 0 else STAR_MAX if n > STAR_MAX else n
+
+
+def stars_and_moons(fb, state, clear_to_x, frame_n):
+    """Stars thin as CV1 closes the pad filter; a moon for each held pad note."""
+    n = star_count(state.get('pad_cutoff', 800.0))
+    for i in range(n):
+        x, y = _STARS[i]
+        if x > clear_to_x and not (y >= PAD_TOP + 16 and x < 70):
+            fb.pixel(x, y, HI if (i + frame_n) % 5 else MID)
+    for m in range(min(MOONS, state.get('pad_notes', 0))):
+        mx, my = W - 6 - m * 9, PAD_TOP + 6 + (m % 2) * 3
+        fb.fill_rect(mx - 2, my - 3, 5, 7, HI)
+        fb.fill_rect(mx - 3, my - 2, 7, 5, HI)
+        fb.pixel(mx - 1, my - 1, SOFT)
+
+
+
+
+def draw_pad(fb, name, bank, state, look):
+    focus = look['focus']
+    dunes(fb, state)
+    stars_and_moons(fb, state, 4 + text_width(name, 2) + 2, drift_frame(state))
+    part_name(fb, 'pad', PAD_TOP + 2, name, look)
+    if state.get('pad_voice') != 'chord':        # Dub has no drift, so no drift tag
+        macro_tag(fb, 76, 3, PAD_TOP + 17, state, look)
+
+
+# ---- The lead's world: a creature that hops on each note ----
+
+CRITTER = ('..XXXXX..', '.XXXXXXX.', 'XX.XXX.XX', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.',
+           '..X...X..', '.XX...XX.')
+CRITTER_X = 106          # where the creature stands (drawn at 2x: 18 x 16 px)
+GHOST_GAP = 20           # px between the creature and each ghost trailing to its left
+HOP_MS = 280             # a hop lasts this long
+HOP_PX = 10              # and goes this high
+ECHO_GHOSTS = 5          # ghosts at a full echo throw (CC 75)
+THROW_TOP = 0.7          # echo level that shows every ghost (CC 75 = 127 reaches this)
+CRITTER_CACHE_SIZE = 48  # creature sprites kept: 3 grays x 5 spike counts x eyes open/shut, and the ghosts' grays
+RAY_CACHE_SIZE = 24      # bright's ray sprites kept: one per hop height and ray length in use
+RAY_IN = 12              # px from the creature's middle where its bright rays start
+RAY_OUT = 13             # px where they end at bright just over 0.1; each sixth of bright above that adds 1 px
+
+
+def _hop(t):
+    u = t / float(HOP_MS)
+    return int(4 * HOP_PX * u * (1 - u) + 0.5)
+
+
+_HOPS = []               # _hop(t) for each ms of a hop, filled by warm()
+
+
+def hop(t):
+    """Height of a hop `t` ms after it started (0 outside it)."""
+    if t < 0 or t >= HOP_MS:
+        return 0
+    if _HOPS and isinstance(t, int):
+        return _HOPS[t]
+    return _hop(t)
+
+
+_critters = {}           # gray | spikes << 4 | eyes open << 8 -> sprite
+_rays = {}               # middle y << 8 | ray steps -> sprite
+_ground = []             # the dotted ground line's sprite
+_RAYS = tuple((math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)) for k in range(8))
+_ghosts = [None, 0]      # echo_level, and the ghost count it gives
+_ghost_looks = [None, None, None]   # echo_feedback, each ghost's gray, each ghost's drop per hop px
+_brt = {}                # CC 74 value -> (ray steps or -1, the creature's gray)
+
+
+def _draw_critter(fb, x, y, col, spikes, awake):
+    for r in range(8):
+        row = CRITTER[r]
+        for c in range(9):
+            if row[c] == 'X' or (r == 2 and not awake):
+                fb.fill_rect(x + 2 * c, y + 2 * r, 2, 2, col)
+    for i in range(spikes):              # grit: spikes along its back
+        sx = x + 3 + i * 3
+        fb.vline(sx, y - 2 - (i % 2), 2 + (i % 2), col)
+
+
+def _critter_sprite(col, spikes, awake):
+    key = col | spikes << 4 | (256 if awake else 0)
+    spr = _critters.get(key)
+    if spr is None:
+        if len(_critters) >= CRITTER_CACHE_SIZE:
+            _critters.clear()
+        spr = MAKE_SPRITE(18, 19)
+        spr.fill(0)
+        _draw_critter(spr, 0, 3, col, spikes, awake)
+        _critters[key] = spr
+    return spr
+
+
+def critter(fb, x, y, col, spikes=0, awake=True):
+    """The creature at 2x, body top-left at (x, y); each look is drawn once and blitted."""
+    if MAKE_SPRITE is not None and hasattr(fb, 'blit') and 0 <= spikes < 16:
+        fb.blit(_critter_sprite(col, spikes, awake), x, y - 3, 0)
+        return
+    _draw_critter(fb, x, y, col, spikes, awake)
+
+
+def ghost_count(state):
+    level = state.get('echo_level', 0.0)
+    g = _ghosts
+    if g[0] is not level:                # worked out once per echo level, not per call
+        n = int(ECHO_GHOSTS * level / THROW_TOP + 0.5)
+        g[0], g[1] = level, ECHO_GHOSTS if n > ECHO_GHOSTS else n
+    return g[1]
+
+
+def _ghost_look(feedback):
+    """At this echo feedback: [feedback, [each ghost's gray], [[int(h * level) for each hop
+    height h] for each ghost]], ghost 0 unused. Worked out once per feedback, not per redraw."""
+    g = _ghost_looks
+    if g[0] is not feedback:
+        cols, drops = [0], [None]
+        for i in range(1, ECHO_GHOSTS + 1):
+            level = feedback ** i
+            cols.append(int(SOFT * level + 0.5))
+            drops.append([int(h * level) for h in range(HOP_PX + 1)])
+        g[0], g[1], g[2] = feedback, cols, drops
+    return g
+
+
+def _brt_look(value):
+    """(ray steps, or -1 for no rays; the creature's gray) at CC 74 = `value`."""
+    look = _brt.get(value)
+    if look is None:
+        brt = (value - 64) / 63.0
+        look = _brt[value] = (int(brt * 6) if brt > 0.1 else -1,
+                              HI if brt > -0.4 else SOFT if brt > -0.8 else MID)
+    return look
+
+
+def lead_animating(state, now):
+    """True while the creature or its ghosts are mid-hop."""
+    t = now - state.get('lead_note_ms', -10 ** 9)
+    return 0 <= t < HOP_MS + ghost_count(state) * state.get('echo_ms', 360)
+
+
+def _draw_rays(fb, cy, steps, ox, oy, ground):
+    cx = CRITTER_X + 9
+    for dx, dy in _RAYS:
+        for r in range(RAY_IN, RAY_OUT + steps):
+            px, py = int(cx + r * dx), int(cy + r * dy)
+            if LEAD_TOP + 30 < py < ground:
+                fb.pixel(px - ox, py - oy, MID)
+
+
+def rays(fb, cy, steps, ground):
+    """Bright's rays round the creature's middle (CRITTER_X + 9, cy): one sprite per height."""
+    if MAKE_SPRITE is not None and hasattr(fb, 'blit') and 0 <= steps < 256 and 0 <= cy < 256:
+        reach = RAY_OUT + steps              # every ray pixel is less than this from the middle
+        ox, oy = CRITTER_X + 9 - reach, cy - reach
+        key = cy << 8 | steps
+        spr = _rays.get(key)
+        if spr is None:
+            if len(_rays) >= RAY_CACHE_SIZE:
+                _rays.clear()
+            spr = _rays[key] = MAKE_SPRITE(2 * reach + 1, 2 * reach + 1)
+            spr.fill(0)
+            _draw_rays(spr, cy, steps, ox, oy, ground)
+        fb.blit(spr, ox, oy, 0)
+        return
+    _draw_rays(fb, cy, steps, 0, 0, ground)
+
+
+def _ground_sprite():
+    if not _ground:
+        spr = MAKE_SPRITE(W, 1)
+        spr.fill(0)
+        for x in range(0, W, 3):
+            spr.pixel(x, 0, MID)
+        _ground.append(spr)
+    return _ground[0]
+
+
+def ground_line(fb, ground):
+    """A dot every 3 px along the bottom (one sprite)."""
+    if MAKE_SPRITE is not None and hasattr(fb, 'blit'):
+        fb.blit(_ground_sprite(), 0, ground, 0)
+        return
+    for x in range(0, W, 3):
+        fb.pixel(x, ground, MID)
+
+
+def creature(fb, state, now):
+    """The lead: hops on each note; its echo ghosts hop after it, one echo time apart, fainter
+    and lower with the feedback (echo); it glows with bright and grows spikes with grit; its eyes
+    close when no lead note is held."""
+    ground = H - 1
+    ground_line(fb, ground)
+    t = now - state.get('lead_note_ms', -10 ** 9)
+    echo_ms = state.get('echo_ms', 360)
+    n = ghost_count(state)
+    if n:
+        g = _ghost_look(state.get('echo_feedback', 0.45))
+        cols, drops = g[1], g[2]
+        for i in range(n, 0, -1):
+            col = cols[i]
+            if col >= RULE:
+                critter(fb, CRITTER_X - GHOST_GAP * i, ground - 16 - drops[i][hop(t - i * echo_ms)], col)
+    steps, col = _brt_look(macro_value(state, 74))
+    y = ground - 16 - hop(t)
+    if steps >= 0:                       # bright up: rays
+        rays(fb, y + 8, steps, ground)
+    critter(fb, CRITTER_X, y, col, (macro_value(state, 77) + 16) // 32, state.get('lead_notes', 0) > 0)
+
+
+def draw_lead(fb, name, bank, state, look, now):
+    focus = look['focus']
+    fb.fill_rect(0, LEAD_TOP - 1, W, H - LEAD_TOP + 1, BLACK)
+    fb.hline(0, LEAD_TOP - 1, W, RULE)
+    creature(fb, state, now)
+    part_name(fb, 'lead', LEAD_TOP + 2, name, look)
+    y = LEAD_TOP + 18
+    x = 3
+    for cc in LEAD_MACROS:
+        x = macro_tag(fb, cc, x, y, state, look)
+
+
+def draw_info(fb, state):
+    text(fb, 'SYSTEM', 2, 2, HI, 2, shadow=RULE)
+    text_right(fb, state.get('version', ''), W - 2, 9, MID)
+    fb.hline(0, 19, W, RULE)
+    # CPU, big, with the warning mark on its meter
+    cpu = state.get('cpu', 0)
+    text(fb, 'CPU', 2, 24, MID)
+    text_right(fb, '%d%%' % int(round(cpu * 100)), W - 2, 22, HI if cpu >= CPU_WARN else SOFT, 2)
+    meter(fb, 2, 40, W - 4, 8, cpu, CPU_WARN)
+    # CV ins
+    for i in range(2):
+        v = state.get('cv', (0, 0))[i]
+        y = 54 + i * 16
+        text(fb, 'CV%d' % (i + 1), 2, y, MID)
+        text_right(fb, '%.2fV' % v, W - 2, y, SOFT)
+        meter(fb, 2, y + 10, W - 4, 4, max(0.0, min(1.0, v / 5.0)), None)
+    # held notes per part and the followed tempo
+    text(fb, 'NOTES', 2, 88, MID)
+    text_right(fb, 'PAD %d  LEAD %d' % (state.get('pad_notes', 0), state.get('lead_notes', 0)), W - 2, 88, SOFT)
+    text(fb, 'TEMPO', 2, 100, MID)
+    text_right(fb, '%d BPM %s' % (state.get('bpm', 124), 'EXT' if state.get('clock') == 'ext' else 'INT'),
+               W - 2, 100, SOFT)
+    fb.hline(0, 112, W, RULE)
+    text_center(fb, 'PRESS BACK', W // 2, 117, MID)
+
+
+def meter(fb, x, y, w, h, frac, warn):
+    """A segmented bar; segments past `warn` (a fraction) light brighter, with a tick at `warn`."""
+    segs = w // 4
+    lit = int(frac * segs + 0.5)
+    for s in range(segs):
+        sx = x + s * 4
+        if s < lit:
+            col = HI if warn is not None and s >= warn * segs else SOFT
+            fb.fill_rect(sx, y, 3, h, col)
+        else:
+            fb.fill_rect(sx, y, 3, h, RULE)
+    if warn is not None:
+        fb.vline(x + int(warn * segs) * 4 - 1, y - 2, h + 4, MID)
+
+
+def saver_band(now, k=0):
+    """Screensaver band k's top row."""
+    strips = H // SAVER_BAND_ROWS
+    return (now // SAVER_BAND_MS * SAVER_BAND_STEP + k * SAVER_BAND_GAP) % strips * SAVER_BAND_ROWS
+
+
+def draw_saver(fb, now):
+    """The screensaver: black, and the bands' stars where `now` puts them (on a cleared fb)."""
+    lap = now % (W * 1000)        # 128 s: every star is back where it started (whole px/s speeds)
+    for k in range(len(SAVER_BANDS)):          # and lap * speed stays a small int (no allocation)
+        _draw_band(fb, SAVER_BANDS[k], saver_band(now, k), lap)
+
+
+def _draw_band(fb, stars, top, lap):
+    for x, row, col, speed, cross in stars:
+        sx, sy = (x - lap * speed // 1000) % W, top + row
+        fb.pixel(sx, sy, col)
+        if cross:
+            fb.pixel((sx - 1) % W, sy, MID)
+            fb.pixel((sx + 1) % W, sy, MID)
+            fb.pixel(sx, sy - 1, MID)
+            fb.pixel(sx, sy + 1, MID)
+
+
+def draw_splash(fb, version, phase=0.0):
+    """The boot screen: name, a wave, the version."""
+    fb.fill(BLACK)
+    for x in range(W):
+        y = 72 + int(10 * math.sin(x / 9.0 + phase) * math.sin(x / 41.0 + 0.4))
+        fb.vline(x, y, 128 - y, RULE)
+        fb.pixel(x, y, MID)
+    text_center(fb, 'AMY', W // 2, 20, HI, 3, shadow=RULE)
+    text_center(fb, 'BOARD', W // 2, 45, SOFT, 2, shadow=RULE)
+    text_center(fb, version, W // 2, 110, MID)
+
+
+# ---- Warm-up: every cached picture, made ahead of time ----
+# Making a sprite the first time it's drawn is slow on the board (a first 2x name took
+# 1.7 s, smoothing its glyphs). The sketch asks for warm_jobs() at boot and runs a few
+# with warm() on each timer call until they're done, so a first browse, readout or CPU
+# warning on stage finds its sprites ready.
+
+WARM_HOPS, WARM_SMOOTH, WARM_TEXT, WARM_CRITTER, WARM_DUNES, WARM_GROUND, WARM_DIM, WARM_LABEL = range(8)
+
+
+def warm_jobs(pad_bank, lead_bank, version=''):
+    """The jobs for warm(), soonest needed first: the hop table, each 2x glyph's smoothing,
+    a sprite for every fixed string in every look the panel draws it in (and the glyphs
+    its changing values are drawn from), the creature's looks, the dunes, the ground and
+    the dimmed screen's buffer. A list of small tuples, made once."""
+    texts = []
+
+    def add(s, col, scale=1, shadow=-1):
+        job = (WARM_TEXT, s, col, scale, shadow)
+        if job not in texts:
+            texts.append(job)
+
+    def digits(col, scale=1):
+        for d in _DIGITS:
+            add(d, col, scale)
+    # the header: tempo, its source, CPU (plain, high, and the blinking plate)
+    digits(HI, 2)
+    add('BPM', MID)
+    add('EXT', BLACK)
+    add('INT', SOFT)
+    for col in (SOFT, HI, BLACK):
+        add('CPU', col)
+        digits(col)
+    # each world: names (unfocused, a macro focused, on the focus plate, browsed, and NOW
+    # under a browse), macros
+    for bank in (pad_bank, lead_bank):
+        for name in bank:
+            add(name, SOFT, 2, BLACK)
+            add(name, HI, 2, BLACK)
+            add(name, BLACK, 2)
+            add(name, HI, 2, RULE)
+            add(name, MID)
+    add('NOW', MID)
+    add('<', SOFT, 2)
+    add('>', SOFT, 2)
+    digits(HI, 3)                        # a macro edit's value, and bright's sign
+    add('+', HI, 3)
+    add('-', HI, 3)
+    for s in ('PAD', 'LEAD', 'CC74', 'CC75', 'CC76', 'CC77', 'DRIFT', 'BRIGHT', 'ECHO', 'GRIT'):
+        add(s, BLACK)                    # the modal's title strip
+    for part, bank in (('pad', pad_bank), ('lead', lead_bank)):
+        for i in range(len(bank)):
+            add(slot_tag(part, i), BLACK)
+    # the system page
+    add('SYSTEM', HI, 2, RULE)
+    add(version, MID)
+    for s in ('CPU', 'CV1', 'CV2', 'NOTES', 'TEMPO', 'PRESS BACK'):
+        add(s, MID)
+    for col in (HI, SOFT):
+        digits(col, 2)
+        add('%', col, 2)
+    for ch in '.-VPADLEBMOXINT':
+        add(ch, SOFT)
+    smooth = []
+    for job in texts:
+        if job[3] == 2:
+            for ch in job[1].upper():
+                if (WARM_SMOOTH, ch) not in smooth:
+                    smooth.append((WARM_SMOOTH, ch))
+    critters = []
+    for col in (HI, SOFT, MID):          # the creature: its grays at each bright, spikes, eyes
+        for spikes in range(5):
+            for awake in (True, False):
+                critters.append((WARM_CRITTER, col, spikes, awake))
+    for col in range(RULE, SOFT + 1):    # its ghosts
+        if (WARM_CRITTER, col, 0, True) not in critters:
+            critters.append((WARM_CRITTER, col, 0, True))
+    labels = label_warm_jobs()
+    return ([(WARM_HOPS,)] + smooth + texts + labels + critters
+            + [(WARM_DUNES, i) for i in range(len(DUNES))] + [(WARM_GROUND,), (WARM_DIM,)])
+
+
+def warm(job):
+    """Do one job from warm_jobs(). Sprite jobs need MAKE_SPRITE (they're skipped without)."""
+    kind = job[0]
+    if kind == WARM_HOPS:
+        if not _HOPS:
+            _HOPS.extend([_hop(t) for t in range(HOP_MS)])
+    elif kind == WARM_SMOOTH:
+        _smooth_glyph(job[1])
+    elif MAKE_SPRITE is None:
+        return
+    elif kind == WARM_TEXT:
+        _, s, col, scale, shadow = job
+        style = _style(col, scale, shadow)
+        cache = _sprites.get(style)
+        if cache is None:
+            cache = _sprites[style] = {}
+        if s not in cache:
+            cache[s] = _new_sprite(s, col, scale, shadow)
+    elif kind == WARM_CRITTER:
+        _critter_sprite(job[1], job[2], job[3])
+    elif kind == WARM_DUNES:
+        _dune_sprite(job[1])
+    elif kind == WARM_GROUND:
+        _ground_sprite()
+    elif kind == WARM_DIM:
+        _dim_buffers()
+    elif kind == WARM_LABEL:
+        _bitmap_sprite(job[1], job[2], job[3], job[4])
+
+
+def clear_caches():
+    """Forget every sprite (tests switch MAKE_SPRITE between runs)."""
+    _sprites.clear()
+    _made[0] = 0
+    _dunes.clear()
+    _critters.clear()
+    _rays.clear()
+    del _ground[:]
+    _dim[0] = _dim[1] = _dim[2] = None
+    _parts.clear()

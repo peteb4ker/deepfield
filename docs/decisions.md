@@ -1,0 +1,85 @@
+# Decisions
+
+The sound, behavior and project choices in force, grouped by area. Nothing in the
+[issues](https://github.com/peteb4ker/deepfield/issues) that needs a choice is built until the choice is
+signed off on the issue and recorded here. When a decision replaces another, its row is rewritten and
+dated again. [CHANGELOG](../CHANGELOG.md) records what each version changed.
+How each decision works in detail lives in the linked docs.
+
+## Scope
+
+| Since | Decision |
+|---|---|
+| 2026-11-28 | **The AMYboard plays stereo poly parts: pads, leads and chord stabs.** Bass and mono plucks come from other modules in the case. |
+| 2026-12-09 | **At most two parts: a pad on ch 1 and a lead on ch 2.** Chord stabs live in the pad bank, so picking one replaces the pad. |
+| 2026-11-28 | **The repo owns `sketch.py`.** AMYboard Online never writes to the board. |
+
+## Sound
+
+| Since | Decision |
+|---|---|
+| 2026-11-28 | **The sound target and references are in [sound](sound.md).** |
+| 2026-11-28 | **Stereo first.** Mono compatibility isn't a design constraint: the two sides are detuned and modulated against each other freely. Sirens is the exception: mono at the source, stereo from its echo and reverb. |
+| 2026-11-28 | **Partial velocity sensitivity:** pad 0.2, lead 0.25, chord stabs 0.3. |
+| 2026-12-02 | **Patches in a bank play at the same loudness** (K-weighted, measured in the simulator). Trims go in each patch's `level`. |
+| 2026-12-10 | **The pad's LFOs are to be decorrelated** across voices, so chord notes don't drift in lockstep. Not built: blocked on AMY ([#7](https://github.com/peteb4ker/deepfield/issues/7)). |
+
+## Bank
+
+| Since | Decision |
+|---|---|
+| 2026-11-28 | **A small bank of switchable pads and leads**, chosen by program change. The contents are in [patches](patches.md). |
+| 2026-12-07 | **Program changes load the sketch's own patches in bank order, numbered from 1.** A new patch takes the next number. PC 0, or a number with no patch, keeps the sound that's playing. AMY's built-in presets never stay loaded. |
+| 2026-12-06 | **The board boots on Abyss (pad) and Hook (lead).** |
+| 2026-12-10 | **Legato is to be a per-lead option in the patch data**, set at build time, not a live control. Not built: blocked on AMY ([#6](https://github.com/peteb4ker/deepfield/issues/6)). |
+
+## Control
+
+| Since | Decision |
+|---|---|
+| 2026-11-28 | **Live control is MIDI notes, program changes and a few CCs from the sequencer, plus 2 CV inputs.** The full map is in [control-map](control-map.md). |
+| 2026-12-07 | **Four expression CCs on ch 1 or 2:** 74 lead brightness, 75 lead echo throw, 76 pad movement, 77 lead grit. A CC does the same job on every patch, and a program change keeps the CC values. |
+| 2026-11-28 | **CV1 adds to the pad's filter cutoff:** 0.8 oct/V, centered on the patch's cutoff at 2.5 V. **CV2 stays free.** |
+| 2026-12-09 | **The board follows the sequencer's MIDI clock.** Each patch's echo keeps its own division of the beat; the pad's filter and pan drift run one cycle per 8 bars. |
+
+## Output and CPU
+
+| Since | Decision |
+|---|---|
+| 2026-12-02 | **AMY's soft-clipper on each bus catches the peaks** (drive 0.7), with the bus volume set so its ceiling lands just under full scale. The output runs hot and is trimmed at the mixer. |
+| 2026-12-10 | **The pad holds 4 voices**, for CPU headroom: a full Abyss or Glow chord with Hook on top peaks about 0.78, against 0.92 at 6 voices. Chord stabs hold 2. |
+| 2026-12-10 | **After a CPU failsafe the sketch rebuilds its sounds** about 1 s after the warning tones and plays on. |
+| 2026-12-09 | **The sketch frees everything the firmware builds that the patches don't use**, starting with the drum kit on ch 10. |
+
+## Reliability
+
+| Since | Decision |
+|---|---|
+| 2026-12-09 | **The front panel is optional.** Everything plays the same without it, and a failing panel turns itself off. |
+| 2026-12-10 | **A sketch that won't load falls back to the last good one**, and the panel shows a warning triangle in its top-right corner while it does. |
+
+## Front panel
+
+The panel's behavior in full is in [control-map](control-map.md).
+
+| Since | Decision |
+|---|---|
+| 2026-12-09 | **Turn, press and hold:** turn moves the focus, press edits, hold goes back or opens the system page. Unconfirmed edits close after 8 s. |
+| 2026-12-09 | **Little worlds:** the pad's half shows dunes, moons and stars; the lead's half shows a hopping creature with echo ghosts. The macros are drawn as what they do. |
+| 2026-12-10 | **Macro tags are pictograms at rest and open to words on focus:** a wave (drift), a sun (bright), echo taps (echo) and teeth (grit). |
+| 2026-12-10 | **The patch name is the part's focus target.** No focus bar: the inverse plate shows the focus. |
+| 2026-12-10 | **An edit is a modal box in style C, "pocket LCD"**, for macros and patch browses alike. No PRESS/HOLD hint bar. A patch browse shows the part's channel and the browsed patch's program change. |
+| 2026-12-10 | **A meter's tick marks 0:** at the left for a unipolar value (drift, echo, grit), in the center for a bipolar one (bright, shown as -64..+63). |
+| 2026-12-10 | **The animation runs while moving between items and holds still only while an edit is open.** |
+| 2026-12-09 | **Pressing on the patch that's already playing only closes the browse**, so it never cuts held notes. The knob accelerates with turning speed. |
+| 2026-12-09 | **No beat display.** The header shows the tempo and its source: `EXT` while MIDI clock drives it, `INT` otherwise. |
+| 2026-12-10 | **No CPU on the home screen.** It's on the System page; the encoder LED blinks red near overload. |
+| 2026-12-09 | **CV noise doesn't redraw the home screen**: CV redraws it only when the star count changes. |
+| 2026-12-10 | **Screensaver after 1 minute untouched:** dark but for two bands of drifting stars, each inside one 8-row screen strip, moving to other strips each minute. The first touch only wakes it. |
+| 2026-12-09 | **Encoder LED at half brightness:** the part's color while the knob is in use, a purple flash on a patch load, red near CPU overload, otherwise dark. |
+
+## Project
+
+| Since | Decision |
+|---|---|
+| 2026-12-10 | **Public on GitHub as `deepfield`, MIT licensed**, with commits under the GitHub noreply address. The docs hold facts, decisions and open work: no names, quotes or opinions ([project-docs skill](../.claude/skills/project-docs/SKILL.md)). |

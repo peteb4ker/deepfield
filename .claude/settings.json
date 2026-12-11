@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run mpremote:*)",
+      "Bash(scripts/push.sh)",
+      "Bash(scripts/push.sh:*)"
+    ]
+  }
+}

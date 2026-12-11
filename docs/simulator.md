@@ -1,0 +1,79 @@
+# Simulator
+
+The desk simulator in `bench/`: what it runs, its commands, how it works, and
+what it can't tell. What it found about AMY is in [amy-notes](amy-notes.md),
+tagged `[sim ...]`.
+
+`bench/` runs `sketch.py` unmodified on the desktop build of AMY, pinned to
+AMY 1.2.211 (`9cdf615`), the commit the firmware build uses. It's the same C
+code as the board's, with the same 256-sample blocks at 44.1 kHz (about 172 a
+second). It runs much faster than real time and gives the same result every
+run. Firmware-only modules (`amyboard`, `midi`, ...) are stubbed out, and the
+real `amy` module drives the engine.
+
+## Commands
+
+```bash
+uv run python -m bench audition
+```
+
+Renders every patch to `printouts/sim/<version>/<patch>-<score>.wav`
+(git-ignored) and prints peak, clipping, RMS, L/R correlation and brightness
+for each, plus each score's level spread across the bank. Name patches to
+render only those: `uv run python -m bench audition abyss hook`.
+
+- Drifting pads play `chord` (an Am7 held 6 s, then its tail) and `sweep` (the
+  same chord while CV1 goes 0 → 5 → 0 V).
+- Chord stabs play `stabs`: off-beat sixteenths on A3 for two bars, then room
+  for the echo. `scores_for(kind, tempo, voice)` picks scores by the sound's
+  `voice`.
+- Leads play `phrase`: eighth notes at `TEMPO_BPM` that glide into each other,
+  then a held note and room for the echo.
+- CV1 sits at `CV_FILTER_CENTER_V` (2.5 V) unless a score moves it.
+
+```bash
+uv run python -m bench live --score chord
+```
+
+Plays through the computer's speakers. Without `--score` it listens on a MIDI
+input instead (`--port oxi`; `uv run python -m bench ports` lists them), so a
+sequencer can play the simulator over USB. `--pad`, `--lead` and `--cv` pick
+the sounds and the CV1 voltage. Say so before using it while someone is
+playing.
+
+```bash
+uv run python -m bench.panel_perf
+```
+
+Runs the sketch's own `service()` against fake panel hardware on a simulated
+clock and prints, per scenario (idle, playing, turning a macro, the
+screensaver, high CPU, forced redraws), Python time per call, drawing calls
+per redraw, and peak allocation per call. CPython frees temporaries at once, so
+its allocation figures understate MicroPython's. For the board's numbers, run
+`uv run mpremote resume run bench/panel_board.py` beside the live sketch: it
+pauses the panel's timer, makes the calls itself with the collector off, and
+prints bytes and microseconds per call. It plays nothing.
+
+The simulator's tests are in `tests/test_sim.py`, part of `uv run pytest`. They
+hold every pad and lead pair under −0.5 dBFS and check the bank's loudness
+match, and are skipped when the engine isn't built (`uv sync --dev` builds it).
+
+## How it works
+
+- **CV1** comes from a spare oscillator (249) through AMY's
+  `set_cv_from_osc`: a sine at 0.0001 Hz with `phase=0.25` holds +`amp` volts.
+- **MIDI** goes in as raw bytes through AMY's parser
+  (`amy.inject_midi_bytes`), the path the MIDI jack uses inside AMY. The
+  firmware's own MIDI code isn't simulated.
+- AMY's `live()` doesn't open MIDI inputs on macOS, so `bench live` forwards
+  them with `mido`.
+- `bench.analysis.loudness_lufs` gives K-weighted loudness (BS.1770, ungated).
+  Compare patches on the same kind of steady segment.
+
+## What it can't tell
+
+- **CPU.** `render_load()` on a desktop says nothing about the ESP32. Measure
+  the 0.85 budget on the board.
+- **Firmware behavior:** its MIDI handling, CC maps and clock following, real
+  CV-input noise and range, and the DAC and 10 Vpp output stage.
+- **How it should sound.** That's decided by ear, on the rack.
