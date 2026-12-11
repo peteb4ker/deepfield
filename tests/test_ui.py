@@ -290,7 +290,7 @@ def test_slow_turns_step_by_one_and_a_spin_sweeps_fast():
     assert detents <= 24
 
 
-def test_focus_on_mov_goes_back_to_pad_when_the_oxi_loads_dub():
+def test_focus_on_mov_goes_back_to_pad_when_a_program_change_loads_dub():
     p = panel()
     p.turn(1, state(), 0)
     p.press(state(), 0)                                   # editing drift
@@ -333,7 +333,7 @@ def test_the_header_shows_the_tempo_and_its_source():
     p = panel()
     ext, own = header(p, state(clock='ext')), header(p, state(clock='int'))
     assert (ext != own).any()
-    assert (ext == ui.HI).sum() > (own == ui.HI).sum()    # OXI is a plate, INT plain text
+    assert (ext == ui.HI).sum() > (own == ui.HI).sum()    # EXT is a plate, INT plain text
 
 
 def test_the_screen_draws_no_text_below_mid_gray():

@@ -7,9 +7,9 @@ Verified firmware behavior is in [board-notes](board-notes.md).
 ## The rig
 
 - **AMYboard** in a 10HP Eurorack slot, on rack power.
-- **MIDI In** (front row 3, left jack) from the OXI One MKII's TRS MIDI Out
-  (Type A). Sequencer track 1 sends on ch 1 (pad), track 2 on ch 2 (lead). The
-  OXI sends MIDI clock.
+- **MIDI In** (front row 3, left jack): TRS MIDI (Type A) from any sequencer.
+  Ch 1 plays the pad, ch 2 the lead, and the sequencer's MIDI clock sets the
+  tempo. The test rig's sequencer is an OXI One MKII.
 - **Line Out** (row 2, right jack): stereo TRS into a TRS to 2× TS splitter.
 - **DIP switches** (back): all on for Eurorack 10 Vpp, all off for line level.
 - **CV1 in:** a 0–5 V source mapped to the pad filter. **CV2 in:** free.

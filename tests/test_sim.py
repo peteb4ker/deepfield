@@ -463,7 +463,7 @@ PLAYING = {'pad': 'dub', 'lead': 'hook'}   # Dub's echo is on the pad bus, so th
 def test_the_engine_counts_48_ticks_a_beat_on_either_clock():
     """What amy.sequencer_ticks() counts at the firmware's AMY commit: 48 a beat on its own
     clock, and 2 per MIDI clock byte (24 a beat) when following one: also 48 a beat, as the
-    board confirmed (OXI at 136 read 130 when the sketch assumed 50)."""
+    board confirmed (the test rig's OXI at 136 read 130 when the sketch assumed 50)."""
     import amy
     s = sim()
     amy.send(tempo=SK.TEMPO_BPM)

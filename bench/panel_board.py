@@ -11,7 +11,7 @@
 #
 # Each run prints, per scenario: us a call (mean and worst), bytes allocated a call, and
 # redraws. MIDI that arrives meanwhile is handled as usual and counts too, so run it once
-# with the OXI stopped and once while it plays. It plays no notes and changes no sound;
+# with the sequencer stopped and once while it plays. It plays no notes and changes no sound;
 # the screen may show the saver for a few seconds.
 import gc
 import sys

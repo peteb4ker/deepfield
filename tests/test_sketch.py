@@ -955,7 +955,7 @@ def run_service(fresh, seconds, ticks_at):
 
 
 @pytest.mark.parametrize('bpm', [60, 123, 124, 136, 174])
-def test_the_service_follows_the_oxis_tempo_from_the_sequencer(fresh, bpm):
+def test_the_service_follows_the_sequencers_tempo(fresh, bpm):
     per_ms = bpm * fresh.SEQ_TICKS_PER_BEAT / 60000.0
     run_service(fresh, 15, lambda ms: 2 * int(per_ms * ms / 2))      # ticks arrive in pairs, one per clock byte
     assert fresh.tempo == [bpm] and fresh.clock_source == ['ext']

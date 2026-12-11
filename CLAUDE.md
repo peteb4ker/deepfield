@@ -20,9 +20,9 @@ constant), not a live parameter or a panel menu.
 - **The panel is optional.** The OLED and encoder were fitted on 2026-12-09
   (`ui.py`, see [docs/hardware.md](docs/hardware.md)). Nothing needed to play
   may depend on them: with no panel, or a failing one, the board must still
-  boot and play from the OXI and CV.
+  boot and play from MIDI and CV.
 - **On stage there's no USB.** The board runs standalone from rack power. All
-  live control is the **OXI One MKII over MIDI** (1–2 CCs plus program changes)
+  live control is a **MIDI sequencer** (1–2 CCs plus program changes)
   and **2 CV ins**. Anything that needs the REPL is a dev-time tool only.
 - **The AMYboard is the whole voice.** Oscillators, filters, envelopes and FX
   are all internal. Never suggest patching CV outs to external VCFs or VCAs.
@@ -47,11 +47,11 @@ constant), not a live parameter or a panel menu.
   replaced), copies `sketch_core.mpy` and the loader `board/sketch.py` (the
   board's `/user/current/sketch.py`), restarts the sketch, checks the new
   version runs (rebooting if not), and saves it as the last good sketch
-  (`sketch_good.mpy`). It works while the OXI plays.
+  (`sketch_good.mpy`). It works while the sequencer plays.
 - **Simulator:** `uv run python -m bench audition` renders every patch to WAV
   on the desktop AMY engine (the firmware's AMY commit) and measures it.
-  `python -m bench live` plays through the Mac, from a score or the OXI over
-  USB. It catches broken, stuck or clipping patches before a push. It can't
+  `python -m bench live` plays through the Mac, from a score or a sequencer
+  over USB. It catches broken, stuck or clipping patches before a push. It can't
   measure CPU or firmware behavior. See [docs/simulator.md](docs/simulator.md).
 - **Tests:** `uv run pytest` runs everything off the board. `tests/` covers
   `sketch.py` (builders, bank ranges, boot order, and a MicroPython compile
