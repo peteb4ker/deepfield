@@ -19,6 +19,8 @@ Verified firmware behavior is in [board-notes](board-notes.md).
 ### Front panel (optional)
 
 Fitted to the stock faceplate cutouts. The sketch plays the same without it.
+The panel code supports exactly these parts; how it depends on them is in
+[architecture](architecture.md#panel-hardware).
 
 | Part | Adafruit | Notes |
 |---|---|---|
