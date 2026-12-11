@@ -112,6 +112,20 @@ it builds its messages and starts nothing.
   only when the heap is nearly full and no program change or CC arrived since
   the last check.
 
+## Panel hardware
+
+The panel code is written for one screen and one encoder
+([hardware](hardware.md#front-panel-optional)) and works with no other:
+
+| Part | Where the code depends on it |
+|---|---|
+| 128×128 SSD1327 OLED, 16 grays | `ui.py` lays every screen out for 128×128 (`W = H = 128`) and draws in 4-bit gray (GS4 framebufs, sprites and the dimmed modal backdrop). `show_strips()` in `sketch_parts/panel.py` writes SSD1327 window commands and reads the firmware driver's background-I2C state (`display._bg`) to send only the strips that changed |
+| Adafruit I2C rotary encoder with push button and RGB LED | `PanelRig` reads it through `amyboard.encoder()`: its position, `poll_button_events()` for press and hold, and `led()` for the colors `Panel.led()` returns |
+| Both on the board's Grove I2C port | They share one bus with the CV input ADC and the CV output DAC, at the addresses in [board-notes](board-notes.md). The encoder is found as `adafruit_single`, and the screen is the firmware's `amyboard.display` |
+
+`ui.Panel` itself touches no hardware: it draws onto any framebuf and takes
+turns, presses and holds as calls.
+
 ## On the board
 
 `scripts/push.sh` bundles `sketch.py` and `sketch_parts/` into one file and

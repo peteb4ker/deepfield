@@ -42,6 +42,11 @@ The full control map is in [docs/control-map.md](docs/control-map.md).
 - Optional: an SSD1327 128×128 OLED and an Adafruit I2C rotary encoder on the
   board's Grove I2C port. Parts and wiring are in [docs/hardware.md](docs/hardware.md).
 
+The panel code supports this one screen and this one encoder: it draws for a
+128×128 screen with 16 grays, sends to the SSD1327 through the firmware's
+driver, and reads the knob, its button and its RGB LED through the firmware's
+encoder support. Other screens and encoders aren't supported.
+
 ## Getting started
 
 The tooling uses [uv](https://docs.astral.sh/uv/).
