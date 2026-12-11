@@ -41,8 +41,8 @@ CHANGELOG_HEADING = re.compile(r'^## v(\d+)\.(\d+) \((\d{4}-\d{2}-\d{2})\)$')
 
 TABLE_SHAPES = {
     'docs/patches.md': {
-        'In the bank': '| Part | PC | Name | Voice | Aiming at | Character |',
-        'Ideas': '| Part | Name | Aiming at | Recipe |',
+        'In the bank': '| Part | PC | Name | Voice | Character |',
+        'Ideas': '| Part | Name | Recipe |',
     },
     'docs/control-map.md': {
         'MIDI and CV': '| Input | Target | Range / behavior |',

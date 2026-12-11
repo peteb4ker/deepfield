@@ -94,8 +94,8 @@ Open work never goes in a doc: it's an issue.
   table with an ISO date in the first column. The decision is in bold, then at
   most one factual reason. When a decision replaces one, edit that row and its
   date. Don't add a second row.
-- `docs/patches.md`: `## In the bank`, a `| Part | PC | Name | Voice | Aiming at | Character |`
-  table; `## Ideas`, a `| Part | Name | Aiming at | Recipe |` table. The patch
+- `docs/patches.md`: `## In the bank`, a `| Part | PC | Name | Voice | Character |`
+  table; `## Ideas`, a `| Part | Name | Recipe |` table. The patch
   book parses both.
 - `docs/control-map.md`: `## MIDI and CV`, a `| Input | Target | Range / behavior |`
   table. The patch book parses it.

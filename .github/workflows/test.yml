@@ -19,6 +19,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+      # python-rtmidi (bench live) builds against the ALSA headers on Linux.
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       # The dev group builds the desktop AMY engine from source, so the simulator tests run too.
       - run: uv sync --dev --locked
       - run: uv run pytest -q

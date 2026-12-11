@@ -25,8 +25,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - name: Install ffmpeg (MP3 encoding)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install ffmpeg (MP3 encoding) and ALSA headers (python-rtmidi)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libasound2-dev
       - run: uv sync --dev --locked
       - name: Build the site
         run: uv run python web/build_site.py --out _site

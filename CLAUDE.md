@@ -8,6 +8,13 @@ source of what runs on the board.
 (bass, mono plucks) are covered by other modules in the case, so don't build
 them here.
 
+**Principle:** take the AMYboard's near-limitless configurability and constrain
+it to a small set of opinionated, straightforward, musical patches. Decisions
+are made up front, at build time in `sketch.py`, so playing stays simple: no
+deep menu diving, no long parameter lists, just a few controls that play the
+module and make music. A new option becomes a build-time choice (a patch, a
+constant), not a live parameter or a panel menu.
+
 ## Hard constraints
 
 - **The panel is optional.** The OLED and encoder were fitted on 2026-12-09

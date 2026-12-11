@@ -88,7 +88,7 @@ def strip_md(text):
 # ---- What the docs say ----
 
 def bank(root=ROOT):
-    """The "In the bank" rows of docs/patches.md, in order: {name, kind, pc, refs, character}."""
+    """The "In the bank" rows of docs/patches.md, in order: {name, kind, pc, recipe}."""
     plan = sources.patch_plan(sources.read_doc(root, 'patches.md'))
     return [e for e in plan.values() if e['pc'] != '-']
 
@@ -240,7 +240,6 @@ def _tracks_html(tracks, entries):
         <header>
           <span class="tag">{part} · PC {pc}</span>
           <h3>{name}</h3>
-          <p class="refs">{refs}</p>
         </header>
         <button class="play" type="button" aria-label="Play {name}" data-src="{src}">
           <svg viewBox="0 0 {w} 40" preserveAspectRatio="none" aria-hidden="true"><path d="{wave}"/></svg>
@@ -248,7 +247,7 @@ def _tracks_html(tracks, entries):
         </button>
         <p class="character">{character}</p>
       </article>'''.format(kind=kind, part='Pad' if kind != 'lead' else 'Lead', pc=e.get('pc', '?'),
-                           name=html.escape(name), refs=md_inline(e.get('refs', '')),
+                           name=html.escape(name),
                            src=t['src'], w=WAVE_POINTS - 1, wave=t['wave'], secs=t['seconds'],
                            character=md_inline(e.get('recipe', ''))))
         groups.append('''

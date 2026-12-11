@@ -1,11 +1,10 @@
 """Whole pages: cover, one per patch, the drawing board, the live controls."""
 import math
 
-from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from .draw import paper, spaced, stamp, text
 from .panels import PANEL_LAYOUT
-from .textutil import clean, wrap
+from .textutil import wrap
 from .theme import (CARD, CARD_RULE, CARD_RULE_STAB, GOLD, INK, KIND_ACCENT, KIND_CH,
                     KIND_LABEL, LEFT, M, MONO, MONO_B, ON_INK, PAGE_H, PAGE_W, PAPER, RIGHT,
                     RULE, SANS, SANS_B, SANS_I, SOFT)
@@ -89,10 +88,6 @@ def patch_page(c, p, page, info, white):
     tag = '%s  ·  ch %d  ·  pc %s' % (KIND_LABEL[p.kind], KIND_CH[p.kind], p.pc)
     spaced(c, M, PAGE_H - 44, tag, size=8, color=LEFT if p.kind == 'pad' else RIGHT, tracking=2)
     text(c, M - 2, PAGE_H - 92, p.name, SANS_B, 46)
-    nx = M + stringWidth(clean(p.name), SANS_B, 46) + 14
-    if p.refs:
-        text(c, nx, PAGE_H - 74, 'after', SANS_I, 8, SOFT)
-        text(c, nx, PAGE_H - 88, p.refs, SANS_B, 11, INK)
     by = PAGE_H - 108
     for line in wrap(p.blurb, MONO, 8, 380)[:3]:
         text(c, M, by, line, MONO, 8, SOFT)
@@ -141,7 +136,6 @@ def drawing_board(c, ideas, page, info, white):
         spaced(c, x + 10, y + ch - 14, '%s · ch %d' % (KIND_LABEL[idea['kind']], KIND_CH[idea['kind']]),
                size=6, color=accent, tracking=1.2)
         text(c, x + 10, y + ch - 29, idea['name'], SANS_B, 14)
-        text(c, x + cw - 10, y + ch - 29, idea['refs'], SANS_I, 7, SOFT, 'right')
         ly = y + ch - 45
         for line in wrap(idea['recipe'], MONO, 7, cw - 20)[:int((ch - 52) / CARD_LINE)]:
             text(c, x + 10, ly, line, MONO, 7, INK)

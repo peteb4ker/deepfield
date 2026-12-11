@@ -114,20 +114,20 @@ PAD_FILTER_DECAY_MS = 4000  # filter envelope: time from its peak (2x attack) do
 #   echo_div, echo            bus 0 echo as for leads (the drifting pads keep it off)
 #   waves, duty               the left and right sides' waves, and a pulse side's duty cycle
 PADS = {
-    # Böhmer / Lane 8: bright and thick, root + octave up.
+    # Bright and thick, root + octave up.
     'glow': dict(voice='unison', copies=6, layers=2, layer_oct=1.0, cents=14, width=0.7, level=1.0,
                  attack_ms=1400, release_ms=2800,
                  cutoff_hz=900, resonance=1.2, filter_env_oct=2.0, filter_sustain=0.7,
                  lfo_oct=0.45, pan_lfo_depth=0.3,
                  chorus='0.7,,0.25,0.7', reverb='0.45,0.9,0.25', eq='0,1,3'),
-    # Afterlife / Colyn breakdowns: root + octave down for weight, darker and slower,
+    # Root + octave down for weight, darker and slower,
     # a long dark reverb, less chorus.
     'abyss': dict(voice='unison', copies=6, layers=2, layer_oct=-1.0, cents=12, width=0.8, level=1.0,
                   attack_ms=2500, release_ms=5000,
                   cutoff_hz=400, resonance=1.5, filter_env_oct=1.5, filter_sustain=0.6,
                   lfo_oct=0.4, pan_lfo_depth=0.25,
                   chorus='0.4,,0.15,0.6', reverb='0.55,0.95,0.6', eq='2,0,0'),
-    # Dub techno / Afterlife: a minor-7th chord, a short resonant filter blip, and long
+    # Dub techno: a minor-7th chord, a short resonant filter blip, and long
     # dark echo repeats that fade into the reverb. A chord stab.
     'dub': dict(voice='chord', chord=(3, 7, 10), copies=4, cents=8, width=0.8, level=1.0,
                 cutoff_hz=500, resonance=2.0, filter_env_oct=3.0,
@@ -135,7 +135,7 @@ PADS = {
                 waves=(amy.SAW_DOWN, amy.SAW_DOWN), duty=0.5,
                 chorus='0,,0.25,0.7', reverb='0.25,0.85,0.5', eq='0,0,0',
                 echo_div=0.75, echo='0.45,,800,0.65,0.5'),
-    # Einmusik: a plucked minor add9 chord (root, minor 3rd, 5th, 9th), saw on the left
+    # A plucked minor add9 chord (root, minor 3rd, 5th, 9th), saw on the left
     # and a narrow pulse on the right, a short resonant filter blip, dotted-8th echo. A chord stab.
     'pluck': dict(voice='chord', chord=(3, 7, 14), copies=4, cents=10, width=0.9, level=1.0,
                   waves=(amy.SAW_DOWN, amy.PULSE), duty=0.35,
@@ -143,7 +143,7 @@ PADS = {
                   amp_env='1,1,260,0,180,0', filter_env='0,1,110,0,100,0',
                   chorus='0.4,,0.25,0.6', reverb='0.3,0.85,0.4', eq='0,0,1',
                   echo_div=0.75, echo='0.4,,800,0.55,0.4'),
-    # Kerri Chandler: a house drawbar organ from unison groups: triangles at the root, the
+    # A house drawbar organ from unison groups: triangles at the root, the
     # octave and the twelfth, one copy a side ±5 cents apart (a slow beat, not a saw stack),
     # a short filter blip for the key click, a quick decay to a low sustain, bus chorus. Level
     # 1.6: six triangle copies against Dub's sixteen saws (level with Dub in the simulator). A chord stab.
@@ -181,14 +181,14 @@ LEADS = {
                 amp_env='8,1,400,0.8,300,0', filter_env='0,1,600,0.35,400,0',
                 vibrato_hz=5.2, vibrato_oct=0.004, drive=0, eq='0,0,0',
                 echo_div=0.75, echo='0.25,,600,0.4,0.3', reverb='0.2,0.7,0.5'),
-    # Colyn: big supersaw, 8 copies over +/-18 cents plus an octave up, bright,
+    # Big supersaw, 8 copies over +/-18 cents plus an octave up, bright,
     # fast filter envelope, a little soft-clip drive, dotted-8th echo.
     'hook': dict(voice='unison', copies=8, layers=2, layer_oct=1.0, cents=18, width=1.0, level=0.9,
                  glide_ms=30, cutoff_hz=700, resonance=1.0, filter_env_oct=3.0,
                  amp_env='3,1,250,0.85,200,0', filter_env='0,1,250,0.5,250,0',
                  vibrato_hz=5.5, vibrato_oct=0.003, drive=2.0, eq='0,0,0',
                  echo_div=0.75, echo='0.3,,600,0.45,0.2', reverb='0.25,0.8,0.4'),
-    # Einmusik "Sirens" (the lead from 1:38): a near-sine whistle that warbles and
+    # A near-sine whistle that warbles and
     # turns gritty when hit hard. Mono at the source; echo and reverb give the width.
     'sirens': dict(voice='pair', level=1.0, glide_ms=0, cutoff_hz=500, resonance=0.7,
                    filter_env_oct=0.5, amp_env='8,1,220,0.45,150,0', filter_env='0,1,200,0.3,150,0',

@@ -10,6 +10,7 @@ How each decision works in detail lives in the linked docs.
 
 | Since | Decision |
 |---|---|
+| 2026-12-10 | **A small bank of opinionated, musical patches, decided at build time.** The AMYboard can be configured almost without limit; deepfield fixes those choices in `sketch.py` so that playing needs no menus and no long parameter lists: pick a patch, play it, and shape it with a handful of controls. A new option becomes a build-time choice, not a live parameter or a panel menu. |
 | 2026-11-28 | **The AMYboard plays stereo poly parts: pads, leads and chord stabs.** Bass and mono plucks come from other modules in the case. |
 | 2026-12-09 | **At most two parts: a pad on ch 1 and a lead on ch 2.** Chord stabs live in the pad bank, so picking one replaces the pad. |
 | 2026-11-28 | **The repo owns `sketch.py`.** AMYboard Online never writes to the board. |
