@@ -119,3 +119,11 @@ def test_every_path_the_gate_stops_has_docs_in_the_plan():
     for prefix in gate.FEATURE:
         probe = prefix + 'x.py' if prefix.endswith('/') else prefix
         assert sync.docs_for(probe)[1] != 'not mapped: check the doc set table in project-docs', prefix
+
+
+def test_screens_leaves_unchanged_screens_alone(capsys):
+    before = {p.name: p.stat().st_mtime_ns for p in sync.DOCS_SCREENS.glob('*.png')}
+    assert sync.stale_screens() == [], 'run docs_sync.py screens first'
+    sync.screens()
+    assert 'redrawn' not in capsys.readouterr().out
+    assert {p.name: p.stat().st_mtime_ns for p in sync.DOCS_SCREENS.glob('*.png')} == before

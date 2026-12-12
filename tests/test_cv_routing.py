@@ -223,7 +223,7 @@ def test_the_panel_routes_and_saves_when_the_cell_closes(fresh, tmp_path):
     fresh.rig[0] = fresh.PanelRig(FakeDisplay(), enc, 0)
     fresh.rig[0].splash_until = 0
     panel = fresh.rig[0].panel
-    panel.page, panel.cv_cell = 'cv', 0
+    panel.page, panel.cv_in, panel.cv_cell = 'cv', True, 0
     panel.last_input = fresh.now_ms()             # awake: a first touch only wakes the screensaver
     enc.events.append((0, 'press'))               # open cutoff, CV1
     fresh.service()

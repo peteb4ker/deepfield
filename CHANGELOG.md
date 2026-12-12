@@ -3,6 +3,15 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.41 (2026-12-12)
+
+- System and CV are one menu under a `SYS | CV` tab strip. Hold on home opens
+  the System tab, and turning on the tabs flips between the pages. Press goes
+  in a level (into CV's cells, then into a cell) and hold comes back out one.
+  Turning no longer runs from the System page into the CV cells.
+- The System page is drawn like the CV page: small header, the CV ins by their
+  jacks, the version in the footer.
+
 ## v0.40 (2026-12-12)
 
 - Both parts play into one space: one chorus, one dotted-8th echo and one
