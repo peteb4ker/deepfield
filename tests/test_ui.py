@@ -178,7 +178,7 @@ def test_the_menu_tabs_turn_between_system_and_cv():
     assert p.page == 'info'
 
 
-def test_press_goes_in_a_level_and_hold_comes_out_one():
+def test_press_goes_in_a_level_and_hold_goes_home():
     p = panel()
     st = state(cv_routing={'cutoff': [20, 0, 0, 0]})
     p.hold(st, 0)
@@ -192,9 +192,7 @@ def test_press_goes_in_a_level_and_hold_comes_out_one():
     p.hold(st, 0)
     assert (p.page, p.cv_in, p.editing) == ('cv', True, False)          # the cell closes
     p.hold(st, 0)
-    assert (p.page, p.cv_in) == ('cv', False)                           # back to the tabs
-    p.hold(st, 0)
-    assert p.page == 'home'
+    assert (p.page, p.cv_in) == ('home', False)                         # one more hold: home
     p.hold(st, 0)
     assert (p.page, p.cv_in) == ('info', False)                         # SYS, not the last tab
     p.turn(1, st, 0)
@@ -237,6 +235,22 @@ def test_a_fast_turn_takes_bigger_cv_steps():
     p.turn(1, st, 10)
     p.turn(1, st, 20)
     assert p.turn(1, st, 30)[0][3] == 2 * ui.CV_STEP_UI
+
+
+def test_one_hold_goes_home_from_the_cv_cells_and_the_tabs():
+    st = state()
+    p = cv_page(cell=5)
+    p.cv_in = True
+    assert p.hold(st, 0) == [] and (p.page, p.cv_in, p.editing) == ('home', False, False)
+    p.hold(st, 0)                                            # home: open the menu, on SYS
+    p.turn(1, st, 0)                                         # the CV tab
+    assert (p.page, p.cv_in) == ('cv', False)
+    p.hold(st, 0)
+    assert p.page == 'home'
+    p.hold(st, 0)
+    p.turn(1, st, 0)
+    p.press(st, 0)
+    assert p.cv_in and p.cv_cell == 5                        # back in, the cursor where it was left
 
 
 def test_hold_puts_an_open_cv_cell_back():
