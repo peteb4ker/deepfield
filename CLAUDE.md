@@ -28,8 +28,10 @@ constant), not a live parameter or a panel menu.
 - **The AMYboard is the whole voice.** Oscillators, filters, envelopes and FX
   are all internal. Never suggest patching CV outs to external VCFs or VCAs.
   CV outs update about every 170 Hz block, so they're useless for audio.
-- **CPU:** check with `amy.render_load()`. Keep a held full chord under
-  ~0.85, because the overload failsafe pauses the board and plays a sad tone.
+- **CPU:** plan for 4 concurrent notes: that's the limit every patch works
+  to. Check with `amy.render_load()`, holding 4 pad notes and a lead note,
+  and keep the peak under ~0.85, because the overload failsafe pauses the
+  board and plays a sad tone.
   Costs are in [docs/amy-notes.md](docs/amy-notes.md).
 - **The board must always boot.** A sketch that crashes at boot is replaced by
   the factory default (self-heal). That's fine at the desk and a disaster on

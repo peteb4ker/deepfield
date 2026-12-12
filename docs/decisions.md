@@ -49,6 +49,7 @@ How each decision works in detail lives in the linked docs.
 | Since | Decision |
 |---|---|
 | 2026-12-02 | **AMY's soft-clipper on each bus catches the peaks** (drive 0.7), with the bus volume set so its ceiling lands just under full scale. The output runs hot and is trimmed at the mixer. |
+| 2026-12-11 | **Plan for 4 concurrent notes.** Every patch, CPU budget and measurement works to 4 notes held at once on the pad part, with the lead on top. |
 | 2026-12-10 | **The pad holds 4 voices**, for CPU headroom: a full Abyss or Glow chord with Hook on top peaks about 0.78, against 0.92 at 6 voices. Chord stabs hold 2. |
 | 2026-12-10 | **After a CPU failsafe the sketch rebuilds its sounds** about 1 s after the warning tones and plays on. |
 | 2026-12-09 | **The sketch frees everything the firmware builds that the patches don't use**, starting with the drum kit on ch 10. |
