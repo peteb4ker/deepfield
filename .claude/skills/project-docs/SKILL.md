@@ -104,6 +104,8 @@ were agreed on [#45](https://github.com/peteb4ker/deepfield/issues/45).
 | Name the effect, not how impressive it is. Sound words stay only where they name a target, as in `sound.md`'s roles | Every choice is made in the code, so the patches and controls are few. | The AMYboard's near-limitless configurability, constrained to opinionated patches. |
 | State facts at the strength they hold | `control-map.md` describes the controls; the sketch follows it. | This file is the source of truth, and it wins. |
 | A bullet or heading is a sentence or a plain noun, not a slogan | Each voice is a pair of oscillators panned apart. | **Stereo first.** |
+| Lead with what a reader wants to do, in their words, then the detail. A table a player reads first is a task and what to send, and the exact ranges come after it | To make the pad darker or brighter, send CC 71. | `CC 71, ch 1 or 2 \| Pad cutoff \| 2 octaves below…` as the first thing a player meets |
+| Say what a reader finds in a link, not where the text came from | The control map gives each control's exact range. | This comes from the control map. |
 | Write to the reader as "you" in the how-to docs (`README.md`, `hardware.md`, `simulator.md`), and say briefly why a rule exists | Run `scripts/push.sh` to deploy. It runs the tests first, so a broken sketch never reaches the board. | Deploy with `scripts/push.sh`. |
 
 In the agent docs (`CLAUDE.md`, the skills), "the user" names the person who
@@ -120,12 +122,13 @@ makes the decisions; elsewhere, write to the reader or about the system.
 - `docs/patches.md`: `## In the bank`, a `| Part | PC | Name | Voice | Character |`
   table; `## Ideas`, a `| Part | Name | Recipe |` table. The patch
   book parses both.
-- `docs/control-map.md`: `## MIDI and CV`, a `| Input | Target | Range / behavior |`
-  table. The patch book parses it.
+- `docs/control-map.md`: `## Playing it`, a paragraph and a `| You want to | Send |`
+  table, which the project page shows; then `## MIDI and CV`, a
+  `| Input | Target | Range / behavior |` table, which the patch book parses.
 
 If you rename one of those headings or reorder a table, update
-`.claude/skills/patch-book/scripts/patchbook/sources.py` and its tests in the
-same change.
+`.claude/skills/patch-book/scripts/patchbook/sources.py` or `playing()` in
+`web/build_site.py`, and their tests, in the same change.
 
 ## Open work: GitHub issues
 

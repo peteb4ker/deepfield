@@ -2,9 +2,31 @@
 
 Every MIDI, CV and front-panel control, and what each one does. The sketch
 follows this file. If they disagree, the sketch is fixed, or this file changes
-with a recorded [decision](decisions.md). On stage the board has no USB
-connection, so you play it from a MIDI sequencer, the two CV inputs and the
-optional front panel.
+with a recorded [decision](decisions.md).
+
+## Playing it
+
+You play deepfield from a MIDI sequencer and two CV inputs. MIDI channel 1
+plays the pad and channel 2 plays the lead, and the CCs work on either
+channel. The optional front panel chooses patches, sets the same controls as
+the CCs and routes the CV inputs. The [reference table](control-map.md#midi-and-cv)
+gives each control's exact range.
+
+| You want to | Send |
+|---|---|
+| Play the pad | Notes on MIDI channel 1. Up to 4 notes sound at once, or 2 chords on a chord stab |
+| Play the lead | Notes on MIDI channel 2. The lead plays one note at a time and glides between them |
+| Choose the pad | A program change on channel 1: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck or 5 Organ |
+| Choose the lead | A program change on channel 2: 1 Saw, 2 Hook or 3 Sirens |
+| Make the pad darker or brighter | CC 71. At 64 the pad sounds as designed |
+| Make the lead darker or brighter | CC 74. At 64 the lead sounds as designed |
+| Make the pad drift more or less | CC 76. On a chord stab it sets how long the chords ring instead |
+| Add grit to the lead | CC 77 |
+| Add chorus, echo or reverb to both parts | CC 93 for chorus, CC 75 for echo and CC 91 for reverb |
+| Hold notes | CC 64, the sustain pedal |
+| Stop every note | CC 123 |
+| Set the tempo | MIDI clock. The echo and the pad's drift follow it. Without clock the tempo is 124 BPM |
+| Move a sound with a CV | Patch CV1 or CV2, then route it on the panel's [CV page](control-map.md#cv-page). An input does nothing until it's routed |
 
 ## MIDI and CV
 

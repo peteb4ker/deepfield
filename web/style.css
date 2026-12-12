@@ -187,8 +187,8 @@ main > section, .band { padding: 80px 0; }
 .controls { width: 100%; border-collapse: collapse; font-size: 14px; }
 .controls th, .controls td { text-align: left; vertical-align: top; padding: 12px 16px; border-top: 1px solid var(--rule); }
 .controls thead th { border-top: 0; font: 600 11px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); background: var(--paper); }
-.controls tbody th { font: 600 13px/1.4 var(--mono); white-space: nowrap; }
-.controls .target { font-weight: 600; color: var(--pad); min-width: 10em; }
+.controls { font-size: 15px; line-height: 1.5; }
+.controls tbody th { font-weight: 600; width: 36%; }
 
 /* ---- Getting started and docs ---- */
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }

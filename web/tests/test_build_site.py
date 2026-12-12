@@ -30,10 +30,11 @@ def test_the_bank_lists_every_patch_the_sketch_plays_in_order():
     assert all(e['pc'] != '-' and e['recipe'] for e in build_site.bank())
 
 
-def test_the_controls_come_from_the_control_map():
-    rows = build_site.controls()
-    assert rows and all(len(r) == 3 for r in rows)
-    assert any(r[0].startswith('CV1') for r in rows)
+def test_playing_it_comes_from_the_control_map():
+    note, rows = build_site.playing()
+    assert note.startswith('You play deepfield from a MIDI sequencer and two CV inputs')
+    assert rows and all(len(r) == 2 for r in rows)
+    assert rows[0][0] == 'Play the pad' and any('CV1' in send for _, send in rows)
 
 
 def test_the_docs_index_covers_the_doc_set_but_the_readme_and_agent_brief():
