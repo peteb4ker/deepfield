@@ -11,11 +11,15 @@
 #                   opens over the dimmed screen; turn to set it live (faster turns take
 #                   bigger steps), press when done.
 #   hold            back or undo: cancels a browse, puts a macro back where the edit began,
-#                   or opens/closes the system page (CPU, CV in, notes, tempo).
-# The CV page (turn on from the system page): the CV targets as a tree by part, by CV1 and
-# CV2, each cell an attenuverter's amount and offset drawn as where it puts the target. Turn moves between cells (back past the first to the
-# system page), press opens a cell (turn sets amount, press, turn sets offset, press closes),
-# hold puts an open cell back, or else goes home.
+#                   or opens the menu.
+# The menu (2026-12-12, #39): two pages under a SYS | CV tab strip, the System page (CPU, CV
+# in, notes, tempo) and the CV page. Press goes in a level and hold comes out one:
+#   tabs   turn picks the page, shown whole; press on CV goes into its cells, on SYS goes
+#          home; hold goes home.
+#   cells  the CV targets as a tree by part, by CV1 and CV2, each cell an attenuverter's
+#          amount and offset drawn as where it puts the target. Turn moves the cursor, press
+#          opens a cell (turn sets amount, press, turn sets offset, press closes), hold goes
+#          back to the tabs; in an open cell hold puts it back.
 # The screen is two little worlds, in the spirit of the Pocket Operators:
 #   pad   dunes that scroll with the tempo and rise and fall with the drift (CC 76 sets
 #         how far), a moon per held note, stars that thin as CV closes the filter.
@@ -345,6 +349,7 @@ class Panel:
         self.backdrop = False     # a macro edit's dimmed picture is in _dim[2] (made at its first redraw)
         self.live = [None] * len(STILL_KEYS)   # the state's own values, put back after a still redraw
         self.flash_until = 0      # the "loaded" flash after a patch change
+        self.cv_in = False        # the menu's focus is in the CV page's cells (else on the tabs)
         self.cv_cell = 0          # the CV page's cell (0..CV_CELLS-1)
         self.cv_top = 0           # the CV page's first row on screen
         self.cv_field = 0         # an open cell's field: 0 amount, 1 offset
@@ -403,15 +408,12 @@ class Panel:
     def _turn_cv(self, delta, state, now):
         if not self.editing:
             cell = self.cv_cell + delta
-            if cell < 0:
-                self.page = 'info'      # back past the first cell
-            else:
-                self.cv_cell = cell if cell < CV_CELLS else CV_CELLS - 1
-                row = self.cv_cell // 2
-                if row < self.cv_top:
-                    self.cv_top = row
-                elif row >= self.cv_top + CV_VISIBLE:
-                    self.cv_top = row - CV_VISIBLE + 1
+            self.cv_cell = 0 if cell < 0 else cell if cell < CV_CELLS else CV_CELLS - 1
+            row = self.cv_cell // 2
+            if row < self.cv_top:
+                self.cv_top = row
+            elif row >= self.cv_top + CV_VISIBLE:
+                self.cv_top = row - CV_VISIBLE + 1
             return []
         target, slot = self._cv_slot()
         value = cv_route(state, target)[slot] + delta * self._step(delta, now) * CV_STEP_UI
@@ -424,11 +426,8 @@ class Panel:
         self._touch(now)
         if not delta:
             return []
-        if self.page == 'info':
-            if delta > 0:
-                self.page = 'cv'        # the CV page is the system page's neighbor
-                self.cv_cell = 0
-                self.cv_top = 0
+        if self.page != 'home' and not self.cv_in:
+            self.page = MENU[0] if delta < 0 else MENU[-1]     # on the tabs: turn picks the page
             return []
         if self.page == 'cv':
             return self._turn_cv(delta, state, now)
@@ -452,6 +451,9 @@ class Panel:
             return []
         self._touch(now)
         self._settle(state)
+        if self.page == 'cv' and not self.cv_in:
+            self.cv_in = True           # into the cells, the cursor where it was left
+            return []
         if self.page == 'cv':
             if not self.editing:
                 r = cv_route(state, CV_ROWS[self.cv_cell // 2][0])
@@ -488,14 +490,15 @@ class Panel:
         return []
 
     def hold(self, state, now):
-        """Back or undo: cancel a browse, put a macro back, or open/close the system page."""
+        """Back or undo, a level at a time: put an open cell or a macro back, cancel a browse,
+        leave the CV cells for the tabs, leave the menu; on home, open the menu."""
         if self._wake(now):
             return []
         self._touch(now)
         self._settle(state)
-        if self.page == 'cv':
+        if self.page == 'cv' and self.cv_in:
             if not self.editing:
-                self.page = 'home'
+                self.cv_in = False
                 return []
             self.editing = False
             target = CV_ROWS[self.cv_cell // 2][0]
@@ -509,7 +512,8 @@ class Panel:
                     and macro_value(state, item) != self.undo:
                 return [('cc', item, self.undo)]
             return []
-        self.page = 'info' if self.page == 'home' else 'home'
+        self.page = MENU[0] if self.page == 'home' else 'home'     # the menu opens on SYS
+        self.cv_in = False
         return []
 
     def tick(self, now):
@@ -563,7 +567,7 @@ class Panel:
         if state.get('cpu', 0) >= CPU_WARN:
             return LED_WARN if (now // BLINK_MS) % 2 == 0 else LED_OFF
         if self.editing or now - self.last_input < LED_PART_MS:
-            if self.page == 'cv':
+            if self.page == 'cv' and self.cv_in:
                 pad = CV_ROWS[self.cv_cell // 2][1] == 'PAD'
             else:
                 pad = PART_OF[self.focus] == 'pad'
@@ -581,8 +585,10 @@ class Panel:
             draw_saver(fb, now)
         elif self.page == 'info':
             draw_info(fb, state)
+            draw_tabs(fb, 'info', True)
         elif self.page == 'cv':
-            draw_cv(fb, state, self.cv_cell, self.editing, self.cv_top)
+            draw_cv(fb, state, self.cv_cell if self.cv_in else -1, self.editing, self.cv_top)
+            draw_tabs(fb, 'cv', not self.cv_in)
             if self.editing:
                 row = CV_ROWS[self.cv_cell // 2]
                 j = self.cv_cell % 2
@@ -1307,30 +1313,52 @@ def draw_lead(fb, name, bank, state, look, now):
         x = macro_tag(fb, cc, x, y, state, look)
 
 
+# The menu's pages, in tab order, and their tabs' labels and x (2026-12-12, #39)
+MENU = ('info', 'cv')
+MENU_TABS = (('SYS', 2), ('CV', 26))
+MENU_TAB_H = 10            # px: a tab's height, down to the header rule
+
+
+def draw_tabs(fb, page, focused):
+    """The menu's tab strip over the header rule. The page's tab is the inverse plate while
+    the focus is on the tabs; with the focus inside the page it's a folder tab open into it."""
+    for i in range(len(MENU)):
+        label, x = MENU_TABS[i]
+        w = text_width(label) + 6
+        if MENU[i] != page:
+            text(fb, label, x + 3, 2, MID)
+        elif focused:
+            fb.fill_rect(x, 0, w, MENU_TAB_H, HI)
+            text(fb, label, x + 3, 2, BLACK)
+        else:
+            fb.hline(x, 0, w, MID)
+            fb.vline(x, 0, MENU_TAB_H + 1, MID)
+            fb.vline(x + w - 1, 0, MENU_TAB_H + 1, MID)
+            fb.hline(x + 1, MENU_TAB_H, w - 2, BLACK)    # open into the page
+            text(fb, label, x + 3, 2, HI)
+
+
 def draw_info(fb, state):
-    text(fb, 'SYSTEM', 2, 2, HI, 2, shadow=RULE)
-    text_right(fb, state.get('version', ''), W - 2, 9, MID)
-    fb.hline(0, 19, W, RULE)
-    # CPU, big, with the warning mark on its meter
+    """The System page, in the CV page's grammar: under the tabs, CPU with its warning mark,
+    each CV in by its jack, held notes and the tempo; the version in the footer."""
+    fb.hline(0, CV_HEAD_RULE, W, RULE)
     cpu = state.get('cpu', 0)
-    text(fb, 'CPU', 2, 24, MID)
-    text_right(fb, '%d%%' % int(round(cpu * 100)), W - 2, 22, HI if cpu >= CPU_WARN else SOFT, 2)
-    meter(fb, 2, 40, W - 4, 8, cpu, CPU_WARN)
-    # CV ins
+    text(fb, 'CPU', 2, 14, MID)
+    text_right(fb, '%d%%' % int(round(cpu * 100)), W - 2, 14, HI if cpu >= CPU_WARN else SOFT)
+    meter(fb, 2, 24, W - 4, 5, cpu, CPU_WARN)
     for i in range(2):
         v = state.get('cv', (0, 0))[i]
-        y = 54 + i * 16
-        text(fb, 'CV%d' % (i + 1), 2, y, MID)
+        y = 36 + i * 18
+        cv_jack(fb, 5, y, i, False)
         text_right(fb, '%.2fV' % v, W - 2, y, SOFT)
-        meter(fb, 2, y + 10, W - 4, 4, max(0.0, min(1.0, v / 5.0)), None)
-    # held notes per part and the followed tempo
-    text(fb, 'NOTES', 2, 88, MID)
-    text_right(fb, 'PAD %d  LEAD %d' % (state.get('pad_notes', 0), state.get('lead_notes', 0)), W - 2, 88, SOFT)
-    text(fb, 'TEMPO', 2, 100, MID)
+        meter(fb, 2, y + 10, W - 4, 3, max(0.0, min(1.0, v / 5.0)), None)
+    text(fb, 'NOTES', 2, 74, MID)
+    text_right(fb, 'PAD %d  LEAD %d' % (state.get('pad_notes', 0), state.get('lead_notes', 0)), W - 2, 74, SOFT)
+    text(fb, 'TEMPO', 2, 86, MID)
     text_right(fb, '%d BPM %s' % (state.get('bpm', 124), 'EXT' if state.get('clock') == 'ext' else 'INT'),
-               W - 2, 100, SOFT)
-    fb.hline(0, 112, W, RULE)
-    text_center(fb, 'PRESS BACK', W // 2, 117, MID)
+               W - 2, 86, SOFT)
+    fb.hline(0, CV_FOOT_RULE, W, RULE)
+    text(fb, state.get('version', ''), 2, CV_FOOT_RULE + 5, MID)
 
 
 # The CV page (option D, 2026-12-12): the targets hang under their part on tree lines, CV1 and
@@ -1419,10 +1447,10 @@ def draw_cv(fb, state, cell, editing, top=0):
     word), by CV1 and CV2. CV_VISIBLE rows from row `top` show, a part's header over the
     first of its rows on screen, with a scroll bar on the left edge. The cursor's cell is the
     inverse plate; its row's word and its column's jack light up; the footer names the route
-    with its amount and offset. Under an open cell only the title and the jacks show."""
-    cur_row, cur_col = cell // 2, cell % 2
-    text(fb, 'CV', 2, 2, HI)
-    text(fb, 'ROUTES', 17, 2, MID)
+    with its amount and offset. Under an open cell only the jacks show. With `cell` -1 (the
+    menu's focus on the tabs) no cell has the cursor and the footer is empty. The menu's tabs
+    go over the header's left (draw_tabs)."""
+    cur_row, cur_col = (cell // 2, cell % 2) if cell >= 0 else (-1, -1)
     for j in range(2):
         cv_jack(fb, CV_CELL_CX[j] - 3, 1, j, j == cur_col)
     fb.hline(0, CV_HEAD_RULE, W, RULE)
@@ -1468,6 +1496,8 @@ def draw_cv(fb, state, cell, editing, top=0):
                 fb.pixel(cx, y + 3, BLACK if on else RULE)
         y += CV_ROW_H
     fb.hline(0, CV_FOOT_RULE, W, RULE)
+    if cur_row < 0:
+        return
     target, part, word = CV_ROWS[cur_row]
     r = cv_route(state, target)
     fy = CV_FOOT_RULE + 5
@@ -1618,15 +1648,17 @@ def warm_jobs(pad_bank, lead_bank, version=''):
         for i in range(len(bank)):
             add(slot_tag(part, i), BLACK)
     # the system page
-    add('SYSTEM', HI, 2, RULE)
+    for label, x in MENU_TABS:                       # the menu's tabs: plain, focused, open
+        for col in (MID, BLACK, HI):
+            add(label, col)
     add(version, MID)
-    for s in ('CPU', 'CV1', 'CV2', 'NOTES', 'TEMPO', 'PRESS BACK'):
+    for s in ('CPU', 'NOTES', 'TEMPO'):
         add(s, MID)
     for col in (HI, SOFT):
-        digits(col, 2)
-        add('%', col, 2)
+        digits(col)
+        add('%', col)
     # the CV page (title, jacks, part headers, rows, footer) and an open cell
-    for t, col in (('CV', HI), ('ROUTES', MID), ('PAD', MID), ('LEAD', MID), ('>', MID), ('AMT', MID),
+    for t, col in (('PAD', MID), ('LEAD', MID), ('>', MID), ('AMT', MID),
                    ('OFS', MID), ('CV1', HI), ('CV2', HI), ('PAD', HI), ('LEAD', HI), ('0V', MID),
                    ('5V', MID), ('CV1', BLACK), ('CV2', BLACK), ('>', BLACK), ('PAD', BLACK),
                    ('LEAD', BLACK), ('SPACE', MID), ('SPACE', HI), ('SPACE', BLACK)):

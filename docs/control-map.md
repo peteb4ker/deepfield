@@ -62,24 +62,45 @@ The panel is optional: everything above works without it.
 |---|---|
 | Turn | Moves the focus, top to bottom: the pad's name, drift, the lead's name, bright, echo, grit. Drift is skipped on a chord stab |
 | Press | Opens an edit on the focused item. On a patch name: turn to browse, press to load (like a program change; CCs carry over); pressing on the patch that's already playing only closes the browse. On a macro: turn to set it live (like the CC; fast turns take steps of 2, 4 or 8), press when done |
-| Hold | Goes back: cancels a browse, or puts a macro back where its edit began. Otherwise opens or closes the System page (CPU, CV1 and CV2, held notes per part, tempo) |
+| Hold | Goes back: cancels a browse, or puts a macro back where its edit began. Otherwise opens the menu on its System tab |
 
 An edit closes after 8 s untouched.
 
+### Menu
+
+The menu has two pages under a `SYS | CV` tab strip: the System page and the
+CV page. Both share the header rule under the tabs and the footer rule. Press
+goes in a level and hold comes back out one:
+
+| Where | Turn | Press | Hold |
+|---|---|---|---|
+| The tabs | Picks the page, shown whole | On SYS: goes home. On CV: goes into its cells | Goes home |
+| The CV cells | Moves the cursor | Opens the cell | Goes back to the tabs |
+| An open cell | Sets the amount, then the offset | Moves to the offset, then closes and saves | Puts both values back and closes |
+
+The page's tab is the inverse plate while the focus is on the tabs, and a
+folder tab open into the page while the focus is inside it. Hold on home
+always opens the System tab. Going back into the CV cells puts the cursor
+where it was left.
+
 ### System page
 
-![System page: CPU, CV1 and CV2, held notes per part, tempo](screens/system.png)
+CPU with its warning mark, CV1 and CV2 by their jacks with their volts, held
+notes per part and the tempo, with the version in the footer.
+
+![The System tab](screens/system.png)
 
 ### CV page
 
-Turning on from the System page opens the CV page: the targets as a tree under
+The CV page lays out the targets as a tree under
 their part (PAD: cutoff, drift; LEAD: bright, grit; SPACE: echo, reverb,
 chorus), each with its pictogram (cutoff's is a low-pass slope), by two columns
 headed by the CV1 and CV2 jacks. Four rows fit; the page scrolls with the
 cursor, a part's header sits over the first of its rows on screen, and a bar on
 the left edge shows where it is.
 
-![CV page with the cursor on CV1 > PAD CUTOFF](screens/cv.png)
+![The CV tab, the focus on the tabs](screens/cv-tab.png)
+![In the CV page, the cursor on CV1 > PAD CUTOFF](screens/cv.png)
 ![CV page with a cell open](screens/cv-cell.png)
 
 - **A cell** draws where its route puts the target. The cell's center is the
@@ -93,11 +114,8 @@ the left edge shows where it is.
 - **An open cell** shows the route on its title strip, its amount and offset,
   and the same span drawn large, 0 V and 5 V marked.
 
-| Action | Does |
-|---|---|
-| Turn | Moves between cells, row by row, CV1 then CV2. Past the first cell it goes back to the System page |
-| Press | Opens the cell in the modal box: turn sets the amount (fast turns take bigger steps), press moves to the offset, press again closes and saves |
-| Hold | In an open cell, puts both values back as they were when it opened. Otherwise goes home |
+In the cells, turn moves row by row, CV1 then CV2, and stops at the first and
+last cells. An open cell sits in the modal box: fast turns take bigger steps.
 
 ### Home screen
 

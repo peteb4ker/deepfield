@@ -55,7 +55,7 @@ def test_the_waveform_is_a_closed_path_across_the_full_width():
 
 def test_the_panel_screens_are_drawn_by_ui(tmp_path):
     shots = build_site.render_screens(tmp_path)
-    assert [Path(s).stem for s, _ in shots] == ['home', 'browse', 'macro', 'system', 'cv', 'cv-cell', 'saver']
+    assert [Path(s).stem for s, _ in shots] == ['home', 'browse', 'macro', 'system', 'cv-tab', 'cv', 'cv-cell', 'saver']
     for src, caption in shots:
         w, h = build_site.png_size(tmp_path / src)
         assert w == h > 128 and caption

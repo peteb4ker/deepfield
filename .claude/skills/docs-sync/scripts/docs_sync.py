@@ -100,36 +100,43 @@ def render(out):
 
 
 def screens():
-    """Redraw docs/screens/; print the screens that changed, were added or went away."""
-    before = {p.name: p.read_bytes() for p in DOCS_SCREENS.glob('*.png')}
-    for p in DOCS_SCREENS.glob('*.png'):
-        p.unlink()
-    shots = render(ROOT / 'docs')
-    after = {p.name: p.read_bytes() for p in DOCS_SCREENS.glob('*.png')}
-    for name in sorted(set(before) | set(after)):
-        if name not in after:
-            print('removed  docs/screens/%s' % name)
-        elif name not in before:
-            print('added    docs/screens/%s' % name)
-        elif before[name] != after[name]:
-            print('redrawn  docs/screens/%s' % name)
+    """Redraw docs/screens/: write the screens whose pixels changed and the new ones, remove
+    the ones that went away, and print each. An unchanged screen keeps its file."""
+    import shutil
+    with tempfile.TemporaryDirectory() as tmp:
+        shots = render(tmp)
+        fresh = {p.name: p for p in (Path(tmp) / 'screens').glob('*.png')}
+        have = {p.name: p for p in DOCS_SCREENS.glob('*.png')}
+        changed = set(stale_between(fresh, have))
+        DOCS_SCREENS.mkdir(parents=True, exist_ok=True)
+        for name in sorted(changed):
+            if name not in fresh:
+                have[name].unlink()
+                print('removed  docs/screens/%s' % name)
+            else:
+                shutil.copyfile(fresh[name], DOCS_SCREENS / name)
+                print('%s docs/screens/%s' % ('added   ' if name not in have else 'redrawn ', name))
     print('%d screens in docs/screens/' % len(shots))
     return 0
 
 
-def stale_screens():
-    """The docs' screens that differ from a fresh render (compared pixel by pixel)."""
+def stale_between(fresh, have):
+    """The names in either {name: path} whose image is missing from the other or differs in pixels."""
     import numpy as np
     from PIL import Image
+    stale = sorted(set(fresh) ^ set(have))
+    for name in sorted(set(fresh) & set(have)):
+        if not np.array_equal(np.asarray(Image.open(fresh[name])), np.asarray(Image.open(have[name]))):
+            stale.append(name)
+    return stale
+
+
+def stale_screens():
+    """The docs' screens that differ from a fresh render (compared pixel by pixel)."""
     with tempfile.TemporaryDirectory() as tmp:
         render(tmp)
         fresh = {p.name: p for p in (Path(tmp) / 'screens').glob('*.png')}
-        have = {p.name: p for p in DOCS_SCREENS.glob('*.png')}
-        stale = sorted(set(fresh) ^ set(have))
-        for name in sorted(set(fresh) & set(have)):
-            if not np.array_equal(np.asarray(Image.open(fresh[name])), np.asarray(Image.open(have[name]))):
-                stale.append(name)
-    return stale
+        return stale_between(fresh, {p.name: p for p in DOCS_SCREENS.glob('*.png')})
 
 
 def check():

@@ -119,7 +119,7 @@ def test_unipolar_macros_start_from_zero():
     assert ui.macro_value(state(ccs={77: 9}), 77) == 9
 
 
-def test_hold_toggles_the_system_page_and_press_returns():
+def test_hold_opens_the_system_tab_and_press_returns():
     p = panel()
     p.hold(state(), 0)
     assert p.page == 'info'
@@ -165,21 +165,49 @@ def test_the_led_shows_the_part_only_while_the_knob_is_in_use():
 
 # ---- The CV page ----
 
-def test_the_cv_page_is_the_system_pages_neighbor():
+def test_the_menu_tabs_turn_between_system_and_cv():
     p = panel()
     p.hold(state(), 0)
-    assert p.turn(1, state(), 0) == [] and (p.page, p.cv_cell) == ('cv', 0)
-    p.turn(3, state(), 0)
-    assert p.cv_cell == 3
-    p.turn(50, state(), 0)
-    assert p.cv_cell == ui.CV_CELLS - 1                     # the last cell stops it
-    p.turn(-(ui.CV_CELLS - 1), state(), 0)
-    assert (p.page, p.cv_cell) == ('cv', 0)
+    assert (p.page, p.cv_in) == ('info', False)              # the menu opens on SYS
+    assert p.turn(1, state(), 0) == [] and (p.page, p.cv_in) == ('cv', False)
+    p.turn(5, state(), 0)
+    assert p.page == 'cv'                                    # the last tab stops it
     p.turn(-1, state(), 0)
-    assert p.page == 'info'                                  # back past the first cell
-    p.turn(1, state(), 0)
-    p.hold(state(), 0)
+    assert p.page == 'info'
+    p.turn(-3, state(), 0)
+    assert p.page == 'info'
+
+
+def test_press_goes_in_a_level_and_hold_comes_out_one():
+    p = panel()
+    st = state(cv_routing={'cutoff': [20, 0, 0, 0]})
+    p.hold(st, 0)
+    p.turn(1, st, 0)
+    p.press(st, 0)
+    assert (p.page, p.cv_in, p.editing) == ('cv', True, False)          # into the cells
+    p.turn(3, st, 0)
+    assert p.cv_cell == 3 and p.page == 'cv'                            # turn moves the cursor
+    p.press(st, 0)
+    assert p.editing                                                     # a cell opens
+    p.hold(st, 0)
+    assert (p.page, p.cv_in, p.editing) == ('cv', True, False)          # the cell closes
+    p.hold(st, 0)
+    assert (p.page, p.cv_in) == ('cv', False)                           # back to the tabs
+    p.hold(st, 0)
     assert p.page == 'home'
+    p.hold(st, 0)
+    assert (p.page, p.cv_in) == ('info', False)                         # SYS, not the last tab
+    p.turn(1, st, 0)
+    p.press(st, 0)
+    assert p.cv_cell == 3                                                # the cursor where it was left
+
+
+def test_the_cv_cursor_stops_at_the_first_and_last_cells():
+    p = cv_page(cell=0)
+    p.turn(-1, state(), 0)
+    assert (p.page, p.cv_in, p.cv_cell) == ('cv', True, 0)
+    p.turn(50, state(), 0)
+    assert p.cv_cell == ui.CV_CELLS - 1
 
 
 def test_a_cv_cell_sets_amount_then_offset_in_steps():
@@ -330,6 +358,7 @@ def test_the_cv_page_redraws_as_cv_moves(rigged):
     volts = [1.0, 0.0]
     sk.amyboard.cv_in = lambda channel=0: volts[channel]
     sk.rig[0].panel.page = 'cv'
+    sk.rig[0].panel.cv_in = True
     read_and_service(sk, 0)
     first = disp.shows
     volts[0] = 3.0
@@ -353,7 +382,7 @@ ROUTED = {'cutoff': [100, -50, 0, 0], 'drift': [0, 0, -35, 20], 'echo': [5, 0, 0
 
 def cv_page(cell=0, editing=False, field=0):
     p = panel()
-    p.page, p.cv_cell, p.editing, p.cv_field = 'cv', cell, editing, field
+    p.page, p.cv_in, p.cv_cell, p.editing, p.cv_field = 'cv', True, cell, editing, field
     return p
 
 
@@ -371,6 +400,8 @@ def every_screen():
     p = panel(); p.hold(state(), 0)
     yield 'info', p, state(cpu=0.95, cv=(6.3, -1.0))
     yield 'cv page', cv_page(), state(cv_routing=ROUTED)
+    p = panel(); p.hold(state(), 0); p.turn(1, state(), 0)
+    yield 'cv tab', p, state(cv_routing=ROUTED)
     yield 'cv page, nothing routed', cv_page(), state()
     yield 'cv cell open', cv_page(cell=3, editing=True, field=1), state(cv_routing=ROUTED)
     yield 'extremes', panel(), state(pad_cutoff=20.0, lead_cutoff=20000.0, pad_notes=9, lead_notes=3)
@@ -895,11 +926,13 @@ def info_fb(**kw):
 
 def test_info_page_new_rows_stay_clear_of_the_rule():
     fb = info_fb(bpm=200, pad_notes=9, lead_notes=9, stab_notes=9, cv=(5.0, 5.0), cpu=1.0)
-    assert fb.px[108:112, :].max() == 0                  # gap between TEMPO and the rule
-    assert fb.px[112, :].min() > 0                       # the rule is intact
-    assert fb.px[100:107, :].max() > 0 and fb.px[88:95, :].max() > 0
-    assert fb.px[84:88, :].max() == 0                    # clear of the CV2 meter (80-83)
-    assert fb.px[95:100, :].max() == 0
+    foot = ui.CV_FOOT_RULE
+    assert fb.px[93:foot, :].max() == 0                  # gap between TEMPO and the footer rule
+    assert fb.px[foot, :].min() > 0                      # the rule is intact
+    assert fb.px[86:93, :].max() > 0 and fb.px[74:81, :].max() > 0
+    assert fb.px[67:74, :].max() == 0                    # clear of the CV2 meter (64-66)
+    assert fb.px[81:86, :].max() == 0
+    assert fb.px[ui.CV_HEAD_RULE, 60:].min() > 0         # the header rule, right of the tabs
     assert ui.text_width('P9 L9 S9', 1) + ui.text_width('NOTES', 1) + 4 < 128
     assert ui.text_width('200 BPM', 1) + ui.text_width('TEMPO', 1) + 4 < 128
     for ch in 'NOTESPLMBP0123456789 ':
@@ -1385,3 +1418,31 @@ def test_the_fallback_shows_an_icon_in_the_top_corner():
     cx = ui.W - 7
     assert fb.pixel(cx, 1) == ui.HI and fb.pixel(cx, 3) == ui.BLACK and fb.pixel(cx, 7) == ui.BLACK
     assert fb.pixel(cx - 4, 8) == ui.HI and fb.pixel(cx + 4, 8) == ui.HI      # the base, 9 px wide
+
+
+def test_the_tab_shows_where_the_focus_is():
+    """On the tabs, the page's tab is the inverse plate and no cell has the cursor; in the
+    cells, the tab is open into the page and the cursor plate is on a cell."""
+    st = state(cv_routing=ROUTED)
+    p = panel(); p.hold(st, 0); p.turn(1, st, 0)
+    x, w = ui.MENU_TABS[1][1], ui.text_width('CV') + 6
+    fb = FakeFrameBuffer(); p.draw(fb, st, 0)
+    assert fb.px[0, x + 1] == ui.HI and fb.px[ui.MENU_TAB_H - 1, x + 1] == ui.HI
+    cell_x = ui.CV_CELL_CX[0] - ui.CV_CELL_HALF - 1
+    assert ui.HI not in fb.px[ui.CV_HEAD_RULE + 1:ui.CV_FOOT_RULE, cell_x]
+    assert fb.px[ui.CV_FOOT_RULE + 1:, :].max() == 0                 # no footer on the tabs
+    p.press(st, 0)
+    fb = FakeFrameBuffer(); p.draw(fb, st, 0)
+    assert fb.px[ui.MENU_TAB_H - 1, x + 1] == ui.BLACK               # a frame, not a plate
+    assert fb.px[ui.MENU_TAB_H, x + w // 2] == ui.BLACK              # open into the page
+    assert fb.px[ui.MENU_TAB_H, x + w + 4] == ui.RULE
+    assert ui.HI in fb.px[ui.CV_HEAD_RULE + 1:ui.CV_FOOT_RULE, cell_x]
+
+
+def test_both_menu_pages_share_the_header_and_footer_rules():
+    p = panel(); p.hold(state(), 0)
+    for turn in (0, 1):
+        p.turn(turn, state(), 0)
+        fb = FakeFrameBuffer(); p.draw(fb, state(), 0)
+        assert fb.px[ui.CV_HEAD_RULE, 60:70].min() == ui.RULE, p.page
+        assert fb.px[ui.CV_FOOT_RULE, :].min() == ui.RULE, p.page
