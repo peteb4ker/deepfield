@@ -69,10 +69,10 @@ def test_turn_moves_the_focus_around_and_wraps():
     for _ in range(len(ui.FOCUS)):
         seen.append(p.focus)
         assert p.turn(1, state(), 0) == []
-    assert seen == ['pad', 71, 76, 'lead', 74, 77, 75, 91, 93]   # the rail, row by row (#43)
+    assert seen == ['pad', 71, 76, 'lead', 74, 77, 93, 75, 91]   # the rail, row by row (#43)
     assert p.focus == 'pad'
     p.turn(-1, state(), 0)
-    assert p.focus == 93
+    assert p.focus == 91
 
 
 def test_on_a_chord_stab_76_stays_on_the_loop_as_length():
@@ -1540,3 +1540,13 @@ def test_both_menu_pages_share_the_header_and_footer_rules():
         fb = FakeFrameBuffer(); p.draw(fb, state(), 0)
         assert fb.px[ui.CV_HEAD_RULE, 60:70].min() == ui.RULE, p.page
         assert fb.px[ui.CV_FOOT_RULE, :].min() == ui.RULE, p.page
+
+
+def test_both_parts_cutoffs_read_cutoff_and_the_space_runs_in_chain_order():
+    """2026-12-11 (#43): CC 71 and CC 74 are each part's filter cutoff, named and drawn alike;
+    the space's macros sit in AMY's effects order, chorus, echo, reverb."""
+    assert ui.WORDS[71] == ui.WORDS[74] == 'cutoff'
+    assert ui.ICONS[71] == ui.ICONS[74]
+    assert ui.SPACE_MACROS == (93, 75, 91)
+    assert [t for t, part, _ in ui.CV_ROWS if part == 'space'] == ['chorus', 'echo', 'reverb']
+    assert dict((t, w) for t, _, w in ui.CV_ROWS)['bright'] == 'cutoff'

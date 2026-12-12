@@ -16,7 +16,7 @@ over MIDI, the 2 CV inputs, and the optional front panel.
 | Program change, ch 2 | Lead: 1 Saw, 2 Hook, 3 Sirens (`LEAD_BANK`) | Rebuilds the lead, cutting a held note, then re-applies the CCs. PC 0 or past the end keeps the current lead. Boots on Hook |
 | CC 71, ch 1 or 2 | Pad cutoff | Pad cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
 | CC 76, ch 1 or 2 | Pad movement | Drifting pads: filter and pan drift depth, still at 0, as designed at 64, double at 127; strong on Abyss, subtle on Glow. Chord stabs: length and filter-envelope depth together, the envelope times (all but the attack) ÷3 and the sweep ÷2 at 0, as designed at 64, ×3 and ×2 at 127 |
-| CC 74, ch 1 or 2 | Lead brightness | Lead cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
+| CC 74, ch 1 or 2 | Lead cutoff | Lead cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
 | CC 77, ch 1 or 2 | Lead grit | The lead voice's own soft-clip drive, from the patch's (1 on a clean lead) at 0 to 6 at 127, with the lead turned down to match, so loudness stays within about 0.5 dB. The pad is untouched |
 | CC 75, ch 1 or 2 | Space echo throw | Echo level and feedback rise together, from the space as built (0.2, 0.45) at 0 to level 0.7 and feedback 0.75 at 127. The tail still dies away |
 | CC 91, ch 1 or 2 | Space reverb | Reverb level, from the space as built (0.35) at 0 to 0.8 at 127 |
@@ -40,7 +40,7 @@ so an amount on an unpatched input moves its target.
 |---|---|---|
 | Pad cutoff | 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the pad filter's `ext0`/`ext1`, every audio block |
 | Pad drift | CC 76's range | From the timer, about 15 times a second, as the CC moves it. No effect on the chord stabs |
-| Lead bright | CC 74's range, 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the lead filter's `ext0`/`ext1`, every audio block |
+| Lead cutoff | CC 74's range, 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the lead filter's `ext0`/`ext1`, every audio block |
 | Lead grit | CC 77's range | From the timer, as the CC moves it |
 | Space echo | CC 75's range | From the timer, as the CC moves it |
 | Space reverb | CC 91's range | From the timer, as the CC moves it |
@@ -60,7 +60,7 @@ The panel is optional: everything above works without it.
 
 | Action | Does |
 |---|---|
-| Turn | Moves the focus along the rail, row by row: the pad's name, cutoff, drift (length on a chord stab), the lead's name, bright, grit, then the space's echo, reverb and chorus |
+| Turn | Moves the focus along the rail, row by row: the pad's name, cutoff, drift (length on a chord stab), the lead's name, cutoff, grit, then the space's chorus, echo and reverb (the order of the effects chain) |
 | Press | Opens an edit on the focused item. On a patch name: turn to browse, press to load (like a program change; CCs carry over); pressing on the patch that's already playing only closes the browse. On a macro: turn to set it live (like the CC; fast turns take steps of 2, 4 or 8), press when done |
 | Hold | Goes back: cancels a browse, or puts a macro back where its edit began. Otherwise opens the menu on its System tab |
 
@@ -94,8 +94,8 @@ notes per part and the tempo, with the version in the footer.
 ### CV page
 
 The CV page lays out the targets as a tree under
-their part (pad: cutoff, drift; lead: bright, grit; space: echo, reverb,
-chorus), each with its pictogram (cutoff's is a low-pass slope), by two columns
+their part (pad: cutoff, drift; lead: cutoff, grit; space: chorus, echo,
+reverb), each with its pictogram (cutoff's is a low-pass slope), by two columns
 headed by the CV1 and CV2 jacks. Four rows fit; the page scrolls with the
 cursor, a part's header sits over the first of its rows on screen, and a bar on
 the left edge shows where it is.
@@ -142,15 +142,15 @@ and descenders; the header and the big values keep their capitals and digits.
 | Row | Name | Slots |
 |---|---|---|
 | Pad | The playing patch | Cutoff (CC 71), drift (CC 76; length on a chord stab) |
-| Lead | The playing patch | Bright (CC 74), grit (CC 77) |
-| Space | `space` (takes no focus) | Echo (CC 75), reverb (CC 91), chorus (CC 93) |
+| Lead | The playing patch | Cutoff (CC 74), grit (CC 77) |
+| Space | `space` (takes no focus) | Chorus (CC 93), echo (CC 75), reverb (CC 91): the order of the effects chain |
 
-A slot is a pictogram at 2x: a low-pass slope (cutoff), a slow wave (drift), a
-decaying envelope (length), a sun (bright), teeth (grit), taps dying away
+A slot is a pictogram at 2x: a low-pass slope (either part's cutoff), a slow
+wave (drift), a decaying envelope (length), teeth (grit), taps dying away
 (echo), a thinning wash (reverb), two waves a little apart (chorus). The focus
 is an inverse plate on a name or a slot. While a macro has the focus, its word
 takes the place of its row's name. A meter the width of the slot, under the
-pictogram, shows the macro's value; cutoff, bright and length grow from a
+pictogram, shows the macro's value; the cutoffs and length grow from a
 center tick.
 
 ### Edit modal
@@ -164,7 +164,7 @@ inverse title strip. The animation holds still only while it's open.
 
 - **A macro:** the strip shows the pictogram, word and CC number. Below are the
   value, big, and a segmented meter with a ▲ at 0: at the left for drift, grit,
-  echo, reverb and chorus, in the center for cutoff, bright and length (shown
+  echo, reverb and chorus, in the center for the cutoffs and length (shown
   as -64..+63).
 - **A patch browse:** the strip shows the part, its MIDI channel and the browsed
   patch's program change (`pad  ch1 pc3`). Below are the browsed patch, big,

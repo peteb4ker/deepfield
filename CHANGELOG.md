@@ -3,6 +3,13 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.45 (2026-12-12)
+
+- No sound change. The lead's CC 74 reads `cutoff` on the panel, with the same
+  low-pass pictogram as the pad's: it is the lead's filter cutoff.
+- The space's macros run in the order of the effects chain, on the rail, the
+  knob's loop and the CV page: chorus, echo, reverb.
+
 ## v0.44 (2026-12-12)
 
 - No sound change. The header is one line: the tempo at 1x, then `BPM` and

@@ -5,8 +5,9 @@
 # actions it returns.
 #
 # Controls (one knob):
-#   turn            move the focus along the rail, row by row: PAD, cutoff, drift (length on
-#                   a chord stab), LEAD, bright, grit, then the space's echo, reverb, chorus.
+#   turn            move the focus along the rail, row by row: pad, cutoff, drift (length on
+#                   a chord stab), lead, cutoff, grit, then the space's chorus, echo, reverb
+#                   (the order of the effects chain).
 #   press           edit the focused item. A patch: turn to browse, press to load (pressing
 #                   on the patch that's already playing just closes). A macro: a modal box
 #                   opens over the dimmed screen; turn to set it live (faster turns take
@@ -26,7 +27,7 @@
 #   pad    dunes that scroll with the tempo and rise and fall with the drift (CC 76 sets
 #          how far), a moon per held note, stars that thin as the filter closes.
 #   lead   a creature on the front dune that hops on each note, with echo ghosts hopping
-#          after it (echo, CC 75); it glows with bright (CC 74), grows spikes with grit
+#          after it (echo, CC 75); it glows with its cutoff (CC 74), grows spikes with grit
 #          (CC 77) and closes its eyes when no note is held.
 #   space  a dithered haze over the sky (reverb, CC 91), and each moon doubled (chorus, CC 93).
 # The rail: a row per zone, its name (a part's patch, its focus target; SPACE) and its macro
@@ -320,8 +321,8 @@ def dotted_vline(fb, x, y, h, col):
 
 # ---- The panel ----
 
-BIPOLAR = (71, 74)         # macros whose 0 is in the middle (64 = as designed), shown -64..+63: pad cutoff, bright
-DESIGNED = {71: 64, 74: 64, 76: 64}   # where a macro sits as designed, before any CC: cutoff, bright, drift (0 = still)
+BIPOLAR = (71, 74)         # macros whose 0 is in the middle (64 = as designed), shown -64..+63: the pad's and lead's cutoff
+DESIGNED = {71: 64, 74: 64, 76: 64}   # where a macro sits as designed, before any CC: the cutoffs, drift (0 = still)
 LENGTH = 176               # CC 76's label on a chord stab, where it sets length and sweep (#43)
 PART_OF = {'pad': 'pad', 71: 'pad', 76: 'pad', 'lead': 'lead', 74: 'lead', 77: 'lead',
            75: 'space', 91: 'space', 93: 'space'}
@@ -329,7 +330,7 @@ PART_OF = {'pad': 'pad', 71: 'pad', 76: 'pad', 'lead': 'lead', 74: 'lead', 77: '
 # part's patch, then its macros; then the space's.
 PAD_MACROS = (71, 76)
 LEAD_MACROS = (74, 77)
-SPACE_MACROS = (75, 91, 93)
+SPACE_MACROS = (93, 75, 91)   # chorus, echo, reverb: the order of AMY's effects chain (2026-12-11)
 FOCUS = ('pad',) + PAD_MACROS + ('lead',) + LEAD_MACROS + SPACE_MACROS
 SIGNATURE_SIZE = 3             # values in Panel.signature()
 # The encoder LED's colors (r, g, b 0-255), made once so a call builds no tuple
@@ -346,9 +347,9 @@ LED_SPACE_EDIT = (LED_SPACE[0] * LED_EDIT, LED_SPACE[1] * LED_EDIT, LED_SPACE[2]
 # The CV page: the sketch's CV_TARGETS, each a row, by CV1 and CV2; a cell holds an amount and
 # an offset, -CV_MAX_UI..+CV_MAX_UI % in steps of CV_STEP_UI (the sketch's CV_PCT_MAX, CV_PCT_STEP).
 # The rows are grouped by part; CV_VISIBLE of them fit, and the page scrolls with the cursor.
-CV_ROWS = (('cutoff', 'pad', 'cutoff'), ('drift', 'pad', 'drift'), ('bright', 'lead', 'bright'),
-           ('grit', 'lead', 'grit'), ('echo', 'space', 'echo'), ('reverb', 'space', 'reverb'),
-           ('chorus', 'space', 'chorus'))
+CV_ROWS = (('cutoff', 'pad', 'cutoff'), ('drift', 'pad', 'drift'), ('bright', 'lead', 'cutoff'),
+           ('grit', 'lead', 'grit'), ('chorus', 'space', 'chorus'), ('echo', 'space', 'echo'),
+           ('reverb', 'space', 'reverb'))
 CV_VISIBLE = 4                 # rows on screen at once: they fit under three part headers
 CV_CELLS = 2 * len(CV_ROWS)    # row-major: a row's CV1 cell, then its CV2 cell
 CV_MAX_UI = 100
@@ -881,7 +882,7 @@ def modal_patch(fb, part, name, playing, bank):
 # At rest each macro is a 9x7 pictogram; the focused macro's plate opens to pictogram and
 # word, and its readout shows both at 2x. Each label is a bitmap drawn once into a sprite
 # (warmed at boot) and blitted: a tag costs one or two blits, like a text tag.
-WORDS = {71: 'cutoff', 76: 'drift', LENGTH: 'length', 74: 'bright', 77: 'grit', 75: 'echo',
+WORDS = {71: 'cutoff', 76: 'drift', LENGTH: 'length', 74: 'cutoff', 77: 'grit', 75: 'echo',
          91: 'reverb', 93: 'chorus'}
 
 # Lowercase, proportional: 9 rows (0-1 ascender, 2-6 x-height, 7-8 descender), 1 px apart.
@@ -923,13 +924,6 @@ ICONS = {
          '.....#..#',
          '......##.',
          '.........'),
-    74: ('...#...',         # bright: a sun
-         '.#...#.',
-         '..###..',
-         '#.###.#',
-         '..###..',
-         '.#...#.',
-         '...#...'),
     75: ('#........',       # echo: taps dying away
          '#........',
          '#.#......',
@@ -1504,6 +1498,7 @@ CV_CELL_HALF = 14          # px either side of a cell's center: +/-100 % of the 
 CV_ROW_H = 12              # px: a target's row
 CV_PART_H = 10             # px: a part's header row
 CV_FOOT_RULE = 97          # px: the rule over the footer
+ICONS[74] = ICONS[71]      # the lead's cutoff: the same low-pass slope as the pad's (2026-12-11)
 CV_ICON = {'cutoff': ('@71', ICONS[71]), 'drift': ('@76', ICONS[76]), 'bright': ('@74', ICONS[74]),
            'echo': ('@75', ICONS[75]), 'grit': ('@77', ICONS[77]), 'reverb': ('@91', ICONS[91]),
            'chorus': ('@93', ICONS[93])}   # the same pictograms as the home screen's tags (#43)
