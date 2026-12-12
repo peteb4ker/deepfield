@@ -21,11 +21,13 @@ expression.
   - Pads: Glow, Abyss (drifting unison pads), Dub, Pluck and Organ (chord
     stabs that play a whole chord from each note).
   - Leads: Saw, Hook, Sirens.
-- **Expression:** CC 74 lead brightness, CC 75 echo throw, CC 76 pad movement,
-  CC 77 grit. CV1 and CV2 add to any of the pad's cutoff and drift and the
-  lead's bright, echo and grit, each through an amount and an offset set on the
-  panel's CV page.
-- **Follows MIDI clock:** echo times and the pad's drift lock to the tempo.
+- **One space:** both parts share one chorus, echo and reverb, fixed at build
+  time.
+- **Expression:** a fixed set of CCs per part. Pad: CC 71 cutoff, CC 76
+  movement (length on a chord stab). Lead: CC 74 brightness, CC 77 grit. Space:
+  CC 75 echo throw, CC 91 reverb, CC 93 chorus. CV1 and CV2 add to any of them,
+  each through an amount and an offset set on the panel's CV page.
+- **Follows MIDI clock:** the echo time and the pad's drift lock to the tempo.
 - **An optional front panel:** a 128×128 OLED and a push encoder. The two parts
   are drawn as little animated worlds; the knob browses patches and sets the
   macros in a modal box. A star screensaver protects the OLED. Nothing needed to

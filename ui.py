@@ -304,8 +304,11 @@ LED_LEAD_EDIT = (LED_LEAD[0] * LED_EDIT, LED_LEAD[1] * LED_EDIT, LED_LEAD[2] * L
 
 # The CV page: the sketch's CV_TARGETS, each a row, by CV1 and CV2; a cell holds an amount and
 # an offset, -CV_MAX_UI..+CV_MAX_UI % in steps of CV_STEP_UI (the sketch's CV_PCT_MAX, CV_PCT_STEP).
+# The rows are grouped by part; CV_VISIBLE of them fit, and the page scrolls with the cursor.
 CV_ROWS = (('cutoff', 'PAD', 'CUTOFF'), ('drift', 'PAD', 'DRIFT'), ('bright', 'LEAD', 'BRIGHT'),
-           ('echo', 'LEAD', 'ECHO'), ('grit', 'LEAD', 'GRIT'))
+           ('grit', 'LEAD', 'GRIT'), ('echo', 'SPACE', 'ECHO'), ('reverb', 'SPACE', 'REVERB'),
+           ('chorus', 'SPACE', 'CHORUS'))
+CV_VISIBLE = 4                 # rows on screen at once: they fit under three part headers
 CV_CELLS = 2 * len(CV_ROWS)    # row-major: a row's CV1 cell, then its CV2 cell
 CV_MAX_UI = 100
 CV_STEP_UI = 5
@@ -343,6 +346,7 @@ class Panel:
         self.live = [None] * len(STILL_KEYS)   # the state's own values, put back after a still redraw
         self.flash_until = 0      # the "loaded" flash after a patch change
         self.cv_cell = 0          # the CV page's cell (0..CV_CELLS-1)
+        self.cv_top = 0           # the CV page's first row on screen
         self.cv_field = 0         # an open cell's field: 0 amount, 1 offset
         self.cv_undo = None       # an open cell's (amount, offset) when it opened: hold puts them back
         self.dirty = True
@@ -403,6 +407,11 @@ class Panel:
                 self.page = 'info'      # back past the first cell
             else:
                 self.cv_cell = cell if cell < CV_CELLS else CV_CELLS - 1
+                row = self.cv_cell // 2
+                if row < self.cv_top:
+                    self.cv_top = row
+                elif row >= self.cv_top + CV_VISIBLE:
+                    self.cv_top = row - CV_VISIBLE + 1
             return []
         target, slot = self._cv_slot()
         value = cv_route(state, target)[slot] + delta * self._step(delta, now) * CV_STEP_UI
@@ -419,6 +428,7 @@ class Panel:
             if delta > 0:
                 self.page = 'cv'        # the CV page is the system page's neighbor
                 self.cv_cell = 0
+                self.cv_top = 0
             return []
         if self.page == 'cv':
             return self._turn_cv(delta, state, now)
@@ -572,7 +582,7 @@ class Panel:
         elif self.page == 'info':
             draw_info(fb, state)
         elif self.page == 'cv':
-            draw_cv(fb, state, self.cv_cell, self.editing)
+            draw_cv(fb, state, self.cv_cell, self.editing, self.cv_top)
             if self.editing:
                 row = CV_ROWS[self.cv_cell // 2]
                 j = self.cv_cell % 2
@@ -1340,7 +1350,21 @@ CV_ICON = {'cutoff': ('@cutoff', ('#####....',     # cutoff: a low-pass slope
                                   '.......#.',
                                   '........#')),
            'drift': ('@76', ICONS[76]), 'bright': ('@74', ICONS[74]),
-           'echo': ('@75', ICONS[75]), 'grit': ('@77', ICONS[77])}
+           'echo': ('@75', ICONS[75]), 'grit': ('@77', ICONS[77]),
+           'reverb': ('@reverb', ('#.#.#.#..',   # reverb: a wash thinning out
+                                  '.#.#.#...',
+                                  '#.#.#.#..',
+                                  '.#.#.#.#.',
+                                  '#.#.#....',
+                                  '.#.#.#...',
+                                  '#.#......')),
+           'chorus': ('@chorus', ('.##...##.',   # chorus: two waves a little apart
+                                  '#..#.#..#',
+                                  '....#....',
+                                  '.........',
+                                  '.##...##.',
+                                  '..##...##',
+                                  '....#....'))}
 CV_ICON_BITS = {t: (k, [[1 if ch == '#' else 0 for ch in row] for row in rows])
                 for t, (k, rows) in CV_ICON.items()}
 
@@ -1390,11 +1414,12 @@ def cv_span(fb, x0, x1, y, amount, offset, volts, ink, thin):
     return a, b
 
 
-def draw_cv(fb, state, cell, editing):
+def draw_cv(fb, state, cell, editing, top=0):
     """The CV page: each part a header, its targets on tree lines under it (pictogram and
-    word), by CV1 and CV2. The cursor's cell is the inverse plate; its row's word and its
-    column's jack light up; the footer names the route with its amount and offset. Under an
-    open cell only the title and the jacks show."""
+    word), by CV1 and CV2. CV_VISIBLE rows from row `top` show, a part's header over the
+    first of its rows on screen, with a scroll bar on the left edge. The cursor's cell is the
+    inverse plate; its row's word and its column's jack light up; the footer names the route
+    with its amount and offset. Under an open cell only the title and the jacks show."""
     cur_row, cur_col = cell // 2, cell % 2
     text(fb, 'CV', 2, 2, HI)
     text(fb, 'ROUTES', 17, 2, MID)
@@ -1404,13 +1429,18 @@ def draw_cv(fb, state, cell, editing):
     if editing:
         return                 # under an open cell's box: the title and the jacks only
     cv = state.get('cv', (0.0, 0.0))
+    rows = len(CV_ROWS)
+    end = top + CV_VISIBLE if top + CV_VISIBLE < rows else rows
+    if rows > CV_VISIBLE:      # the scroll bar, on the left edge
+        span = CV_FOOT_RULE - CV_HEAD_RULE - 4
+        fb.vline(0, CV_HEAD_RULE + 2 + span * top // rows, span * CV_VISIBLE // rows, MID)
     y = CV_HEAD_RULE + 3
-    for i in range(len(CV_ROWS)):
+    for i in range(top, end):
         target, part, word = CV_ROWS[i]
-        first = i == 0 or CV_ROWS[i - 1][1] != part
-        last = i == len(CV_ROWS) - 1 or CV_ROWS[i + 1][1] != part
+        first = i == top or CV_ROWS[i - 1][1] != part
+        last = i == end - 1 or CV_ROWS[i + 1][1] != part
         if first:
-            if i:
+            if i > top:
                 y += 1
             text(fb, part, 2, y, MID)
             px = 2 + text_width(part) + 3
@@ -1599,7 +1629,7 @@ def warm_jobs(pad_bank, lead_bank, version=''):
     for t, col in (('CV', HI), ('ROUTES', MID), ('PAD', MID), ('LEAD', MID), ('>', MID), ('AMT', MID),
                    ('OFS', MID), ('CV1', HI), ('CV2', HI), ('PAD', HI), ('LEAD', HI), ('0V', MID),
                    ('5V', MID), ('CV1', BLACK), ('CV2', BLACK), ('>', BLACK), ('PAD', BLACK),
-                   ('LEAD', BLACK)):
+                   ('LEAD', BLACK), ('SPACE', MID), ('SPACE', HI), ('SPACE', BLACK)):
         add(t, col)
     for row in CV_ROWS:
         for col in (SOFT, HI, BLACK):

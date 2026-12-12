@@ -3,6 +3,23 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.40 (2026-12-12)
+
+- Both parts play into one space: one chorus, one dotted-8th echo and one
+  reverb, fixed at build time. Patches no longer carry their own effects:
+  Abyss's long dark reverb, Dub's long echo and the lead's own echo and reverb
+  are gone, replaced by the shared space. The lead now has chorus.
+- New CCs: 71 pad cutoff (2 octaves either way), 91 reverb and 93 chorus
+  (from the space as built up to their maximum). CC 75 throws the shared echo,
+  so it now repeats the pad as well as the lead.
+- CC 76 on a chord stab sets its length and filter-envelope depth together
+  (shorter and duller below 64, longer and more open above).
+- Grit (CC 77) drives a soft-clip on the lead voice itself, so it no longer
+  touches the pad. Sirens is turned up about 3 dB to make up for its old EQ
+  boost.
+- CV adds to the reverb and chorus too. The CV page's tree adds a SPACE part
+  (echo, reverb, chorus) and scrolls with the cursor.
+
 ## v0.39 (2026-12-12)
 
 - The CV page is a tree: targets under PAD and LEAD with their pictograms, by

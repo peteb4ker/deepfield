@@ -15,6 +15,7 @@ from bench.loader import load
 sk_static = load(SKETCH)  # for parametrizing over the banks
 PAD_KEYS = list(sk_static.PADS)
 UNISON_PAD_KEYS = [k for k, v in sk_static.PADS.items() if v['voice'] == 'unison']
+CHORD_KEYS = [k for k, v in sk_static.PADS.items() if v['voice'] == 'chord']
 LEAD_KEYS = list(sk_static.LEADS)
 
 
@@ -130,22 +131,24 @@ def test_boot_clears_each_synth_before_configuring_it(sk):
         assert 'oscs_per_voice' in msgs[1]
 
 
-def test_boot_sets_bus_effects_after_both_synths_are_built(sk):
-    """Building a synth can rewrite bus effects, so effects for a bus follow its synth."""
+def test_boot_sets_the_space_after_both_parts_are_built(sk):
+    """Building a synth can rewrite bus effects, so the space follows both parts."""
     sent = sk.amy.sent
-    last_build = {sk.PAD_BUS: max(i for i, m in enumerate(sent) if m.get('synth') == sk.PAD_SYNTH and 'oscs_per_voice' in m),
-                  sk.LEAD_BUS: max(i for i, m in enumerate(sent) if m.get('synth') in (sk.LEAD_SYNTH, sk.LEAD_R_SYNTH)
-                                   and 'oscs_per_voice' in m)}
-    for bus, built_at in last_build.items():
-        fx = [i for i, m in enumerate(sent) if 'synth' not in m and m.get('bus') == bus]
-        assert fx and min(fx) > built_at
+    built = max(i for i, m in enumerate(sent) if 'oscs_per_voice' in m)
+    fx = [i for i, m in enumerate(sent) if 'synth' not in m and m.get('bus') == sk.SPACE_BUS]
+    assert fx and min(fx) > built
+
+
+def test_every_part_plays_into_the_space(sk):
+    """One shared reverb: both parts on the one bus (docs/decisions.md)."""
+    assert {m['bus'] for m in sk.amy.sent if 'bus' in m} == {sk.SPACE_BUS}
 
 
 def test_boot_ends_with_volumes_then_cv(sk):
     sent = sk.amy.sent
     vol = [i for i, m in enumerate(sent) if 'volume' in m]
     cv = [i for i, m in enumerate(sent) if 'cv_trigger' in m]
-    assert sorted(m['bus'] for m in (sent[i] for i in vol)) == [sk.PAD_BUS, sk.LEAD_BUS]
+    assert [sent[i]['bus'] for i in vol] == [sk.SPACE_BUS]
     assert max(vol) < min(cv) == len(sent) - len(cv)
 
 
@@ -182,7 +185,24 @@ def test_leads_of_one_voice_share_one_schema(sk):
 
 
 SHARED_LEAD_KEYS = {'voice', 'level', 'glide_ms', 'cutoff_hz', 'resonance', 'filter_env_oct',
-                    'amp_env', 'filter_env', 'drive', 'eq', 'echo_div', 'echo', 'reverb'}
+                    'amp_env', 'filter_env', 'drive'}
+SPACE_KEYS = {'chorus', 'reverb', 'eq', 'echo', 'echo_div'}   # the space's, never a patch's
+
+
+@pytest.mark.parametrize('key', list(PAD_KEYS) + list(LEAD_KEYS))
+def test_no_patch_sets_the_space(sk, key):
+    p = sk.PADS[key] if key in sk.PADS else sk.LEADS[key]
+    assert not SPACE_KEYS & set(p)
+
+
+def test_the_space_values_are_in_range(sk):
+    assert len(wire(sk.SPACE_CHORUS)) == 4 and len(wire(sk.SPACE_REVERB)) == 3
+    assert len(wire(sk.SPACE_EQ)) == 3 and all(-15 <= v <= 15 for v in wire(sk.SPACE_EQ))
+    level, _, max_ms, feedback, _ = wire(sk.SPACE_ECHO)
+    assert 0 <= level < sk.THROW_ECHO_LEVEL <= 1 and 0 <= feedback < sk.THROW_ECHO_FEEDBACK < 1
+    assert wire(sk.SPACE_REVERB)[0] < sk.THROW_REVERB_LEVEL <= 1
+    assert wire(sk.SPACE_CHORUS)[0] < sk.THROW_CHORUS_LEVEL <= 1
+    assert sk.echo_ms(sk.SPACE_ECHO_DIV, sk.TEMPO_RANGE[0]) <= max_ms, 'AMY cannot delay past max_ms'
 
 
 @pytest.mark.parametrize('key', LEAD_KEYS)
@@ -209,10 +229,6 @@ def test_pad_values_in_range(sk, key):
     assert 0 <= p['lfo_oct'] <= 2
     assert 0 <= p['pan_lfo_depth'] <= 0.5
     assert 0 <= p['filter_sustain'] <= 1
-    assert len(wire(p['chorus'])) == 4
-    assert len(wire(p['reverb'])) == 3
-    assert len(wire(p['eq'])) == 3
-    assert all(-15 <= v <= 15 for v in wire(p['eq']))
 
 
 @pytest.mark.parametrize('key', LEAD_KEYS)
@@ -221,27 +237,17 @@ def test_lead_values_in_range(sk, key):
     if p['voice'] == 'unison':
         check_voice_ranges(p)
     else:
-        assert 0 < p['level'] <= 1
+        assert 0 < p['level'] <= 2
         assert 20 <= p['cutoff_hz'] <= 16000 and 0.5 <= p['resonance'] <= 8
         assert 0 < p['detune_lfo_hz'] <= 20 and 0 <= p['detune_cents'] <= 100
         assert 0 < p['drive'] <= 16 and 0 <= p['drive_vel'] <= 5
         assert p['drive'] * 2 ** p['drive_vel'] <= 16, 'AMY caps drive at 16 (DIST_MAX_DRIVE)'
-    assert len(wire(p['eq'])) == 3 and all(-15 <= v <= 15 for v in wire(p['eq']))
     assert 0 <= p['glide_ms'] <= 1000
     for env in (p['amp_env'], p['filter_env']):
         values = wire(env)
         assert len(values) % 2 == 0 and None not in values, env
         assert all(0 <= lvl <= 1 for lvl in values[1::2]), env
     assert 0 <= p['drive'] <= 10
-    assert len(wire(p['echo'])) == 5 and len(wire(p['reverb'])) == 3
-
-
-@pytest.mark.parametrize('key', LEAD_KEYS)
-def test_lead_echo_time_fits_its_buffer(sk, key):
-    """AMY can't delay past max_ms, so the tempo-sized time must fit."""
-    p = sk.LEADS[key]
-    max_ms = wire(p['echo'])[2]
-    assert sk.echo_ms(p['echo_div'], sk.TEMPO_BPM) <= max_ms
 
 
 # ---- unison_grid / stereo_unison ----
@@ -298,7 +304,7 @@ def pad(sk):
 def test_pad_builds_voices_on_its_bus(sk, pad):
     msgs = sk.pad_messages(pad)
     assert msgs[1] == {'synth': sk.PAD_SYNTH, 'num_voices': sk.PAD_VOICES, 'oscs_per_voice': 4,
-                       'bus': sk.PAD_BUS}
+                       'bus': sk.SPACE_BUS}
     assert {'synth': sk.PAD_SYNTH, 'synth_level': pad['level']} in msgs
 
 
@@ -337,12 +343,17 @@ def test_pad_filter_and_pan_move_the_sides_against_each_other(sk, pad):
         assert ff[o]['eg1'] == pad['filter_env_oct']
 
 
-def test_pad_bus_effects(sk, pad):
+def test_a_part_leaves_the_space_alone(sk, pad, lead):
+    assert not [m for m in sk.pad_messages(pad) + sk.lead_messages(lead) if 'synth' not in m]
+
+
+def test_the_space_is_its_constants_with_the_echo_at_the_tempo(sk):
     fx = {}
-    for m in bus_msgs(sk.pad_messages(pad), sk.PAD_BUS):
+    for m in sk.space_messages(120):
+        assert m['bus'] == sk.SPACE_BUS
         fx.update(m)
-    assert (fx['chorus'], fx['reverb'], fx['eq']) == (pad['chorus'], pad['reverb'], pad['eq'])
-    assert fx['echo'] == '0', 'echo is the most expensive effect; the pad bus runs without it'
+    assert (fx['chorus'], fx['reverb'], fx['eq']) == (sk.SPACE_CHORUS, sk.SPACE_REVERB, sk.SPACE_EQ)
+    assert wire(fx['echo'])[1] == sk.echo_ms(sk.SPACE_ECHO_DIV, 120)
 
 
 # ---- Lead ----
@@ -373,7 +384,7 @@ def test_unison_lead_is_two_one_voice_sides_on_its_bus(sk, lead):
     """Each stereo side is its own synth, so AMY renders the two on different cores."""
     msgs = sk.lead_messages(lead)
     assert msgs[:4] == [{'synth': s, 'num_voices': 0} for s in SIDES] + [
-        {'synth': s, 'num_voices': 1, 'oscs_per_voice': 2, 'bus': sk.LEAD_BUS} for s in SIDES]
+        {'synth': s, 'num_voices': 1, 'oscs_per_voice': 2, 'bus': sk.SPACE_BUS} for s in SIDES]
     assert sk.lead_synths(lead) == SIDES
     for s in SIDES:
         assert {'synth': s, 'portamento': lead['glide_ms']} in msgs
@@ -417,45 +428,31 @@ def test_ch_2_notes_and_amys_own_ccs_reach_both_lead_sides(sk, lead):
 
 
 @pytest.mark.parametrize('drive', [0, 2.0])
-def test_lead_drive_switches_soft_clip(sk, lead, drive):
+def test_a_unison_lead_voice_has_its_own_soft_clip(sk, lead, drive):
+    """Grit drives it, so it's always there: the patch's drive, or the clean drive for 0."""
     lead['drive'] = drive
     for s in SIDES:
         (m,) = osc_msgs(sk.lead_messages(lead), s, sk.LEAD_SAW)
-        if drive:
-            assert (m['dist_clip'], m['dist_drive']) == (1, drive)
-        else:
-            assert 'dist_clip' not in m and 'dist_drive' not in m
-
-
-def test_lead_bus_effects_follow_tempo(sk, lead):
-    fx = {}
-    for m in bus_msgs(sk.lead_messages(lead, tempo_bpm=120), sk.LEAD_BUS):
-        fx.update(m)
-    assert fx['chorus'] == '0'
-    assert fx['reverb'] == lead['reverb']
-    assert wire(fx['echo'])[1] == sk.echo_ms(lead['echo_div'], 120)
+        assert (m['dist_clip'], m['dist_drive']) == (1, drive or sk.GRIT_CLEAN_DRIVE)
 
 
 # ---- Output and CV ----
 
-def test_output_messages_put_a_soft_clipper_before_each_bus_volume(sk):
+def test_output_messages_put_a_soft_clipper_before_the_bus_volume(sk):
     assert sk.output_messages(3.0, 0.5) == [
-        {'bus': sk.PAD_BUS, 'dist_clip': 1, 'dist_drive': 0.5, 'dist_mix': 1},
-        {'bus': sk.PAD_BUS, 'volume': 3.0},
-        {'bus': sk.LEAD_BUS, 'dist_clip': 1, 'dist_drive': 0.5, 'dist_mix': 1},
-        {'bus': sk.LEAD_BUS, 'volume': 3.0}]
+        {'bus': sk.SPACE_BUS, 'dist_clip': 1, 'dist_drive': 0.5, 'dist_mix': 1},
+        {'bus': sk.SPACE_BUS, 'volume': 3.0}]
 
 
 def test_output_messages_default_to_the_named_constants(sk):
     msgs = sk.output_messages()
-    assert [m['volume'] for m in msgs if 'volume' in m] == [sk.OUTPUT_VOLUME] * 2
-    assert [m['dist_drive'] for m in msgs if 'dist_drive' in m] == [sk.SOFT_CLIP_DRIVE] * 2
+    assert [m['volume'] for m in msgs if 'volume' in m] == [sk.OUTPUT_VOLUME]
+    assert [m['dist_drive'] for m in msgs if 'dist_drive' in m] == [sk.SOFT_CLIP_DRIVE]
 
 
 def test_zero_drive_turns_the_clipper_off(sk):
     msgs = sk.output_messages(3.0, 0)
-    assert [m for m in msgs if 'dist_clip' in m] == [{'bus': sk.PAD_BUS, 'dist_clip': 0},
-                                                     {'bus': sk.LEAD_BUS, 'dist_clip': 0}]
+    assert [m for m in msgs if 'dist_clip' in m] == [{'bus': sk.SPACE_BUS, 'dist_clip': 0}]
 
 
 def test_soft_clip_drive_is_in_amys_range(sk):
@@ -498,7 +495,7 @@ def test_there_is_a_pair_lead():
 def test_pair_voice_is_one_mono_chain(sk, pair):
     msgs = sk.lead_messages(pair)
     assert msgs[:3] == [{'synth': sk.LEAD_SYNTH, 'num_voices': 0}, {'synth': sk.LEAD_R_SYNTH, 'num_voices': 0},
-                        {'synth': sk.LEAD_SYNTH, 'num_voices': 1, 'oscs_per_voice': 4, 'bus': sk.LEAD_BUS}]
+                        {'synth': sk.LEAD_SYNTH, 'num_voices': 1, 'oscs_per_voice': 4, 'bus': sk.SPACE_BUS}]
     assert sk.lead_synths(pair) == (sk.LEAD_SYNTH,)
     assert not by_synth(msgs, sk.LEAD_R_SYNTH)[1:], 'a mono chain has no right side'
     assert not [m for m in msgs if 'midi_note_cmd' in m or 'midi_cc' in m], 'ch 2 plays synth 2 directly'
@@ -547,13 +544,6 @@ def test_pair_saws_ignore_velocity_so_only_the_head_responds(sk, pair):
         assert m['amp'] == {'const': sk.OSC_AMP, 'vel': 0}
 
 
-def test_every_lead_sets_the_lead_bus_eq(sk):
-    """Switching leads must reset the EQ a previous lead boosted."""
-    for key in LEAD_KEYS:
-        p = sk.LEADS[key]
-        assert {'bus': sk.LEAD_BUS, 'eq': p['eq']} in sk.lead_messages(p)
-
-
 # ---- Program changes ----
 
 BOOTED = {'pad': 'abyss', 'lead': 'hook'}
@@ -573,7 +563,7 @@ def test_pc_on_the_pad_channel_rebuilds_that_pad(sk, n):
     playing, msgs = sk.program_change(sk.PAD_CHANNEL, n + 1, BOOTED)
     name = sk.PAD_BANK[n]
     assert playing == {'pad': name, 'lead': 'hook'}
-    assert msgs == sk.pad_messages(sk.PADS[name])
+    assert msgs == sk.pad_messages(sk.PADS[name]) + sk.space_messages()
 
 
 @pytest.mark.parametrize('n', range(len(LEAD_KEYS)))
@@ -581,7 +571,7 @@ def test_pc_on_the_lead_channel_rebuilds_that_lead(sk, n):
     playing, msgs = sk.program_change(sk.LEAD_CHANNEL, n + 1, BOOTED)
     name = sk.LEAD_BANK[n]
     assert playing == {'pad': 'abyss', 'lead': name}
-    assert msgs == sk.lead_messages(sk.LEADS[name])
+    assert msgs == sk.lead_messages(sk.LEADS[name]) + sk.space_messages()
 
 
 @pytest.mark.parametrize('channel,program', [(1, 0), (1, 6), (1, 127), (2, 0), (2, 4), (2, 127)])
@@ -590,7 +580,7 @@ def test_pc_past_the_bank_keeps_the_sound_but_still_rebuilds_it(sk, channel, pro
     playing, msgs = sk.program_change(channel, program, BOOTED)
     assert playing == BOOTED
     expected = sk.pad_messages(sk.PADS['abyss']) if channel == 1 else sk.lead_messages(sk.LEADS['hook'])
-    assert msgs == expected
+    assert msgs == expected + sk.space_messages(), 'the preset rewrote the chorus and EQ: the space goes back'
 
 
 def test_pc_on_another_channel_does_nothing(sk):
@@ -628,11 +618,11 @@ def test_on_midi_switches_and_tracks_the_playing_sound(fresh):
     fresh.playing = dict(BOOTED)
     fresh.on_midi(bytes([0xC0, 1]))                  # ch 1, PC 1
     assert fresh.playing['pad'] == fresh.PAD_BANK[0]
-    assert fresh.amy.sent == fresh.pad_messages(fresh.PADS[fresh.PAD_BANK[0]])
+    assert fresh.amy.sent == fresh.pad_messages(fresh.PADS[fresh.PAD_BANK[0]]) + fresh.space_messages()
     fresh.amy.sent.clear()
     fresh.on_midi(bytes([0xC1, 3]))                  # ch 2, PC 3
     assert fresh.playing == {'pad': fresh.PAD_BANK[0], 'lead': fresh.LEAD_BANK[2]}
-    assert fresh.amy.sent == fresh.lead_messages(fresh.LEADS[fresh.LEAD_BANK[2]])
+    assert fresh.amy.sent == fresh.lead_messages(fresh.LEADS[fresh.LEAD_BANK[2]]) + fresh.space_messages()
 
 
 @pytest.mark.parametrize('message', [b'\x90\x3c\x64', b'\xb0\x0a\x10', b'\xb0\x40\x7f',
@@ -661,8 +651,42 @@ def merged_coef(messages, synth, osc, key):
     return out
 
 
-def test_expression_ccs_are_74_to_77(sk):
-    assert sk.EXPRESSION_CCS == (74, 75, 76, 77)
+def test_the_expression_ccs_are_a_fixed_set_per_part(sk):
+    assert sk.EXPRESSION_CCS == (71, 74, 75, 76, 77, 91, 93)
+
+
+@pytest.mark.parametrize('cc,level,top', [(91, 'SPACE_REVERB', 'THROW_REVERB_LEVEL'),
+                                          (93, 'SPACE_CHORUS', 'THROW_CHORUS_LEVEL')])
+def test_a_space_cc_runs_its_level_from_the_space_as_built_to_the_top(sk, cc, level, top):
+    name = {91: 'reverb', 93: 'chorus'}[cc]
+    def sent(v):
+        (m,) = sk.cc_messages(cc, v, {'pad': 'abyss', 'lead': 'hook'})
+        assert m['bus'] == sk.SPACE_BUS and set(m) == {'bus', name}
+        assert ',' not in m[name], 'only the level: the rest of the effect stays as built'
+        return float(m[name])
+    assert sent(0) == pytest.approx(wire(getattr(sk, level))[0], abs=1e-3)
+    assert sent(127) == pytest.approx(getattr(sk, top), abs=1e-3)
+    assert sent(0) < sent(64) < sent(127)
+
+
+@pytest.mark.parametrize('pad', UNISON_PAD_KEYS + CHORD_KEYS)
+def test_cc_71_moves_the_pad_cutoff_two_octaves_either_way(sk, pad):
+    p = sk.PADS[pad]
+    def cutoff(v):
+        msgs = sk.cc_messages(71, v, {'pad': pad, 'lead': 'hook'})
+        assert [(m['synth'], m['osc']) for m in msgs] == [(sk.PAD_SYNTH, sk.OSC_L), (sk.PAD_SYNTH, sk.OSC_R)]
+        return msgs[0]['filter_freq']['const']
+    assert cutoff(64) == pytest.approx(p['cutoff_hz'], rel=0.02)
+    assert cutoff(0) == pytest.approx(p['cutoff_hz'] / 2 ** sk.PAD_CUTOFF_OCT, rel=0.02)
+    assert cutoff(127) == pytest.approx(p['cutoff_hz'] * 2 ** sk.PAD_CUTOFF_OCT, rel=0.02)
+
+
+def test_cc_71_keeps_the_cv_routing(sk):
+    routing = {'cutoff': [100, -50, 0, 0]}
+    (m, _) = sk.cc_messages(71, 64, {'pad': 'glow', 'lead': 'hook'}, routing)
+    built = osc_msgs(sk.pad_messages(sk.PADS['glow'], routing=routing), sk.PAD_SYNTH, sk.OSC_L)
+    (base,) = [b for b in built if 'filter_freq' in b]
+    assert m['filter_freq']['const'] == pytest.approx(base['filter_freq']['const'])
 
 
 @pytest.mark.parametrize('value,expected', [(0, -1), (64, 0), (127, 1), (32, -0.5)])
@@ -690,11 +714,11 @@ def test_brightness_at_64_matches_the_built_lead(sk, lead):
 
 
 @pytest.mark.parametrize('lead', LEAD_KEYS)
-def test_echo_throw_runs_from_the_patch_echo_to_the_throw(sk, lead):
-    level, _, _, feedback, _ = sk.LEADS[lead]['echo'].split(',')
+def test_echo_throw_runs_from_the_space_echo_to_the_throw(sk, lead):
+    level, _, _, feedback, _ = sk.SPACE_ECHO.split(',')
     def echo(v):
         (m,) = sk.cc_messages(75, v, {'pad': 'abyss', 'lead': lead})
-        assert m['bus'] == sk.LEAD_BUS
+        assert m['bus'] == sk.SPACE_BUS
         f = m['echo'].split(',')
         assert f[1] == f[2] == f[4] == ''          # time, buffer and filter untouched
         return float(f[0]), float(f[3])
@@ -722,17 +746,28 @@ def test_movement_at_64_matches_the_built_pad(sk, pad):
         assert merged_coef(built, sk.PAD_SYNTH, osc, 'pan')['mod1'] == pytest.approx(merged_coef(msgs, sk.PAD_SYNTH, osc, 'pan')['mod1'])
 
 
+@pytest.mark.parametrize('lead', LEAD_KEYS)
 @pytest.mark.parametrize('value', [0, 127])
-def test_grit_drives_the_lead_bus_clipper_and_turns_the_bus_down(sk, value):
-    drive, volume = sk.cc_messages(77, value, {'pad': 'abyss', 'lead': 'hook'})
-    expected = sk.SOFT_CLIP_DRIVE if value == 0 else sk.GRIT_MAX_DRIVE
-    assert drive == {'bus': sk.LEAD_BUS, 'dist_drive': pytest.approx(expected)}
-    assert volume['bus'] == sk.LEAD_BUS
+def test_grit_drives_the_lead_voice_clip_and_turns_the_lead_down(sk, lead, value):
+    """Grit is the lead's own: it never touches the shared bus (the pad stays clean)."""
+    p = sk.LEADS[lead]
+    msgs = sk.cc_messages(77, value, {'pad': 'abyss', 'lead': lead})
+    assert not [m for m in msgs if 'bus' in m]
+    expected = (p['drive'] or sk.GRIT_CLEAN_DRIVE) if value == 0 else sk.GRIT_MAX_DRIVE
+    drives = [m['dist_drive'] for m in msgs if 'dist_drive' in m]
+    assert drives and all((d['const'] if isinstance(d, dict) else d) == pytest.approx(expected) for d in drives)
+    levels = [m['synth_level'] for m in msgs if 'synth_level' in m]
+    assert len(levels) == len(sk.lead_synths(p))
     if value == 0:
-        assert volume['volume'] == pytest.approx(sk.OUTPUT_VOLUME)   # clean = exactly the boot output
+        assert levels[0] == pytest.approx(p['level'])   # clean = exactly the patch as built
     else:
-        assert 0.3 * sk.OUTPUT_VOLUME < volume['volume'] < sk.OUTPUT_VOLUME
+        assert 0.2 * p['level'] < levels[0] < p['level']
     assert sk.GRIT_MAX_DRIVE <= 16   # AMY's cap
+
+
+def test_grit_keeps_the_sirens_velocity_drive(sk):
+    (head,) = [m for m in sk.cc_messages(77, 100, {'pad': 'abyss', 'lead': 'sirens'}) if 'dist_drive' in m]
+    assert head['osc'] == sk.PAIR_HEAD and head['dist_drive']['vel'] == sk.LEADS['sirens']['drive_vel']
 
 
 def test_soft_clip_matches_amys_curve(sk):
@@ -761,19 +796,18 @@ def test_a_program_change_keeps_the_ccs(fresh):
     fresh.amy.sent.clear()
     fresh.on_midi(bytes([0xC1, 3]))              # ch 2: Sirens
     playing = fresh.playing
-    assert fresh.amy.sent == (fresh.lead_messages(fresh.LEADS['sirens'])
+    assert fresh.amy.sent == (fresh.lead_messages(fresh.LEADS['sirens']) + fresh.space_messages()
                               + fresh.cc_messages(74, 20, playing) + fresh.cc_messages(76, 0, playing))
 
 
 def test_until_a_cc_arrives_a_program_change_sends_only_the_patch(fresh):
     fresh.amy.sent.clear()
     fresh.on_midi(bytes([0xC0, 1]))
-    assert fresh.amy.sent == fresh.pad_messages(fresh.PADS[fresh.PAD_BANK[0]])
+    assert fresh.amy.sent == fresh.pad_messages(fresh.PADS[fresh.PAD_BANK[0]]) + fresh.space_messages()
 
 
 # ---- Dub, the chord pad (a pad-bank sound with voice='chord') ----
 
-CHORD_KEYS = [k for k, v in sk_static.PADS.items() if v['voice'] == 'chord']
 
 
 def test_the_chord_pads_follow_the_drifting_ones_in_the_bank(sk):
@@ -784,7 +818,7 @@ def test_the_chord_pads_follow_the_drifting_ones_in_the_bank(sk):
 
 def test_there_are_only_two_parts(sk):
     assert not [n for n in dir(sk) if n.startswith('STAB')]
-    assert (sk.PAD_SYNTH, sk.LEAD_SYNTH, sk.PAD_BUS, sk.LEAD_BUS) == (1, 2, 0, 1)
+    assert (sk.PAD_SYNTH, sk.LEAD_SYNTH, sk.SPACE_BUS) == (1, 2, 0)
     assert sorted(sk.held) == [sk.PAD_CHANNEL, sk.LEAD_CHANNEL]
 
 
@@ -799,9 +833,6 @@ def test_chord_pad_values_in_range(sk, key):
     for env in (p['amp_env'], p['filter_env']):
         values = wire(env)
         assert len(values) % 2 == 0 and None not in values and all(0 <= v <= 1 for v in values[1::2]), env
-    assert len(wire(p['chorus'])) in (1, 4) and len(wire(p['echo'])) == 5
-    assert len(wire(p['reverb'])) == 3 and len(wire(p['eq'])) == 3
-    assert sk.echo_ms(p['echo_div'], sk.TEMPO_BPM) <= int(wire(p['echo'])[2])
 
 
 @pytest.mark.parametrize('key', CHORD_KEYS)
@@ -811,7 +842,7 @@ def test_a_chord_voice_is_a_whole_chord_on_the_stereo_pair(sk, key):
     assert msgs == sk.chord_pad_messages(p)
     assert msgs[0] == {'synth': sk.PAD_SYNTH, 'num_voices': 0}
     assert msgs[1] == {'synth': sk.PAD_SYNTH, 'num_voices': sk.CHORD_VOICES, 'oscs_per_voice': 2,
-                       'bus': sk.PAD_BUS}
+                       'bus': sk.SPACE_BUS}
     assert not [m for m in msgs if m.get('osc') in (sk.OSC_LFO, sk.OSC_LFO2)], 'no drift LFOs on a chord voice'
     groups = 1 + len(p['chord'])
     pans = []
@@ -837,22 +868,6 @@ def test_cv_reaches_a_chord_pads_cutoff_like_every_pad(sk, key):
             'eg1': p['filter_env_oct'], 'ext0': pytest.approx(k), 'ext1': pytest.approx(-0.4 * k)}
 
 
-@pytest.mark.parametrize('key', CHORD_KEYS)
-def test_a_chord_pad_sets_every_pad_bus_effect_with_the_echo_at_the_tempo(sk, key):
-    p = sk.PADS[key]
-    fx = {}
-    for m in bus_msgs(sk.pad_messages(p, tempo_bpm=120), sk.PAD_BUS):
-        fx.update(m)
-    assert (fx['chorus'], fx['reverb'], fx['eq']) == (p['chorus'], p['reverb'], p['eq'])
-    assert wire(fx['echo'])[1] == sk.echo_ms(p['echo_div'], 120) > 0
-
-
-def test_a_unison_pad_keeps_the_pad_bus_echo_off(sk):
-    """Loading Glow after Dub must turn Dub's echo off, so its CPU is freed."""
-    for key in ('glow', 'abyss'):
-        assert {'bus': sk.PAD_BUS, 'echo': '0'} in sk.pad_messages(sk.PADS[key])
-
-
 def test_stereo_unison_without_a_chord_is_unchanged(sk):
     (left, right) = sk.stereo_unison(1, 6, 14, 0.7, 0.7, 0.2, layers=2, layer_oct=1.0)
     assert left['unison'][4:] == [2, 1.0]
@@ -861,10 +876,10 @@ def test_stereo_unison_without_a_chord_is_unchanged(sk):
 def test_a_program_change_on_channel_1_loads_dub(sk):
     playing = {'pad': 'abyss', 'lead': 'hook'}
     new, msgs = sk.program_change(sk.PAD_CHANNEL, 3, playing)
-    assert new == {'pad': 'dub', 'lead': 'hook'} and msgs == sk.chord_pad_messages(sk.PADS['dub'])
+    assert new == {'pad': 'dub', 'lead': 'hook'}
+    assert msgs == sk.chord_pad_messages(sk.PADS['dub']) + sk.space_messages()
     new, msgs = sk.program_change(sk.PAD_CHANNEL, 1, new)
-    assert new['pad'] == 'glow' and msgs == sk.pad_messages(sk.PADS['glow'])
-    assert {'bus': sk.PAD_BUS, 'echo': '0'} in msgs
+    assert new['pad'] == 'glow' and msgs == sk.pad_messages(sk.PADS['glow']) + sk.space_messages()
 
 
 def test_boot_builds_the_pad_before_the_lead(sk):
@@ -880,18 +895,35 @@ def test_boot_messages_still_take_pad_and_lead_positionally(sk):
     assert sk.boot_messages('dub', 'saw', 100) == sk.boot_messages('dub', 'saw', tempo_bpm=100)
 
 
-def test_movement_is_a_no_op_on_a_chord_pad(sk):
-    assert sk.cc_messages(sk.CC_MOVEMENT, 127, {'pad': 'dub', 'lead': 'hook'}) == []
-    assert sk.cc_messages(sk.CC_MOVEMENT, 0, {'pad': 'dub', 'lead': 'hook'}) == []
-    assert sk.cc_messages(sk.CC_MOVEMENT, 127, {'pad': 'glow', 'lead': 'hook'}) != []
+@pytest.mark.parametrize('key', CHORD_KEYS)
+def test_cc_76_sets_a_chord_stabs_length_and_filter_sweep_together(sk, key):
+    p = sk.PADS[key]
+    def shape(v):
+        msgs = sk.cc_messages(sk.CC_MOVEMENT, v, {'pad': key, 'lead': 'hook'})
+        assert [m['osc'] for m in msgs] == [sk.OSC_L, sk.OSC_R]
+        m = msgs[0]
+        return wire(m['bp0']), wire(m['bp1']), m['filter_freq']['eg1']
+    amp, flt, eg = shape(64)
+    assert (amp, flt, eg) == (wire(p['amp_env']), wire(p['filter_env']), pytest.approx(p['filter_env_oct']))
+    long_amp, _, long_eg = shape(127)
+    short_amp, _, short_eg = shape(0)
+    assert long_amp[0] == short_amp[0] == amp[0], 'the attack stays as designed'
+    assert long_amp[2] == pytest.approx(amp[2] * sk.CHORD_LENGTH_MAX, abs=1)
+    assert short_amp[2] == pytest.approx(amp[2] / sk.CHORD_LENGTH_MAX, abs=1)
+    assert long_eg == pytest.approx(p['filter_env_oct'] * sk.CHORD_SWEEP_MAX)
+    assert short_eg == pytest.approx(p['filter_env_oct'] / sk.CHORD_SWEEP_MAX)
+    assert long_amp[1::2] == amp[1::2], 'levels stay as designed'
+
+
+def test_cc_76_on_a_drifting_pad_is_still_movement(sk):
+    msgs = sk.cc_messages(sk.CC_MOVEMENT, 127, {'pad': 'glow', 'lead': 'hook'})
+    assert msgs and not [m for m in msgs if 'bp0' in m]
 
 
 def test_the_other_expression_ccs_still_work_with_dub_playing(sk):
     playing = {'pad': 'dub', 'lead': 'hook'}
-    for cc in (sk.CC_BRIGHTNESS, sk.CC_ECHO_THROW, sk.CC_GRIT):
+    for cc in (sk.CC_BRIGHTNESS, sk.CC_ECHO_THROW, sk.CC_GRIT, sk.CC_REVERB, sk.CC_CHORUS):
         assert sk.cc_messages(cc, 100, playing) == sk.cc_messages(cc, 100, {'pad': 'glow', 'lead': 'hook'})
-    ccs = {sk.CC_MOVEMENT: 90, sk.CC_BRIGHTNESS: 20}
-    assert sk.expression_messages(ccs, playing) == sk.cc_messages(sk.CC_BRIGHTNESS, 20, playing)
 
 
 def test_panel_state_says_which_voice_the_pad_is(fresh):
@@ -920,15 +952,13 @@ def test_tempo_messages_retime_in_place(sk):
     msgs = sk.tempo_messages(100, playing)
     assert {'synth': sk.PAD_SYNTH, 'osc': sk.OSC_LFO, 'freq': sk.drift_hz(100)} in msgs
     assert {'synth': sk.PAD_SYNTH, 'osc': sk.OSC_LFO2, 'freq': sk.drift_hz(100)} in msgs
-    assert {'bus': sk.LEAD_BUS, 'echo': ',450,,,'} in msgs
-    assert not [m for m in msgs if m.get('bus') == sk.PAD_BUS], 'the drifting pads have no echo to retime'
+    assert [m for m in msgs if 'bus' in m] == [{'bus': sk.SPACE_BUS, 'echo': ',450,,,'}], 'one echo to retime'
     assert not any('num_voices' in m or 'wave' in m for m in msgs), 'nothing is rebuilt'
 
 
-def test_tempo_retimes_dubs_echo_instead_of_the_pad_lfos(sk):
+def test_tempo_retimes_only_the_space_echo_under_a_chord_stab(sk):
     msgs = sk.tempo_messages(100, {'pad': 'dub', 'lead': 'hook'})
-    assert {'bus': sk.PAD_BUS, 'echo': ',450,,,'} in msgs
-    assert {'bus': sk.LEAD_BUS, 'echo': ',450,,,'} in msgs
+    assert msgs == [{'bus': sk.SPACE_BUS, 'echo': ',450,,,'}]
     assert not [m for m in msgs if 'osc' in m], 'a chord pad has no drift LFOs'
     assert not any('num_voices' in m or 'wave' in m for m in msgs), 'nothing is rebuilt'
 
@@ -949,9 +979,11 @@ def test_a_program_change_uses_the_followed_tempo(fresh):
     fresh.follow_tempo((100, 'ext'))
     fresh.follow_tempo((100, 'ext'))
     fresh.amy.sent.clear()
-    fresh.on_midi(bytes([0xC1, 2]))
-    (echo,) = [m['echo'] for m in fresh.amy.sent if m.get('bus') == fresh.LEAD_BUS and 'echo' in m]
-    assert echo.split(',')[1] == '450'
+    fresh.on_midi(bytes([0xC0, 1]))              # Glow: its drift follows the clock
+    (lfo,) = [m for m in fresh.amy.sent if m.get('osc') == fresh.OSC_LFO and 'freq' in m]
+    assert lfo['freq'] == pytest.approx(fresh.drift_hz(100))
+    (echo,) = [m['echo'] for m in fresh.amy.sent if m.get('bus') == fresh.SPACE_BUS and 'echo' in m]
+    assert echo.split(',')[1] == '450'          # the space echo, put back at the followed tempo
 
 
 def test_channel_3_is_ignored(fresh):
@@ -1160,7 +1192,7 @@ def test_after_a_failsafe_the_sounds_are_rebuilt_once_the_tones_end(fresh):
     assert fresh.amy.sent == fresh.rebuild_messages(fresh.playing, fresh.ccs, fresh.tempo[0])
     assert fresh.playing['lead'] == 'sirens'                          # the sounds that were playing, not the defaults
     assert {'synth': fresh.PAD_SYNTH, 'num_voices': fresh.PAD_VOICES, 'oscs_per_voice': 4,
-            'bus': fresh.PAD_BUS} in fresh.amy.sent or fresh.playing['pad'] == 'dub'
+            'bus': fresh.SPACE_BUS} in fresh.amy.sent or fresh.playing['pad'] == 'dub'
     assert fresh.held[fresh.PAD_CHANNEL] == set()
     fresh.amy.sent.clear()
     clock[0] += 5000

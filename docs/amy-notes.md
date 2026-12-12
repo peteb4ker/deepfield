@@ -60,17 +60,18 @@ by `bench/cpu_board.py`, at 4 pad voices. Peaks swing ±0.03 run to run.
 | Dub chord + Hook | 0.60 |
 | Abyss + Hook after 5 program changes | 0.75 |
 
-Peaks with 4 notes held (Am7) and a Hook note held 2.5 s, injected with
-`amy.process_single_midi_byte` while the sequencer clock ran, sampled every
-20 ms. A chord stab holds 2 voices, so 2 of its 4 notes sound. [board 2026-12-11]
+With both parts on one bus and one space (since v0.40): idle 0.21, and peaks
+with 4 pad notes (57, 60, 64, 67) and a Hook note (69) held 2.5 s, sampled
+every 20 ms. A chord stab holds 2 voices, so 2 of its
+4 notes sound. [board 2026-12-11]
 
 | Patch | Peak |
 |---|---|
-| Glow, 4 notes + Hook | 0.76 |
-| Abyss, 4 notes + Hook | 0.76 |
-| Dub, 4 notes + Hook | 0.60 |
-| Pluck, 4 notes + Hook | 0.62 |
-| Organ, 4 notes + Hook | 0.57 |
+| Glow + Hook | 0.60 |
+| Abyss + Hook | 0.61 |
+| Dub + Hook | 0.48 |
+| Pluck + Hook | 0.44 |
+| Organ + Hook | 0.40 |
 
 What each change saved from Abyss or Glow with Hook at 6 pad voices (peak 0.92
 and 0.91), measured by changing the sound data in memory
@@ -170,6 +171,19 @@ and 0.91), measured by changing the sound data in memory
 
 - Effects are per bus (0–3). Set them after building the synths: loading a
   factory patch rewrites the chorus. [board 2026-11-28]
+- **No sends.** Each osc plays into one bus (its `bus` field), and a bus runs
+  its effects in place, in the order dist, EQ, chorus, echo, reverb; the buses
+  are then summed, each at its own `volume`. There's no bus-to-bus send and no
+  per-voice send level. Echo adds `level × delay` to the dry signal and reverb
+  adds `level × tail`, so the dry signal always passes at full. Sharing a
+  reverb means sharing a bus. [source AMY 9cdf615]
+- **Resending an echo keeps its tail.** `config_echo` allocates the delay line
+  only when there is none, so a full `echo=` string sent again (as after a
+  program change) changes the settings without clearing the repeats.
+  [source AMY 9cdf615]
+- **Level-only reverb and chorus updates.** `reverb='0.6'` and
+  `chorus='0.9'` change only the level and keep the rest of the effect.
+  [source AMY 9cdf615] [sim AMY 9cdf615]
 - **Partial updates work.** A bus `echo='0.7,,,0.75,'` changes only level and
   feedback (blank fields stay unset), so the delay buffer isn't rebuilt.
   `dist_drive` and `volume` can be sent to a bus on their own, and a
@@ -196,8 +210,9 @@ and 0.91), measured by changing the sound data in memory
   7–10 dB over full scale. With drive 0.7 at volume 3.4, the worst case found
   (a wide six-note chord at CV1 0 V plus the lead) peaks around −1 dBFS.
   [sim AMY 9cdf615] [board 2026-12-02]
-- Through the clipper at drive 0.7, the pads match in loudness within about
-  0.3 dB and the leads within about 1 dB, K-weighted. [sim AMY 9cdf615]
+- Through the shared bus's clipper at drive 0.7, the drifting pads match in
+  loudness within about 0.2 dB and the leads within about 0.2 dB, K-weighted
+  (a held three-note chord, a held lead note). [sim AMY 9cdf615]
 - A bus `eq='4,3,3'` after the clipper acts as about +3 dB of flat makeup gain.
   [sim AMY 9cdf615]
 - `amy.dump_state()` shows what's loaded, with coefficients rounded (0.9 shows
@@ -208,7 +223,7 @@ and 0.91), measured by changing the sound data in memory
 - **A program change loads an AMY preset over the synth on that channel**
   before Python sees the message (`amy_received_program_change`), with no off
   switch. It also rewrites that synth's bus EQ and chorus. The sketch rebuilds
-  its patch and bus effects over it. [source AMY 9cdf615] [board 2026-12-07]
+  its patch and the space over it. [source AMY 9cdf615] [board 2026-12-07]
 - **No CC touches the patches by default.** AMY maps CCs only through
   per-synth `ic` mappings, and the board has none (`dump_state` shows only the
   `i1ic255` clear-all headers). The Juno CC handler isn't enabled. CCs 0–127 on

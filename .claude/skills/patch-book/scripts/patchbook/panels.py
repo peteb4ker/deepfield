@@ -292,7 +292,7 @@ def _wire(fx, name, default='0'):
 
 
 def draw_effects(c, x, y, w, h, p):
-    module(c, x, y, w, h, 'Effects · bus %d' % p.bus)
+    module(c, x, y, w, h, 'The space · shared by both parts')
     ch, rv, ec = _wire(p.fx, 'chorus'), _wire(p.fx, 'reverb'), _wire(p.fx, 'echo')
     eq = nums(p.fx.get('eq', '0,0,0'))
     row1, row2 = y + h - 48, y + h - 104
