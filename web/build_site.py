@@ -40,9 +40,9 @@ SCREEN_SCALE = 3          # OLED pixels to PNG pixels
 SCREEN_MS = 5000          # the panel clock for the screens: awake, mid-animation
 KIND_TITLE = {'pad': 'Pads', 'stab': 'Chord stabs', 'lead': 'Leads'}
 KIND_NOTE = {
-    'pad': 'MIDI ch 1. Held Am7 chord: a slow attack, the drift, then the tail.',
-    'stab': 'MIDI ch 1. Each note plays a whole chord: off-beat sixteenths, then the echo.',
-    'lead': 'MIDI ch 2. An eighth-note phrase that glides, a held note, then the echo.',
+    'pad': 'MIDI channel 1. A held Am7 chord with its slow attack and drift, then the tail.',
+    'stab': 'MIDI channel 1. Each note plays a whole chord, here in off-beat sixteenths, then the echo.',
+    'lead': 'MIDI channel 2. An eighth-note phrase that glides, a held note, then the echo.',
 }
 
 
@@ -210,25 +210,25 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py', scale=SCREEN_SCALE):
 
     p = ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0)
     p.tick(SCREEN_MS)
-    shot('home', 'Home: the scene above (dunes, moons, the creature and its echo ghosts), the pad, lead and space rail below', p)
+    shot('home', 'The home screen, with the scene of dunes, moons, the creature and its echo ghosts above the pad, lead and space controls', p)
     p.press(state, SCREEN_MS)
     p.turn(1, state, SCREEN_MS)
-    shot('browse', 'Browsing the pad bank: channel and program change in the title strip', p)
+    shot('browse', 'Browsing the pad bank, with the channel and program change in the title strip', p)
     p.hold(state, SCREEN_MS)
     p.turn(3, state, SCREEN_MS)
     p.press(state, SCREEN_MS)
-    shot('macro', 'Setting a macro: the value and a meter with 0 marked', p)
+    shot('macro', 'Setting a macro, with its value and a meter that marks 0', p)
     p.hold(state, SCREEN_MS)
     p.hold(state, SCREEN_MS)
-    shot('system', 'The menu on its System tab: CPU, both CV inputs, held notes and the tempo', p)
+    shot('system', 'The System tab, showing CPU, both CV inputs, held notes and the tempo', p)
     p.turn(1, state, SCREEN_MS)
-    shot('cv-tab', 'The menu on its CV tab: every route at a glance, before going in', p)
+    shot('cv-tab', 'The CV tab, showing every route before you go in', p)
     p.press(state, SCREEN_MS)
-    shot('cv', 'In the CV page: each part\'s targets by CV1 and CV2, each cell drawn as where its route puts the target', p)
+    shot('cv', 'Inside the CV page, each part\'s targets against CV1 and CV2, each cell drawn where its route puts the target', p)
     p.turn(7, state, SCREEN_MS)
     p.press(state, SCREEN_MS)
-    shot('cv-cell', 'Setting a CV route: amount, then offset, and the sweep they make', p)
-    shot('saver', 'The screensaver after a minute untouched: two bands of drifting stars',
+    shot('cv-cell', 'Setting a CV route\'s amount and offset, and the sweep they make', p)
+    shot('saver', 'The screensaver after a minute untouched, with two bands of drifting stars',
          ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0), ui.SAVER_MS * 3)
     return shots
 
@@ -339,14 +339,14 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 <main>
   <section id="listen" class="wrap">
     <h2 class="section-title">Listen</h2>
-    <p class="section-note">Every patch in the bank, rendered by the desktop AMY engine from the current <code>sketch.py</code>: the same engine and commit the board runs, with no mixing or mastering. Tap a waveform to play.</p>
+    <p class="section-note">Every patch in the bank, rendered from the current <code>sketch.py</code> by the desktop AMY engine at the same commit the board runs. Nothing is mixed or mastered. Tap a waveform to play it.</p>
     {groups}
   </section>
 
   <section id="panel" class="band">
     <div class="wrap">
       <h2 class="section-title">The panel</h2>
-      <p class="section-note">An optional 128×128 OLED and push encoder. One knob: turn moves the focus, press edits, hold goes back. These are drawn by the panel's own code.</p>
+      <p class="section-note">An optional 128×128 OLED and push encoder. Turn the knob to move the focus, press to edit, and hold to go back. The panel's own code drew these screens.</p>
       <div class="screens">{screens}
       </div>
     </div>
@@ -354,7 +354,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 
   <section id="play" class="wrap">
     <h2 class="section-title">Playing it</h2>
-    <p class="section-note">On stage there's no USB: a sequencer over MIDI, two CV inputs and the panel. From the <a href="{repo}/blob/main/docs/control-map.md">control map</a>.</p>
+    <p class="section-note">On stage the board has no USB connection, so you play it from a MIDI sequencer, two CV inputs and the panel. This comes from the <a href="{repo}/blob/main/docs/control-map.md">control map</a>.</p>
     <div class="table-wrap"><table class="controls"><thead><tr><th scope="col">Input</th><th scope="col">Target</th><th scope="col">Range and behavior</th></tr></thead><tbody>{table}</tbody></table></div>
   </section>
 
@@ -362,7 +362,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
     <div class="wrap two-col">
       <div>
         <h2 class="section-title">Getting started</h2>
-        <p class="section-note">The tooling runs in a <a href="https://docs.astral.sh/uv/">uv</a> environment: install, run the tests, render the patches, and deploy to a board on USB.</p>
+        <p class="section-note">The tooling runs in a <a href="https://docs.astral.sh/uv/">uv</a> environment. These commands install it, run the tests, render the patches, and deploy to a board over USB.</p>
         {steps}
       </div>
       <div>

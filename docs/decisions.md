@@ -1,8 +1,8 @@
 # Decisions
 
-The sound, behavior and project choices in force, grouped by area. Nothing in the
-[issues](https://github.com/peteb4ker/deepfield/issues) that needs a choice is built until the choice is
-signed off on the issue and recorded here. When a decision replaces another, its row is rewritten and
+The sound, behavior and project choices in force, grouped by area. When an
+[issue](https://github.com/peteb4ker/deepfield/issues) needs a choice, the
+choice is signed off on the issue and recorded here before anything is built. When a decision replaces another, its row is rewritten and
 dated again. [CHANGELOG](../CHANGELOG.md) records what each version changed.
 How each decision works in detail lives in the linked docs.
 
@@ -10,7 +10,7 @@ How each decision works in detail lives in the linked docs.
 
 | Since | Decision |
 |---|---|
-| 2026-12-10 | **A small bank of opinionated, musical patches, decided at build time.** The AMYboard can be configured almost without limit; deepfield fixes those choices in `sketch.py` so that playing needs no menus and no long parameter lists: pick a patch, play it, and shape it with a handful of controls. A new option becomes a build-time choice, not a live parameter or a panel menu. |
+| 2026-12-10 | **A small bank of patches, decided at build time.** The AMYboard can be set up in almost any way, and deepfield makes those choices in `sketch.py`. You pick a patch, play it, and shape it with a handful of controls. A new option becomes a build-time choice, such as a patch or a constant, rather than a live parameter or a panel menu. |
 | 2026-11-28 | **The AMYboard plays stereo poly parts: pads, leads and chord stabs.** Bass and mono plucks come from other modules in the case. |
 | 2026-12-09 | **At most two parts: a pad on ch 1 and a lead on ch 2.** Chord stabs live in the pad bank, so picking one replaces the pad. |
 | 2026-11-28 | **The repo owns `sketch.py`.** AMYboard Online never writes to the board. |
@@ -81,7 +81,7 @@ The panel's behavior in full is in [control-map](control-map.md).
 | 2026-12-09 | **CV noise doesn't redraw the home screen**: CV redraws it only when the star count changes. |
 | 2026-12-11 | **CV routing is a separate page beside System:** every target by CV1 and CV2; a cell opens in the modal box to set its amount, then its offset. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
 | 2026-12-12 | **The CV page is a tree by part, its cells drawn as where each route puts its target:** targets under PAD, LEAD and SPACE with their pictograms, four rows at a time, scrolling with the cursor, CV1 and CV2 as columns headed by jacks. A cell shows the offset as a thin line from the MIDI value, the 0–5 V sweep as a thick span, and a live tick for the CV now. The cursor lights its row and jack, and a footer names the route with its amount and offset. ([#35](https://github.com/peteb4ker/deepfield/issues/35), [#32](https://github.com/peteb4ker/deepfield/issues/32)) |
-| 2026-12-12 | **System and CV are one menu under a `SYS \| CV` tab strip, drawn alike:** hold on home opens the System tab; on the tabs turn picks the page; press goes in a level (CV's cells, then a cell; on SYS it goes home). **One hold goes home from anywhere in the menu;** in an open CV cell the first hold puts the cell back and closes it, and the next goes home. The focused tab is the inverse plate. No button hints in the footers. ([#39](https://github.com/peteb4ker/deepfield/issues/39), [#41](https://github.com/peteb4ker/deepfield/issues/41)) |
+| 2026-12-12 | **System and CV are one menu under a `sys \| cv` tab strip, drawn alike.** Hold on home opens the System tab. On the tabs, turn picks the page and press goes in a level, to CV's cells and then a cell, or home from `sys`. One hold goes home from anywhere in the menu, except in an open CV cell, where the first hold puts the cell back and closes it and the next goes home. The focused tab is the inverse plate. The footers show no button hints. ([#39](https://github.com/peteb4ker/deepfield/issues/39), [#41](https://github.com/peteb4ker/deepfield/issues/41)) |
 | 2026-12-10 | **Screensaver after 1 minute untouched:** dark but for two bands of drifting stars, each inside one 8-row screen strip, moving to other strips each minute. The first touch only wakes it. |
 | 2026-12-11 | **Names and labels in a lowercase pixel font** with ascenders and descenders, on the rail, the modal's title strip and the menu; the header and big values keep their capitals and digits. ([#43](https://github.com/peteb4ker/deepfield/issues/43)) |
 | 2026-12-11 | **Encoder LED at half brightness:** the focused zone's color while the knob is in use (teal pad, amber lead, cold blue space), a purple flash on a patch load, red near CPU overload, otherwise dark. ([#43](https://github.com/peteb4ker/deepfield/issues/43)) |
@@ -92,4 +92,4 @@ The panel's behavior in full is in [control-map](control-map.md).
 |---|---|
 | 2026-12-10 | **A sound-first project page on GitHub Pages**, rebuilt by Actions on every push to `main` and generated entirely from the code and docs: a simulator render of every patch, the panel screens drawn by `ui.py`, the bank, the controls, the patch book PDF and links to the docs. |
 | 2026-12-10 | **Every push and pull request runs the full test suite** in GitHub Actions. |
-| 2026-12-10 | **Public on GitHub as `deepfield`, MIT licensed**, with commits under the GitHub noreply address. The docs hold facts, decisions and open work: no names, quotes or opinions ([project-docs skill](../.claude/skills/project-docs/SKILL.md)). |
+| 2026-12-11 | **Public on GitHub as `deepfield`, MIT licensed**, with commits under the GitHub noreply address. The docs hold facts and decisions, with no names, quotes or opinions, in a straightforward, neutral and warm voice ([project-docs skill](../.claude/skills/project-docs/SKILL.md), [#45](https://github.com/peteb4ker/deepfield/issues/45)). |

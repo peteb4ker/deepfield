@@ -13,13 +13,14 @@ this skill decides when, and checks it was done.
 **The gate.** `.claude/hooks/docs_gate.py` runs before every Bash command in
 Claude Code (`.claude/settings.json`). A `git commit` whose staged files touch
 code stops until this skill has signed off exactly what's staged. Commits of
-docs or tests alone pass. `git commit -a` always stops: stage with `git add`.
-So does a command that stages and commits in one go (`git add … && git commit`):
-the gate runs before the command, so it would check the index before the add.
+docs or tests alone pass. `git commit -a` always stops, so stage with
+`git add`. A command that stages and commits in one go
+(`git add … && git commit`) also stops, because the gate runs before the
+command and would check the index before the add.
 
 ## Steps
 
-1. **Plan.** See what the change touches and which docs each file lands in:
+1. **Plan.** See what the change touches and which docs each file lands in.
 
    ```bash
    uv run python .claude/skills/docs-sync/scripts/docs_sync.py plan
@@ -27,7 +28,7 @@ the gate runs before the command, so it would check the index before the add.
 
 2. **Screens.** If the panel, its glue or the sketch's state changed, redraw
    the docs' screens from `ui.py` (the same screens as the project page, with
-   the same state):
+   the same state).
 
    ```bash
    uv run python .claude/skills/docs-sync/scripts/docs_sync.py screens
@@ -40,7 +41,8 @@ the gate runs before the command, so it would check the index before the add.
    same set.
 
 3. **Text.** For each doc in the plan, read the section the change affects and
-   make it say what the code now does, to the project-docs rules:
+   make it say what the code now does, following the project-docs rules and
+   its voice.
    - A behavior or sound change: the reference doc (`control-map.md`,
      `patches.md`, `architecture.md`, `hardware.md`, `simulator.md`).
    - A user sign-off: its row in `decisions.md`, linked to its issue.
@@ -51,7 +53,8 @@ the gate runs before the command, so it would check the index before the add.
    Search the docs for the names the change renamed or removed (constants,
    functions, labels, screen names) and fix every hit.
 
-4. **Check and sign off.** Stage everything, code and docs together, then:
+4. **Check and sign off.** Stage everything, code and docs together, then run
+   `mark`.
 
    ```bash
    git add <files>
@@ -68,7 +71,7 @@ the gate runs before the command, so it would check the index before the add.
 ## What the checks can't see
 
 `mark` proves the docs are well formed and the screens current. It can't tell
-whether a sentence is still true. Step 3 is that check: read the diff of the
+whether a sentence is still true, so step 3 checks that. Read the diff of the
 code against the docs it lands in, and fix any fact the change made stale.
 
 ## In CI

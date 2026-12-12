@@ -1,40 +1,43 @@
 # deepfield
 
-A stereo poly voice for the [AMYboard](https://github.com/shorepine/tulipcc/tree/main/docs/amyboard)
-Eurorack module, built for melodic techno and deep house: wide, slowly moving
-**pads**, singing **leads** and deep-house **chord stabs**. The AMYboard can be
-configured almost without limit; deepfield makes those choices up front, in
-code, and leaves a small bank of opinionated patches and a handful of controls,
-so there are no menus to dive into while playing. It runs on the
-board's MicroPython and the [AMY](https://github.com/shorepine/amy) synth
-engine, played over MIDI from any sequencer, with two CV inputs for
-expression.
+deepfield turns the [AMYboard](https://github.com/shorepine/tulipcc/tree/main/docs/amyboard)
+Eurorack module into a stereo polyphonic voice for melodic techno and deep
+house. It plays wide, slowly moving pads, leads and deep-house chord stabs.
+The AMYboard can be set up in almost any way, so deepfield makes those choices
+ahead of time in its code. What's left to play with is a small bank of patches
+and a handful of controls. It runs on the board's MicroPython and the
+[AMY](https://github.com/shorepine/amy) synth engine, and you play it over
+MIDI from any sequencer, with two CV inputs for expression.
 
-**Hear every patch on the [project page](https://peteb4ker.github.io/deepfield/).**
+You can hear every patch on the [project page](https://peteb4ker.github.io/deepfield/).
 
 ## What it does
 
-- **Two parts:** a pad on MIDI channel 1 and a lead on channel 2. Every voice is
-  a pair of detuned unison oscillators panned hard left and right, each with its
-  own 24 dB low-pass filter, so the stereo image comes from the sound itself.
-- **A bank picked by program change:**
-  - Pads: Glow, Abyss (drifting unison pads), Dub, Pluck and Organ (chord
-    stabs that play a whole chord from each note).
-  - Leads: Saw, Hook, Sirens.
-- **One space:** both parts share one chorus, echo and reverb, fixed at build
-  time.
-- **Expression:** a fixed set of CCs per part. Pad: CC 71 cutoff, CC 76
-  movement (length on a chord stab). Lead: CC 74 cutoff, CC 77 grit. Space:
-  CC 75 echo throw, CC 91 reverb, CC 93 chorus. CV1 and CV2 add to any of them,
-  each through an amount and an offset set on the panel's CV page.
-- **Follows MIDI clock:** the echo time and the pad's drift lock to the tempo.
-- **An optional front panel:** a 128×128 OLED and a push encoder. The parts and
-  the shared space are drawn as one little animated scene over a rail of every
-  live macro; the knob browses patches and sets the macros in a modal box. A star screensaver protects the OLED. Nothing needed to
-  play depends on the panel.
-- **Built to keep playing on stage:** the board runs standalone from rack power,
-  rebuilds its sounds after a CPU overload, and falls back to the last good
-  sketch if a new one fails to load.
+- **Two parts.** A pad plays on MIDI channel 1 and a lead on channel 2. Each
+  voice is a pair of detuned unison oscillators panned hard left and right,
+  each with its own 24 dB low-pass filter, so the stereo width comes from the
+  sound itself.
+- **A bank you pick by program change.**
+  - Pads: Glow and Abyss are drifting unison pads; Dub, Pluck and Organ are
+    chord stabs that play a whole chord from each note.
+  - Leads: Saw, Hook and Sirens.
+- **One shared space.** Both parts play through the same chorus, echo and
+  reverb, set when the sketch is built.
+- **Expression.** Each part has its own CCs. The pad has CC 71 for cutoff and
+  CC 76 for movement (length on a chord stab). The lead has CC 74 for cutoff
+  and CC 77 for grit. The space has CC 93 for chorus, CC 75 for echo and CC 91
+  for reverb. CV1 and CV2 can add to any of them, each through an amount and an
+  offset you set on the panel's CV page.
+- **MIDI clock.** The echo time and the pad's drift follow the sequencer's
+  tempo.
+- **An optional front panel.** A 128×128 OLED and a push encoder show the
+  parts and the shared space as a small animated scene, above a row of
+  controls for every live macro. The knob browses patches and sets the macros.
+  A star screensaver protects the OLED. You can play everything without the
+  panel.
+- **Made for the stage.** The board runs on rack power alone, rebuilds its
+  sounds after a CPU overload, and goes back to the last good sketch if a new
+  one fails to load.
 
 The full control map is in [docs/control-map.md](docs/control-map.md).
 
@@ -46,10 +49,10 @@ The full control map is in [docs/control-map.md](docs/control-map.md).
 - Optional: an SSD1327 128×128 OLED and an Adafruit I2C rotary encoder on the
   board's Grove I2C port. Parts and wiring are in [docs/hardware.md](docs/hardware.md).
 
-The panel code supports this one screen and this one encoder: it draws for a
+The panel code supports this one screen and this one encoder. It draws for a
 128×128 screen with 16 grays, sends to the SSD1327 through the firmware's
 driver, and reads the knob, its button and its RGB LED through the firmware's
-encoder support. Other screens and encoders aren't supported.
+encoder support.
 
 ## Getting started
 
@@ -73,18 +76,20 @@ engine (the same AMY commit the firmware runs):
 uv run python -m bench audition
 ```
 
-To deploy, connect the board over USB and run:
+To deploy, connect the board over USB and run this:
 
 ```bash
 scripts/push.sh
 ```
 
-It runs the tests, bundles the sketch and compiles it and `ui.py` with `mpy-cross`, dry-runs
-the new sketch on the board, installs it, restarts it and checks that the new
-version is running. It works while the sequencer plays.
+The script runs the tests, bundles the sketch, and compiles it and `ui.py`
+with `mpy-cross`. It tries the new sketch on the board before it replaces the
+running one, so a sketch that fails to load is caught first. Then it installs
+it, restarts it and checks that the new version is running. You can deploy
+while the sequencer plays.
 
-Don't use AMYboard Online's `Write to AMYboard` on a board running deepfield: it
-rewrites `sketch.py`.
+Avoid AMYboard Online's `Write to AMYboard` on a board running deepfield,
+because it rewrites `sketch.py`.
 
 ## Layout
 
@@ -93,7 +98,7 @@ rewrites `sketch.py`.
 | `sketch.py` | The board's sketch: its constants and the sounds |
 | `sketch_parts/` | The rest of the sketch: the message builders, MIDI, CV and clock handling, the panel glue and boot. Bundled after `sketch.py` into one file for the board |
 | `ui.py` | The optional front panel |
-| `board/sketch.py` | The loader the firmware imports; it never fails, and falls back to the last good sketch |
+| `board/sketch.py` | The loader the firmware imports. It never raises an error, and if the sketch won't load, it runs the last good one |
 | `scripts/push.sh` | Deploys to the board |
 | `bench/` | The desktop simulator, auditions and panel benchmarks |
 | `web/` | Builds the [project page](https://peteb4ker.github.io/deepfield/) from the code and docs |

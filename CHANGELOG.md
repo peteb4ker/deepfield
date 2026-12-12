@@ -5,8 +5,8 @@ is `VERSION` in `sketch.py`.
 
 ## v0.45 (2026-12-12)
 
-- No sound change. The lead's CC 74 reads `cutoff` on the panel, with the same
-  low-pass pictogram as the pad's: it is the lead's filter cutoff.
+- No sound change. CC 74 is the lead's filter cutoff, so the panel now names it
+  `cutoff` and shows the same low-pass pictogram as the pad's.
 - The space's macros run in the order of the effects chain, on the rail, the
   knob's loop and the CV page: chorus, echo, reverb.
 
@@ -27,7 +27,7 @@ is `VERSION` in `sketch.py`.
   pad, lead and space. The rail carries every live macro, so the panel now
   reaches pad cutoff (CC 71), reverb (CC 91), chorus (CC 93) and, on a chord
   stab, length (CC 76). Echo sits in the space's row.
-- The knob's loop runs the rail row by row: nine stops.
+- The knob's loop runs the rail row by row, with nine stops.
 - In the scene, reverb hazes the sky and chorus doubles the moons.
 - The encoder LED is cold blue while a space macro has the focus.
 
@@ -172,8 +172,8 @@ is `VERSION` in `sketch.py`.
 
 ## v0.18 (2026-12-10)
 
-- Pushes work while the sequencer plays: `push.sh` quiets the panel during a
-  push.
+- Pushes work while the sequencer plays, because `push.sh` quiets the panel
+  during a push.
 
 ## v0.17 (2026-12-10)
 

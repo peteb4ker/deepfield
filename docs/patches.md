@@ -1,7 +1,7 @@
 # Patches
 
 The bank the board plays and the ideas not yet built. The patch data itself is
-`PADS` and `LEADS` in `sketch.py`; this file says what each patch is for. The
+`PADS` and `LEADS` in `sketch.py`, and this file says what each patch is for. The
 patch book reads both tables below.
 
 Every patch uses the same stereo voice: two saw, pulse or triangle unison
@@ -27,7 +27,7 @@ Every patch plays into the one space: a chorus, a dotted-8th echo timed to the c
 
 ## Ideas
 
-Not built. Each has a recipe in AMY terms.
+These aren't built yet. Each has a recipe in AMY terms.
 
 | Part | Name | Recipe |
 |---|---|---|
@@ -38,8 +38,10 @@ Not built. Each has a recipe in AMY terms.
 
 ## Open checks for the ideas
 
-- **Strings:** whether `duty` modulation works on a pulse unison cluster.
-- **Reed:** whether an envelope on the vibrato LFO's amp fades the vibrato in.
-- **Any new chord stab** replaces the pad and plays on the pad synth; measure a
+- **Strings** needs a check that `duty` modulation works on a pulse unison
+  cluster.
+- **Reed** needs a check that an envelope on the vibrato LFO's amp fades the
+  vibrato in.
+- **Any new chord stab** replaces the pad and plays on the pad synth. Measure a
   held chord with the lead on top with `amy.render_load()` while the sequencer
   plays.

@@ -16,18 +16,18 @@ behind this build, so only verified behavior goes here.
   descending tones. Synths keep their voices but every oscillator's settings go;
   the sequencer keeps its tick count and sync mode.
   [source AMY 9cdf615] [board 2026-12-10]
-- `amy.set_render_load_threshold(x)` trips the failsafe on demand: at 0.2 it
+- `amy.set_render_load_threshold(x)` trips the failsafe on demand. At 0.2 it
   tripped after 254 ms. [board 2026-12-10]
 - **Two cores.** The board builds AMY with `max_oscs=250` and `multicore=1`.
   Each block, the second core renders oscillators 0–124 and the main core
-  125–249; then the main core runs every bus effect alone. A block costs about
+  125–249, then the main core runs every bus effect alone. A block costs about
   `max(core A, core B) + effects`. A voice's oscillators come from one end or
   the other by its AMY voice number (odd numbers start at 0, even at 125), and
   voices are handed out lowest-free in the order synths are built. Held Glow
   notes cost in pairs (1: 0.50, 2: 0.51, 3: 0.65, 4: 0.65, 5: 0.80, 6: 0.80)
   because a pair renders in parallel. [source AMY 9cdf615] [board 2026-12-09]
-- **What costs nothing:** only audible oscillators render. An LFO costs once
-  per block, not per sample. A released oscillator stops rendering when its
+- **Only audible oscillators cost CPU.** An LFO costs once per block, not per
+  sample. A released oscillator stops rendering when its
   release falls below threshold. A bus effect at level 0 is skipped, and an EQ
   band at 0 dB is skipped. [source AMY 9cdf615]
 
@@ -60,9 +60,9 @@ by `bench/cpu_board.py`, at 4 pad voices. Peaks swing ±0.03 run to run.
 | Dub chord + Hook | 0.60 |
 | Abyss + Hook after 5 program changes | 0.75 |
 
-With both parts on one bus and one space (since v0.40): idle 0.21, and peaks
-with 4 pad notes (57, 60, 64, 67) and a Hook note (69) held 2.5 s, sampled
-every 20 ms. A chord stab holds 2 voices, so 2 of its
+With both parts on one bus and one space (since v0.40), the load is 0.21 at
+idle. The table gives the peaks with 4 pad notes (57, 60, 64, 67) and a Hook
+note (69) held 2.5 s, sampled every 20 ms. A chord stab holds 2 voices, so 2 of its
 4 notes sound. [board 2026-12-11]
 
 | Patch | Peak |
@@ -97,22 +97,22 @@ and 0.91), measured by changing the sound data in memory
 - A note-on to `synth=N` with no `osc` triggers every oscillator in the voice.
   LFO oscillators stay silent because they're referenced as a `mod_source`.
   [board 2026-11-28]
-- **No per-voice settings:** a `synth=` command reaches every voice, and growing
+- **Voices share their settings.** A `synth=` command reaches every voice, and growing
   a synth clones voice 0 into the rest (`snapshot_voice_config`). There's no
   `voices=` parameter, and `get_synth_commands` gives only voice-relative
   oscillators, so one voice's LFO can't be addressed. [source AMY 9cdf615]
-- **No legato or note stack:** a one-voice synth sends every note-off to its
+- **Synths have no legato or note stack.** A one-voice synth sends every note-off to its
   voice (`instrument_voice_for_note_event` returns voice 0), so an overlapping
   note's note-off releases the next note, about 18 dB down into its release.
   Detached notes still glide. AMY's CV note output (`note_output.c`) has a
   note stack; synth voices don't. [source AMY 9cdf615] [sim AMY 9cdf615]
 - **A note map plays one MIDI note on several synths.**
   `amy.send(synth=2, midi_note_cmd='-1,0,0,1,0,i2n%nl%vZi18n%nl%v')` runs both
-  commands for every ch 2 note; `-1` means all notes (`dump_state` shows 128
+  commands for every ch 2 note. `-1` means all notes (`dump_state` shows 128
   `i2io` lines), and rebuilding doesn't stack them. `%n` is the note, `%v` the
   velocity as a 0–1 float, `%V` the value as an integer, `%i` the channel
   (`substitute_midi_special_values`). [source AMY 9cdf615] [sim AMY 9cdf615] [board 2026-12-09]
-- A note map runs only for MIDI input: a direct `amy.send(synth=2, note=...)`
+- A note map runs only for MIDI input. A direct `amy.send(synth=2, note=...)`
   plays synth 2 alone. [board 2026-12-09]
 - Synths above 16 have no MIDI channel of their own. [board 2026-12-09]
 - `amy.send(synth=N, synth_level=x)` sets a per-synth master level.
@@ -120,20 +120,21 @@ and 0.91), measured by changing the sound data in memory
 
 ## Oscillators and modulation
 
-- A dict sets only the `CtrlCoef` keys it names: `filter_freq={'ext0': 0.8}`
+- A dict sets only the `CtrlCoef` keys it names. `filter_freq={'ext0': 0.8}`
   leaves `const`, `eg1` and the rest as they were. [board 2026-11-28]
-- `mod_source=[a, b]` gives two modulators: `a` drives `mod0`, `b` drives
-  `mod1`. [board 2026-11-28]
-- **Velocity on `amp` works in dB:** each input maps 0..1 to −60..0 dB, and the
+- `mod_source=[a, b]` gives two modulators, with `a` driving `mod0` and `b`
+  driving `mod1`. [board 2026-11-28]
+- **Velocity on `amp` works in dB.** Each input maps 0..1 to −60..0 dB, and the
   coefficient scales that. `amp={'vel': 0.2}` puts the softest note about
-  12 dB down. `'const'` on `amp` is an overall gain; 0 mutes the oscillator.
+  12 dB down. `'const'` on `amp` is an overall gain, and 0 mutes the
+  oscillator.
   [board 2026-11-28]
-- **Velocity on `dist_drive` counts doublings:** `dist_drive={'const': 0.6, 'vel': 3}`
+- **Velocity on `dist_drive` counts doublings.** `dist_drive={'const': 0.6, 'vel': 3}`
   gives 0.6 at velocity 0 and 0.6 × 2³ = 4.8 at velocity 1. Drive is capped at
   16. [source AMY 9cdf615] [sim AMY 9cdf615]
-- **Velocity on `freq` is linear in octaves:** `freq={'vel': x}` shifts pitch by
+- **Velocity on `freq` is linear in octaves.** `freq={'vel': x}` shifts pitch by
   x × velocity octaves. [sim AMY 9cdf615]
-- **Chord memory works:** a saw with
+- **Unison groups play chords.** A saw with
   `unison=[4, 0, 0, 1, 4, 3/12, 7/12, 10/12]` plays 220, 261.6, 329.6 and
   392 Hz from note 57. Up to 4 groups, each with its own interval, and at most
   8 copies per oscillator. [sim AMY 9cdf615]
@@ -146,34 +147,34 @@ and 0.91), measured by changing the sound data in memory
   processes A+B, then the head (a `SILENT` oscillator) applies its amp envelope
   and then its distortion to the whole voice. To saturate after the filter, put
   `dist_clip` on a silent head. [source AMY 9cdf615] [sim AMY 9cdf615]
-- **Two detuned oscillators panned hard apart don't warble** in either channel;
-  they beat only where they mix. For a warble, both must reach the same
+- **Two detuned oscillators panned hard apart beat only where they mix,** so
+  neither channel warbles on its own. For a warble, both must reach the same
   channel. [sim AMY 9cdf615]
-- **LFO phase:** an LFO with no `phase` runs on from note to note. Sending
+- **An LFO with no `phase` runs on from note to note.** Sending
   `phase` sets a trigger phase, and the LFO restarts there at every note-on.
   Either way, chord notes struck together use voices that advance together, so
   their LFOs stay in lockstep. [sim AMY 9cdf615]
-- **An LFO's rate ignores the note:** `freq={'const': 4, 'note': 1}` on an LFO
+- **An LFO's rate ignores the note.** `freq={'const': 4, 'note': 1}` on an LFO
   gives 4.0 Hz at A4 and A5 alike. Mod sources aren't sent the note.
   [sim AMY 9cdf615]
 - `amy.set_cv_from_osc(0, osc)` drives `ext0` from an oscillator's output, read
-  as volts. A sine at 0.0001 Hz with `phase=0.25` holds +`amp` volts; a pulse at
+  as volts. A sine at 0.0001 Hz with `phase=0.25` holds +`amp` volts, a pulse at
   duty 0.99 reads −`amp`, and a saw starts mid-ramp. [sim AMY 9cdf615]
 - **An osc's portamento history starts uninitialized.** Nothing sets
   `msynth->last_logfreq` before the osc's first rendered block, so with
   `portamento` set that block glides from whatever the allocation held. The
   first note on each gliding osc after it is allocated is affected. Upstream
   `main` still has it. The simulator builds AMY with a one-line fix
-  (`bench/amy-patches/`); the firmware doesn't have it. [source AMY 9cdf615]
+  (`bench/amy-patches/`), and the firmware doesn't have it. [source AMY 9cdf615]
   [sim AMY 9cdf615]
 
 ## Effects, levels and dynamics
 
-- Effects are per bus (0–3). Set them after building the synths: loading a
-  factory patch rewrites the chorus. [board 2026-11-28]
-- **No sends.** Each osc plays into one bus (its `bus` field), and a bus runs
-  its effects in place, in the order dist, EQ, chorus, echo, reverb; the buses
-  are then summed, each at its own `volume`. There's no bus-to-bus send and no
+- Effects are per bus (0–3). Set them after building the synths, because
+  loading a factory patch rewrites the chorus. [board 2026-11-28]
+- **Each osc plays into one bus** (its `bus` field), and a bus runs its effects
+  in place, in the order dist, EQ, chorus, echo, reverb. The buses are then
+  summed, each at its own `volume`. There's no bus-to-bus send and no
   per-voice send level. Echo adds `level × delay` to the dry signal and reverb
   adds `level × tail`, so the dry signal always passes at full. Sharing a
   reverb means sharing a bus. [source AMY 9cdf615]
@@ -191,17 +192,18 @@ and 0.91), measured by changing the sound data in memory
   [source AMY 9cdf615] [board 2026-12-07]
 - **Bus `volume` 1.0 is quiet.** The range is 0–11 (`amy.MAX_VOLUME`).
   [board 2026-11-28]
-- `amy.send(volume='1,1')` raises `ValueError`. Set each bus on its own:
+- `amy.send(volume='1,1')` raises `ValueError`. Set each bus on its own with
   `amy.send(bus=N, volume=x)`. [board 2026-11-28]
-- **No compressor or limiter.** The only dynamics are waveshapers. A true
+- **The only dynamics are waveshapers.** AMY has no compressor or limiter. A true
   compressor would need C in `amy_external_bus_postprocess_hook`, that is,
   custom firmware. [source AMY 9cdf615]
-- **The bus soft-clipper:** `amy.send(bus=N, dist_clip=1, dist_drive=d, dist_mix=1)`.
+- **Each bus has a soft-clipper,** set with
+  `amy.send(bus=N, dist_clip=1, dist_drive=d, dist_mix=1)`.
   The curve is `y = v − v³/3` on `v = d·x` clamped to ±1, so a bus can't pass
   2/3 of its internal full scale. It runs before the bus's chorus, echo and
   reverb, whose tails can add a little on top. At bus volume 1 its ceiling is
   about −12.6 dBFS at the output. Drive below 1 keeps normal playing in the
-  gentle part of the curve. Also available: `dist_fold`, `dist_crush`.
+  gentle part of the curve. `dist_fold` and `dist_crush` are also available.
   [source AMY 9cdf615] [sim AMY 9cdf615]
 - The clipper costs about 0.01 CPU per bus. [board 2026-12-06]
 - The final mixdown has a fixed soft knee from 0.9 to 1.05 of full scale, then
@@ -241,12 +243,12 @@ and 0.91), measured by changing the sound data in memory
 ## The sequencer and MIDI clock
 
 - The sequencer runs at 48 PPQ, and `amy.sequencer_ticks()` counts 48 a beat on
-  either clock: on its own timer it adds 1 at a time; under MIDI clock
+  either clock. On its own timer it adds 1 at a time, and under MIDI clock
   `sequencer_midi_clock_tick()` adds 2 per F8 in one go.
   [source AMY 9cdf615] [board 2026-12-10]
-- The first F8 latches AMY into external-clock mode: its own timer stops, MIDI
-  Start resets the count to 0, Stop freezes it. [source AMY 9cdf615]
-- AMY measures no tempo from MIDI clock; the sequencer only steps with it.
+- The first F8 latches AMY into external-clock mode. Its own timer stops, MIDI
+  Start resets the count to 0, and Stop freezes it. [source AMY 9cdf615]
+- AMY measures no tempo from MIDI clock. The sequencer only steps with it.
   [source AMY 9cdf615]
 
 ## Patterns that work
@@ -256,11 +258,11 @@ and 0.91), measured by changing the sound data in memory
   the whole spread. With N copies over ±D octaves the grid step is
   G = 2D/(N−1); the left oscillator gets `unison=[ceil(N/2), 2G, -D]` and the
   right `unison=[floor(N/2), 2G, -D+G]`. A hard-panned oscillator lands 3 dB
-  over a centered one, so use amp `const` 0.7. Layers are unison groups:
+  over a centered one, so use amp `const` 0.7. Layers are unison groups, as in
   `unison=[n*layers, 2G, offset, 1, layers, interval_oct]`. This is
   `stereo_unison()`. [board 2026-11-28]
-- **CV into a parameter with no Python loop:** add `'ext0': oct_per_volt` to
-  `filter_freq`. To center a 0–5 V range on a target cutoff, set
+- **CV can drive a parameter with no Python loop.** Add
+  `'ext0': oct_per_volt` to `filter_freq`. To center a 0–5 V range on a target cutoff, set
   `const = target / 2**(k * 2.5)`. [board 2026-11-28]
 - **Opposite-polarity modulation per side** (`mod0` +x on the left, −x on the
   right) moves the stereo image without changing the overall level.
