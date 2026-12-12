@@ -6,7 +6,7 @@ Verified firmware behavior is in [board-notes](board-notes.md).
 
 ## The rig
 
-- **AMYboard** in a 10HP Eurorack slot, on rack power.
+- **AMYboard** in a 10HP Eurorack slot.
 - **MIDI In** is the left jack of the front's row 3. It takes TRS MIDI (Type A)
   from any sequencer. Channel 1 plays the pad and channel 2 the lead, and the
   sequencer's MIDI clock sets the tempo. The test rig's sequencer is an OXI One
@@ -17,8 +17,7 @@ Verified firmware behavior is in [board-notes](board-notes.md).
   for line level.
 - **CV1 and CV2 in** are routed on the panel's CV page
   ([control map](control-map.md#cv-routing)).
-- **USB-C** connects to a computer during development. On stage the board runs
-  from rack power alone.
+- **USB-C** connects to a computer during development.
 
 ### Front panel
 

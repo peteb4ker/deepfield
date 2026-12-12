@@ -218,3 +218,11 @@ pre code { background: none; padding: 0; color: var(--gold); font-size: 14px; }
   html { scroll-behavior: auto; }
   .play.playing path { animation: none; }
 }
+
+/* ---- Playing it: a table per part ---- */
+.parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.part h3 { margin: 0 0 6px; font-size: 18px; }
+.part p { margin: 0 0 14px; color: var(--soft); font-size: 15px; line-height: 1.5; min-height: 3em; }
+.part .controls tbody th { width: 40%; }
+.section-note.after { margin: 28px 0 0; }
+@media (max-width: 860px) { .parts { grid-template-columns: 1fr; } .part p { min-height: 0; } }

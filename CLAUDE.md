@@ -18,9 +18,9 @@ constant, rather than a live parameter or a panel menu.
 - **The panel is part of the module.** Deepfield needs its OLED and rotary
   knob (`ui.py`, see [docs/hardware.md](docs/hardware.md)). A failing panel
   must still never stop the board booting and playing from MIDI and CV.
-- **The board has no USB connection on stage.** It runs from rack power alone.
-  All live control comes from a MIDI sequencer (expression CCs and program
-  changes) and the 2 CV inputs. Anything that needs the REPL is a
+- **The board has no USB connection on stage.** Live control comes from the
+  knob, a MIDI sequencer (expression CCs and program changes) and the 2 CV
+  inputs. Anything that needs the REPL is a
   development tool.
 - **The AMYboard makes the whole sound.** Oscillators, filters, envelopes and
   effects are all internal. Don't suggest patching CV outs to external VCFs or

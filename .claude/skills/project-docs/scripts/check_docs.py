@@ -56,7 +56,7 @@ TABLE_SHAPES = {
         'Ideas': '| Part | Name | Recipe |',
     },
     'docs/control-map.md': {
-        'Playing it': '| You want to | Send |',
+        'Playing it': '| Control | MIDI |',
         'MIDI and CV': '| Input | Target | Range / behavior |',
     },
 }

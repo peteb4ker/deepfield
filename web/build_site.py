@@ -95,11 +95,22 @@ def bank(root=ROOT):
 
 
 def playing(root=ROOT):
-    """docs/control-map.md "Playing it": (its opening paragraph, [(to, send)] rows)."""
+    """docs/control-map.md "Playing it": (opening paragraph, [(part, its paragraph, [(control, MIDI)])],
+    closing paragraph)."""
     text = sources.read_doc(root, 'control-map.md')
     section = text.split('\n## Playing it\n', 1)[1].split('\n## ', 1)[0]
-    para = ' '.join(section.strip().split('\n\n', 1)[0].split())
-    return para, sources.table_rows(text, 'playing it', 2, 'You want to')
+    head, *parts = section.split('\n### ')
+    groups, closing = [], ''
+    for part in parts:
+        title, body = part.split('\n', 1)
+        paras = [' '.join(p.split()) for p in body.strip().split('\n\n')]
+        rows = [[c.strip() for c in line.strip().strip('|').split('|')]
+                for line in body.splitlines() if line.startswith('|')]
+        rows = [r for r in rows[2:] if len(r) == 2]       # past the header and its rule
+        groups.append((title.strip(), paras[0], rows))
+        if not paras[-1].startswith('|'):
+            closing = paras[-1]
+    return ' '.join(head.split()), groups, closing
 
 
 def scope_line(text):
@@ -299,9 +310,13 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
                               alt=html.escape(cap), cap=html.escape(cap))
                       for src, cap in shots)
     hero_w, hero_h = png_size(out / shots[0][0])
-    play_note, play_rows = rows
-    table = ''.join('<tr><th scope="row">{}</th><td>{}</td></tr>'.format(md_inline(to), md_inline(send))
-                    for to, send in play_rows)
+    play_note, play_groups, play_after = rows
+    table = ''.join(
+        '<div class="part"><h3>{}</h3><p>{}</p><div class="table-wrap"><table class="controls"><thead><tr>'
+        '<th scope="col">Control</th><th scope="col">MIDI</th></tr></thead><tbody>{}</tbody></table></div></div>'.format(
+            html.escape(title), md_inline(note),
+            ''.join('<tr><th scope="row">{}</th><td>{}</td></tr>'.format(md_inline(c), md_inline(m)) for c, m in rws))
+        for title, note, rws in play_groups)
     doc_list = ''.join('<li><a href="{repo}/blob/main/{path}">{title}</a><span>{scope}</span></li>'.format(
         repo=REPO, path=path, title=html.escape(title), scope=html.escape(strip_md(scope)))
         for title, path, scope in docs)
@@ -360,7 +375,8 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
   <section id="play" class="wrap">
     <h2 class="section-title">Playing it</h2>
     <p class="section-note">{play_note}</p>
-    <div class="table-wrap"><table class="controls"><thead><tr><th scope="col">You want to</th><th scope="col">Send</th></tr></thead><tbody>{table}</tbody></table></div>
+    <div class="parts">{table}</div>
+    <p class="section-note after">{play_after}</p>
   </section>
 
   <section id="build" class="band">
@@ -401,7 +417,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 </html>
 '''.format(desc=html.escape(info['description']), version=html.escape(info['version']),
            intro=md_inline(info['intro'], base=''), book=book, repo=REPO, hero=hero,
-           groups=_tracks_html(tracks, entries), screens=screens, table=table, play_note=md_inline(play_note), steps=steps,
+           groups=_tracks_html(tracks, entries), screens=screens, table=table, play_note=md_inline(play_note), play_after=md_inline(play_after), steps=steps,
            docs=doc_list, sha=info['sha'], short=info['sha'][:7])
 
 

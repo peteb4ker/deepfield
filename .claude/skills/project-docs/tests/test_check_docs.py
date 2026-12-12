@@ -14,7 +14,7 @@ GOOD = {
     'docs/board-notes.md': '# Board notes\n\nVerified facts.\n\n## Timers\n\n- A fact. [source tulipcc f80b9c8d]\n',
     'docs/decisions.md': '# Decisions\n\nIn force.\n\n## Sound\n\n| Since | Decision |\n|---|---|\n| 2026-12-10 | **Stereo first.** |\n',
     'docs/patches.md': '# Patches\n\nThe bank.\n\n## In the bank\n\n| Part | PC | Name | Voice | Character |\n|---|---|---|---|---|\n| Pad | 1 | Glow | unison | y |\n\n## Ideas\n\n| Part | Name | Recipe |\n|---|---|---|\n| Pad | Air | y |\n',
-    'docs/control-map.md': '# Control map\n\nThe interface. See [patches](patches.md).\n\n## Playing it\n\nYou play it from MIDI.\n\n| You want to | Send |\n|---|---|\n| Play the pad | Notes on channel 1 |\n\n## MIDI and CV\n\n| Input | Target | Range / behavior |\n|---|---|---|\n| CV1 | Pad cutoff | 0.8 oct/V |\n',
+    'docs/control-map.md': '# Control map\n\nThe interface. See [patches](patches.md).\n\n## Playing it\n\nYou play it from MIDI.\n\n### Pad\n\nThe pad plays on channel 1.\n\n| Control | MIDI |\n|---|---|\n| Cutoff | CC 71 |\n\n### Lead\n\nThe lead plays on channel 2.\n\n| Control | MIDI |\n|---|---|\n| Grit | CC 77 |\n\n### Space\n\nBoth parts share it.\n\n| Control | MIDI |\n|---|---|\n| Echo | CC 75 |\n\n## MIDI and CV\n\n| Input | Target | Range / behavior |\n|---|---|---|\n| CV1 | Pad cutoff | 0.8 oct/V |\n',
 }
 
 
@@ -131,7 +131,7 @@ def test_decisions_shape(root):
     ('docs/patches.md', '## Ideas', '## On the drawing board'),
     ('docs/patches.md', '| Part | Name |', '| Name | Part |'),
     ('docs/control-map.md', '## MIDI and CV', '## Live now'),
-    ('docs/control-map.md', '| You want to | Send |', '| To | Send |'),
+    ('docs/control-map.md', '| Control | MIDI |\n|---|---|\n| Cutoff', '| Name | CC |\n|---|---|\n| Cutoff'),
 ])
 def test_patch_book_tables_keep_their_shape(root, rel, old, new):
     assert findings(root, rel, GOOD[rel].replace(old, new))

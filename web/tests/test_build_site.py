@@ -31,10 +31,11 @@ def test_the_bank_lists_every_patch_the_sketch_plays_in_order():
 
 
 def test_playing_it_comes_from_the_control_map():
-    note, rows = build_site.playing()
+    note, groups, after = build_site.playing()
     assert note.startswith('Deepfield is controlled with its rotary knob')
-    assert rows and all(len(r) == 2 for r in rows)
-    assert rows[0][0] == 'Play the pad' and any('CV1' in send for _, send in rows)
+    assert [g[0] for g in groups] == ['Pad', 'Lead', 'Space']
+    assert all(rows and all(len(r) == 2 for r in rows) for _, _, rows in groups)
+    assert ['Cutoff', 'CC 71'] in groups[0][2] and 'CV page' in after
 
 
 def test_the_docs_index_covers_the_doc_set_but_the_readme_and_agent_brief():

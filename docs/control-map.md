@@ -10,21 +10,41 @@ Deepfield is controlled with its rotary knob, its two CV inputs or MIDI. It
 has two independent voices that you can play at the same time, the pad on MIDI
 channel 1 and the lead on MIDI channel 2.
 
-| You want to | Send |
+### Pad
+
+The pad plays on MIDI channel 1, up to 4 notes at once, or 2 chords on a chord
+stab.
+
+| Control | MIDI |
 |---|---|
-| Play the pad | Notes on MIDI channel 1. Up to 4 notes sound at once, or 2 chords on a chord stab |
-| Play the lead | Notes on MIDI channel 2. The lead plays one note at a time and glides between them |
-| Choose the pad | A program change on channel 1: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck or 5 Organ |
-| Choose the lead | A program change on channel 2: 1 Saw, 2 Hook or 3 Sirens |
-| Make the pad darker or brighter | CC 71. At 64 the pad sounds as designed |
-| Make the lead darker or brighter | CC 74. At 64 the lead sounds as designed |
-| Make the pad drift more or less | CC 76. On a chord stab it sets how long the chords ring instead |
-| Add grit to the lead | CC 77 |
-| Add chorus, echo or reverb to both parts | CC 93 for chorus, CC 75 for echo and CC 91 for reverb |
-| Hold notes | CC 64, the sustain pedal |
-| Stop every note | CC 123 |
-| Set the tempo | MIDI clock. The echo and the pad's drift follow it. Without clock the tempo is 124 BPM |
-| Move a sound with a CV | Patch CV1 or CV2, then route it on the panel's [CV page](control-map.md#cv-page). An input does nothing until it's routed |
+| Patch | Program change: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ |
+| Cutoff | CC 71 |
+| Drift | CC 76. On a chord stab it sets the length |
+
+### Lead
+
+The lead plays on MIDI channel 2, one note at a time, gliding between notes.
+
+| Control | MIDI |
+|---|---|
+| Patch | Program change: 1 Saw, 2 Hook, 3 Sirens |
+| Cutoff | CC 74 |
+| Grit | CC 77 |
+
+### Space
+
+Both parts play through the same chorus, echo and reverb.
+
+| Control | MIDI |
+|---|---|
+| Chorus | CC 93 |
+| Echo | CC 75 |
+| Reverb | CC 91 |
+
+The CCs work on either channel. CC 64 holds notes and CC 123 stops them. MIDI
+clock sets the tempo, and without it the tempo is 124 BPM. The knob sets every
+control in these tables, and CV1 and CV2 reach them through the
+[CV page](control-map.md#cv-page).
 
 ## MIDI and CV
 
