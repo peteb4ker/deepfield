@@ -28,9 +28,9 @@ expression.
   CC 75 echo throw, CC 91 reverb, CC 93 chorus. CV1 and CV2 add to any of them,
   each through an amount and an offset set on the panel's CV page.
 - **Follows MIDI clock:** the echo time and the pad's drift lock to the tempo.
-- **An optional front panel:** a 128×128 OLED and a push encoder. The two parts
-  are drawn as little animated worlds; the knob browses patches and sets the
-  macros in a modal box. A star screensaver protects the OLED. Nothing needed to
+- **An optional front panel:** a 128×128 OLED and a push encoder. The parts and
+  the shared space are drawn as one little animated scene over a rail of every
+  live macro; the knob browses patches and sets the macros in a modal box. A star screensaver protects the OLED. Nothing needed to
   play depends on the panel.
 - **Built to keep playing on stage:** the board runs standalone from rack power,
   rebuilds its sounds after a CPU overload, and falls back to the last good

@@ -68,8 +68,8 @@ The panel's behavior in full is in [control-map](control-map.md).
 
 | Since | Decision |
 |---|---|
-| 2026-12-09 | **Turn, press and hold:** turn moves the focus, press edits, hold goes back or opens the system page. Unconfirmed edits close after 8 s. |
-| 2026-12-09 | **Little worlds:** the pad's half shows dunes, moons and stars; the lead's half shows a hopping creature with echo ghosts. The macros are drawn as what they do. |
+| 2026-12-11 | **Turn, press and hold:** turn moves the focus along the rail, row by row, through every macro (a long loop is fine), press edits, hold goes back or opens the system page. Unconfirmed edits close after 8 s. ([#43](https://github.com/peteb4ker/deepfield/issues/43)) |
+| 2026-12-11 | **The home screen is one scene over a rail of three zones:** the scene holds the pad's dunes, moons and stars, the lead's hopping creature with echo ghosts, and the space's reverb haze and chorus-doubled moons. The rail's pad, lead and space rows carry every live macro: cutoff and drift (length on a chord stab); bright and grit; echo, reverb and chorus. Patch names on the rail are 1x. A short line under each tag shows its value. The macros are drawn as what they do. ([#43](https://github.com/peteb4ker/deepfield/issues/43)) |
 | 2026-12-10 | **Macro tags are pictograms at rest and open to words on focus:** a wave (drift), a sun (bright), echo taps (echo) and teeth (grit). |
 | 2026-12-10 | **The patch name is the part's focus target.** No focus bar: the inverse plate shows the focus. |
 | 2026-12-10 | **An edit is a modal box in style C, "pocket LCD"**, for macros and patch browses alike. No PRESS/HOLD hint bar. A patch browse shows the part's channel and the browsed patch's program change. |
@@ -83,7 +83,7 @@ The panel's behavior in full is in [control-map](control-map.md).
 | 2026-12-12 | **The CV page is a tree by part, its cells drawn as where each route puts its target:** targets under PAD, LEAD and SPACE with their pictograms, four rows at a time, scrolling with the cursor, CV1 and CV2 as columns headed by jacks. A cell shows the offset as a thin line from the MIDI value, the 0–5 V sweep as a thick span, and a live tick for the CV now. The cursor lights its row and jack, and a footer names the route with its amount and offset. ([#35](https://github.com/peteb4ker/deepfield/issues/35), [#32](https://github.com/peteb4ker/deepfield/issues/32)) |
 | 2026-12-12 | **System and CV are one menu under a `SYS \| CV` tab strip, drawn alike:** hold on home opens the System tab; on the tabs turn picks the page; press goes in a level (CV's cells, then a cell; on SYS it goes home). **One hold goes home from anywhere in the menu;** in an open CV cell the first hold puts the cell back and closes it, and the next goes home. The focused tab is the inverse plate. No button hints in the footers. ([#39](https://github.com/peteb4ker/deepfield/issues/39), [#41](https://github.com/peteb4ker/deepfield/issues/41)) |
 | 2026-12-10 | **Screensaver after 1 minute untouched:** dark but for two bands of drifting stars, each inside one 8-row screen strip, moving to other strips each minute. The first touch only wakes it. |
-| 2026-12-09 | **Encoder LED at half brightness:** the part's color while the knob is in use, a purple flash on a patch load, red near CPU overload, otherwise dark. |
+| 2026-12-11 | **Encoder LED at half brightness:** the focused zone's color while the knob is in use (teal pad, amber lead, cold blue space), a purple flash on a patch load, red near CPU overload, otherwise dark. ([#43](https://github.com/peteb4ker/deepfield/issues/43)) |
 
 ## Project
 

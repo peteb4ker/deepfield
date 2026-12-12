@@ -3,6 +3,16 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.43 (2026-12-12)
+
+- No sound change. The home screen is one scene over a rail of three zones:
+  pad, lead and space. The rail carries every live macro, so the panel now
+  reaches pad cutoff (CC 71), reverb (CC 91), chorus (CC 93) and, on a chord
+  stab, length (CC 76). Echo sits in the space's row.
+- The knob's loop runs the rail row by row: nine stops.
+- In the scene, reverb hazes the sky and chorus doubles the moons.
+- The encoder LED is cold blue while a space macro has the focus.
+
 ## v0.42 (2026-12-12)
 
 - One hold goes home from anywhere in the menu, the CV cells included (before:

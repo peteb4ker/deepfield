@@ -5,7 +5,8 @@
 # actions it returns.
 #
 # Controls (one knob):
-#   turn            move the focus, top to bottom: PAD, drift, LEAD, bright, echo, grit.
+#   turn            move the focus along the rail, row by row: PAD, cutoff, drift (length on
+#                   a chord stab), LEAD, bright, grit, then the space's echo, reverb, chorus.
 #   press           edit the focused item. A patch: turn to browse, press to load (pressing
 #                   on the patch that's already playing just closes). A macro: a modal box
 #                   opens over the dimmed screen; turn to set it live (faster turns take
@@ -20,20 +21,22 @@
 #          amount and offset drawn as where it puts the target. Turn moves the cursor, press
 #          opens a cell (turn sets amount, press, turn sets offset, press closes), hold goes
 #          home; in an open cell hold puts it back and closes it, and the next hold goes home.
-# The screen is two little worlds, in the spirit of the Pocket Operators:
-#   pad   dunes that scroll with the tempo and rise and fall with the drift (CC 76 sets
-#         how far), a moon per held note, stars that thin as CV closes the filter.
-#   lead  a creature that hops on each note, with echo ghosts hopping after it (echo, CC 75);
-#         it glows with bright (CC 74), grows spikes with grit (CC 77) and closes its eyes
-#         when no note is held.
-# Each world has its patch name (the part's focus target) and its macro tags. A macro's tag is a pictogram (a wave for drift,
-# a sun for bright, dying taps for echo, teeth for grit); with focus it opens to pictogram
-# and word. Its value is a thin line under the tag; editing it opens a modal box (a drop
-# shadow over the dimmed, still screen) with pictogram, word and value, big, and a meter.
+# The home screen (2026-12-11, #43) is one scene over a rail of three zones, in the spirit of
+# the Pocket Operators. The scene:
+#   pad    dunes that scroll with the tempo and rise and fall with the drift (CC 76 sets
+#          how far), a moon per held note, stars that thin as the filter closes.
+#   lead   a creature on the front dune that hops on each note, with echo ghosts hopping
+#          after it (echo, CC 75); it glows with bright (CC 74), grows spikes with grit
+#          (CC 77) and closes its eyes when no note is held.
+#   space  a dithered haze over the sky (reverb, CC 91), and each moon doubled (chorus, CC 93).
+# The rail: a row per zone, its name (a part's patch, its focus target; SPACE) and its macro
+# tags. A tag is a pictogram; with focus it opens to pictogram and word. Its value is a thin
+# line under the tag; editing it opens a modal box (a drop shadow over the dimmed, still
+# screen) with pictogram, word and value, big, and a meter.
 # Focus is an inverse plate, the same on every item.
 # After SAVER_MS untouched the screen goes dark but for a thin band of drifting stars (OLED
 # burn-in: nothing lit stays put); the first touch only wakes it. The encoder's LED
-# shows the part color while the knob is in use, flashes purple on a load and blinks red
+# shows the focused zone's color while the knob is in use, flashes purple on a load and blinks red
 # near CPU overload; otherwise it's dark.
 # Nothing here is needed to play: MIDI and CV work the same with no panel fitted.
 import math
@@ -289,21 +292,27 @@ def dotted_vline(fb, x, y, h, col):
 
 # ---- The panel ----
 
-BIPOLAR = (74,)            # macros whose 0 is in the middle: bright (64 = as designed), shown -64..+63
-DESIGNED = {74: 64, 76: 64}   # where a macro sits as designed, before any CC: bright, and drift (0 = still)
-PART_OF = {'pad': 'pad', 76: 'pad', 'lead': 'lead', 74: 'lead', 75: 'lead', 77: 'lead'}
-# The knob walks the screen top to bottom: each part's patch, then the macros drawn in its half.
-FOCUS = ('pad', 76, 'lead', 74, 75, 77)
-FOCUS_CHORD = tuple(f for f in FOCUS if f != 76)    # Dub has no drift, so no drift tag
-LEAD_MACROS = (74, 75, 77)                          # the macro tags in the lead's world, left to right
+BIPOLAR = (71, 74)         # macros whose 0 is in the middle (64 = as designed), shown -64..+63: pad cutoff, bright
+DESIGNED = {71: 64, 74: 64, 76: 64}   # where a macro sits as designed, before any CC: cutoff, bright, drift (0 = still)
+LENGTH = 176               # CC 76's label on a chord stab, where it sets length and sweep (#43)
+PART_OF = {'pad': 'pad', 71: 'pad', 76: 'pad', 'lead': 'lead', 74: 'lead', 77: 'lead',
+           75: 'space', 91: 'space', 93: 'space'}
+# The rail (#43): each zone's macros, left to right. The knob walks it top to bottom: each
+# part's patch, then its macros; then the space's.
+PAD_MACROS = (71, 76)
+LEAD_MACROS = (74, 77)
+SPACE_MACROS = (75, 91, 93)
+FOCUS = ('pad',) + PAD_MACROS + ('lead',) + LEAD_MACROS + SPACE_MACROS
 SIGNATURE_SIZE = 3             # values in Panel.signature()
 # The encoder LED's colors (r, g, b 0-255), made once so a call builds no tuple
 LED_OFF = (0, 0, 0)
 LED_PAD = (0, 40, 50)          # teal: the pad's, while the knob is in use
 LED_LEAD = (60, 30, 0)         # amber: the lead's
+LED_SPACE = (0, 10, 60)        # cold blue: the space's (#43)
 LED_EDIT = 3                   # editing: the part's color this many times brighter
 LED_PAD_EDIT = (LED_PAD[0] * LED_EDIT, LED_PAD[1] * LED_EDIT, LED_PAD[2] * LED_EDIT)
 LED_LEAD_EDIT = (LED_LEAD[0] * LED_EDIT, LED_LEAD[1] * LED_EDIT, LED_LEAD[2] * LED_EDIT)
+LED_SPACE_EDIT = (LED_SPACE[0] * LED_EDIT, LED_SPACE[1] * LED_EDIT, LED_SPACE[2] * LED_EDIT)
 
 
 # The CV page: the sketch's CV_TARGETS, each a row, by CV1 and CV2; a cell holds an amount and
@@ -326,10 +335,15 @@ def cv_route(state, target):
 
 
 def focus_ring(state):
-    """FOCUS without what does nothing right now: drift on a pad with no drift LFOs (Dub)."""
-    if state.get('pad_voice') == 'chord':
-        return FOCUS_CHORD
+    """The knob's loop: every macro, always (#43; on a chord stab 76 is its length)."""
     return FOCUS
+
+
+def macro_key(cc, state):
+    """The label a macro shows: CC 76 is drift, or length on a chord stab."""
+    if cc == 76 and state.get('pad_voice') == 'chord':
+        return LENGTH
+    return cc
 
 
 class Panel:
@@ -565,11 +579,13 @@ class Panel:
             return LED_WARN if (now // BLINK_MS) % 2 == 0 else LED_OFF
         if self.editing or now - self.last_input < LED_PART_MS:
             if self.page == 'cv' and self.cv_in:
-                pad = CV_ROWS[self.cv_cell // 2][1] == 'PAD'
+                zone = CV_ROWS[self.cv_cell // 2][1]
             else:
-                pad = PART_OF[self.focus] == 'pad'
-            if pad:
+                zone = PART_OF[self.focus]
+            if zone == 'pad' or zone == 'PAD':
                 return LED_PAD_EDIT if self.editing else LED_PAD
+            if zone == 'space' or zone == 'SPACE':
+                return LED_SPACE_EDIT if self.editing else LED_SPACE
             return LED_LEAD_EDIT if self.editing else LED_LEAD
         return LED_OFF            # idle: dark (a beat pulse wasn't useful)
 
@@ -631,12 +647,12 @@ class Panel:
             state[STILL_KEYS[k]] = live[k]
 
     def draw_home(self, fb, state, now):
-        """The two worlds and the header (an edit's modal draws over them)."""
+        """The scene, the rail and the header (an edit's modal draws over them)."""
         look = _look              # one dict, refilled: a redraw builds none
         look['focus'] = self.focus
         look['now'] = now
-        draw_pad(fb, state['pad'], self.banks['pad'], state, look)
-        draw_lead(fb, state['lead'], self.banks['lead'], state, look, now)
+        draw_scene(fb, state, now)
+        draw_rail(fb, state, look)
         draw_header(fb, state, now)
 
 
@@ -736,11 +752,12 @@ def macro_tag(fb, cc, x, y, state, look):
     value as a thin line underneath; bipolar macros grow from a center tick (their 0).
     Returns the x after it."""
     value = macro_value(state, cc)
-    w = label_tag(fb, cc, x, y, look['focus'] == cc)
+    key = macro_key(cc, state)
+    w = label_tag(fb, key, x, y, look['focus'] == cc)
     line = y + MACRO_PLATE_H + 1
     fb.hline(x, line, w, RULE)
     pos = x + (value * (w - 1) + 63) // 127
-    if cc in BIPOLAR:
+    if cc in BIPOLAR or key == LENGTH:
         mid = x + w // 2
         lo, hi = (mid, pos) if pos >= mid else (pos, mid)
         fb.hline(lo, line, hi - lo + 1, HI if cc in state['ccs'] else MID)
@@ -784,17 +801,19 @@ def modal(fb, cc, state):
     segmented meter with a 0 marker (2026-12-10): at the left for unipolar macros; in
     the center for bipolar ones, whose value shows signed (-64..+63)."""
     x, y, w, h = modal_box(fb)
-    for key, bits in _label_parts(cc, False):
+    label = macro_key(cc, state)
+    bipolar = cc in BIPOLAR or label == LENGTH
+    for key, bits in _label_parts(label, False):
         bitmap(fb, key, bits, x + 6, y + 5, BLACK)
-    text(fb, WORDS_CAPS[cc], x + 19, y + 5, BLACK)
+    text(fb, WORDS_CAPS[label], x + 19, y + 5, BLACK)
     tag = _cc_tags.get(cc)
     if tag is None:
         tag = _cc_tags[cc] = 'CC%d' % cc
     text_right(fb, tag, x + w - 6, y + 5, BLACK)
     value = macro_value(state, cc)
-    shown = value - 64 if cc in BIPOLAR else value
+    shown = value - 64 if bipolar else value
     mag = -shown if shown < 0 else shown
-    signed = cc in BIPOLAR and shown != 0
+    signed = bipolar and shown != 0
     vx = x + (w - ((digit_count(mag) + signed) * 18 - 3)) // 2
     if signed:
         text(fb, '-' if shown < 0 else '+', vx, y + 24, HI, 3)
@@ -803,7 +822,7 @@ def modal(fb, cc, state):
     n = MODAL_SEGS
     sx = x + (w - n * MODAL_SEG) // 2
     sy = y + h - 22
-    zero = n // 2 if cc in BIPOLAR else 0
+    zero = n // 2 if bipolar else 0
     lit = (value * n + 63) // 127
     lo, hi = (zero, lit) if lit >= zero else (lit, zero)
     col = HI if cc in state['ccs'] else MID          # MID: no CC yet, the patch as designed
@@ -849,8 +868,9 @@ def modal_patch(fb, part, name, playing, bank):
 # At rest each macro is a 9x7 pictogram; the focused macro's plate opens to pictogram and
 # word, and its readout shows both at 2x. Each label is a bitmap drawn once into a sprite
 # (warmed at boot) and blitted: a tag costs one or two blits, like a text tag.
-WORDS = {76: 'drift', 74: 'bright', 75: 'echo', 77: 'grit'}
-WORDS_CAPS = {76: 'DRIFT', 74: 'BRIGHT', 75: 'ECHO', 77: 'GRIT'}   # the modal's title strip
+WORDS = {71: 'cutoff', 76: 'drift', LENGTH: 'length', 74: 'bright', 77: 'grit', 75: 'echo',
+         91: 'reverb', 93: 'chorus'}
+WORDS_CAPS = {k: w.upper() for k, w in WORDS.items()}   # the modal's title strip
 MACRO_PLATE_H = 11         # px: a macro's plate (the words' descenders need 2 px more than text)
 
 # Lowercase, proportional: 9 rows (0-1 ascender, 2-6 x-height, 7-8 descender), 1 px apart.
@@ -866,6 +886,11 @@ LOWER = {
     'o': ('....', '....', '.##.', '#..#', '#..#', '#..#', '.##.', '....', '....'),
     'r': ('....', '....', '#.##', '##..', '#...', '#...', '#...', '....', '....'),
     't': ('...', '#..', '###', '#..', '#..', '#..', '.##', '...', '...'),
+    'l': ('#.', '#.', '#.', '#.', '#.', '#.', '.#', '..', '..'),
+    'n': ('....', '....', '###.', '#..#', '#..#', '#..#', '#..#', '....', '....'),
+    's': ('....', '....', '.###', '#...', '.##.', '...#', '###.', '....', '....'),
+    'u': ('....', '....', '#..#', '#..#', '#..#', '#..#', '.###', '....', '....'),
+    'v': ('.....', '.....', '#...#', '#...#', '.#.#.', '.#.#.', '..#..', '.....', '.....'),
 }
 
 # Pictograms, 9 x 7 (the text's cap height).
@@ -898,6 +923,34 @@ ICONS = {
          '#...#...#',
          '#...#...#',
          '.........'),
+    71: ('#####....',       # cutoff: a low-pass slope
+         '.....#...',
+         '......#..',
+         '......#..',
+         '.......#.',
+         '.......#.',
+         '........#'),
+    LENGTH: ('#........',   # length: a stab's envelope, decaying
+             '##.......',
+             '#.##.....',
+             '#...##...',
+             '#.....##.',
+             '#.......#',
+             '#########'),
+    91: ('#.#.#.#..',       # reverb: a wash thinning out
+         '.#.#.#...',
+         '#.#.#.#..',
+         '.#.#.#.#.',
+         '#.#.#....',
+         '.#.#.#...',
+         '#.#......'),
+    93: ('.##...##.',       # chorus: two waves a little apart
+         '#..#.#..#',
+         '....#....',
+         '.........',
+         '.##...##.',
+         '..##...##',
+         '....#....'),
 }
 
 
@@ -998,39 +1051,43 @@ def label_warm_jobs():
     """A job per label sprite: each pictogram soft (at rest) and dark (the modal's title
     strip), and pictogram and word on a plate (focused)."""
     jobs = []
-    for cc in (76, 74, 75, 77):
+    for cc in WORDS:
         for focused, col, scale in ((False, SOFT, 1), (False, BLACK, 1), (True, BLACK, 1)):
             for key, bits in _label_parts(cc, focused):
                 jobs.append((WARM_LABEL, key, bits, col, scale))
     return jobs
 
 
-def part_name(fb, part, y, name, look):
-    """The part's patch name, big: the part's focus target (2026-12-10: no PAD/LEAD
-    tag), on the inverse plate when focused, bright while one of its macros is."""
+def rail_name(fb, part, y, name, look):
+    """A rail row's name: the part's patch, its focus target (on the inverse plate when
+    focused, bright while one of its macros is), or the space's label, which takes no focus."""
     focus = look['focus']
     if focus == part:
-        fb.fill_rect(2, y - 1, text_width(name, 2) + 4, 16, HI)
-        text(fb, name, 4, y, BLACK, 2)
+        fb.fill_rect(1, y, text_width(name) + 4, MACRO_PLATE_H, HI)
+        text(fb, name, 3, y + 2, BLACK)
     else:
-        text(fb, name, 4, y, HI if PART_OF.get(focus) == part else SOFT, 2, shadow=BLACK)
-    return 4 + text_width(name, 2)
+        text(fb, name, 3, y + 2, HI if PART_OF.get(focus) == part else SOFT)
 
 
-# ---- The pad's world: stars, moons and dunes ----
+# ---- The home screen (#43): one scene on top, a rail of three zones below ----
+# The scene: the pad's stars, moons and dunes, the lead's creature hopping on the front dune
+# with its echo ghosts, and the space's haze (reverb) and doubled moons (chorus) (2026-12-11).
+# The rail: PAD, LEAD and SPACE rows, each its name and its macros' tags.
 
-PAD_TOP, PAD_BOTTOM = 18, 69       # the pad's world, y
-LEAD_TOP = 71                      # the lead's world runs to the bottom of the screen
+SCENE_TOP, SCENE_BOTTOM = 18, 83   # the scene, y (SCENE_BOTTOM: the creature's ground)
+RAIL_TOP = 86                      # the rail's first row, y (a rule just above)
+RAIL_ROW_H = 14                    # px: a rail row (a tag's plate and its value line)
+RAIL_TAGS_X = 42                   # where a row's tags start, clear of the longest name
 FRAMES_PER_BAR = 8                 # the dunes move this many times a bar
 DRIFT_BARS_UI = 8                  # bars per drift cycle (the sketch's DRIFT_BARS): drift_phase covers these
-DUNES = ((64, 2, MID, 4, 49, 10, False),    # (period px, height px, gray, bars per period,
-         (48, 3, SOFT, 2, 54, 10, False),   #  top y, strip height, dithered fill below)
-         (32, 3, HI, 1, 59, 11, True))
+DUNES = ((64, 2, MID, 4, 63, 10, False),    # (period px, height px, gray, bars per period,
+         (48, 3, SOFT, 2, 68, 10, False),   #  top y, strip height, dithered fill below)
+         (32, 3, HI, 1, 73, 11, True))
 DRIFT_RISE = 3                     # px the dunes rise and fall at full drift
 STAR_MAX = 24                      # stars with the pad filter wide open
 MOONS = 6                          # moons drawn at most (one per held pad note)
 _SIN = [math.sin(2 * math.pi * i / 64) for i in range(64)]
-_STARS = tuple(((i * 37 + 11) % 124 + 2, PAD_TOP + 2 + (i * 23 + 5) % 15) for i in range(STAR_MAX))
+_STARS = tuple(((i * 37 + 11) % 124 + 2, SCENE_TOP + 2 + (i * 23 + 5) % 36) for i in range(STAR_MAX))
 _LOG2 = math.log(2)
 _dunes = {}                        # layer index -> its sprite
 _rise = [None, 0]                  # pad_drift_oct, and the dunes' rise in px it gives
@@ -1091,29 +1148,81 @@ def star_count(fc):
     return 0 if n < 0 else STAR_MAX if n > STAR_MAX else n
 
 
-def stars_and_moons(fb, state, clear_to_x, frame_n):
-    """Stars thin as CV1 closes the pad filter; a moon for each held pad note."""
+def moon(fb, mx, my, col, shade):
+    fb.fill_rect(mx - 2, my - 3, 5, 7, col)
+    fb.fill_rect(mx - 3, my - 2, 7, 5, col)
+    fb.pixel(mx - 1, my - 1, shade)
+
+
+def stars_and_moons(fb, state, frame_n):
+    """Stars thin as the pad filter closes; a moon for each held pad note, doubled by the
+    chorus (a fainter copy to its left, further with more chorus)."""
     n = star_count(state.get('pad_cutoff', 800.0))
     for i in range(n):
         x, y = _STARS[i]
-        if x > clear_to_x and not (y >= PAD_TOP + 16 and x < 70):
-            fb.pixel(x, y, HI if (i + frame_n) % 5 else MID)
+        fb.pixel(x, y, HI if (i + frame_n) % 5 else MID)
+    dx = chorus_shift(state)
     for m in range(min(MOONS, state.get('pad_notes', 0))):
-        mx, my = W - 6 - m * 9, PAD_TOP + 6 + (m % 2) * 3
-        fb.fill_rect(mx - 2, my - 3, 5, 7, HI)
-        fb.fill_rect(mx - 3, my - 2, 7, 5, HI)
-        fb.pixel(mx - 1, my - 1, SOFT)
+        mx, my = W - 6 - m * 9, SCENE_TOP + 6 + (m % 2) * 3
+        if dx:
+            moon(fb, mx - dx, my, MID, DIM)
+        moon(fb, mx, my, HI, SOFT)
 
 
+# ---- The space over the scene: reverb's haze and chorus's doubling ----
+
+HAZE_STEPS = 4                     # haze densities: reverb 0 shows none, THROW_REVERB_UI shows all
+THROW_REVERB_UI = 0.8              # reverb level at CC 91 = 127 (the sketch's THROW_REVERB_LEVEL)
+THROW_CHORUS_UI = 1.0              # chorus level at CC 93 = 127 (the sketch's THROW_CHORUS_LEVEL)
+CHORUS_SHIFT_MAX = 3               # px the chorus's copy sits aside at a full chorus
+HAZE_TOP, HAZE_BOTTOM = SCENE_TOP + 1, 66   # the sky the haze fills, y
+_BAYER = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)   # 4x4 ordered dither
+HAZE_WARM_STEPS = 2                # the haze the warm-up makes: the space as built (reverb 0.35)
+_haze = [None, -1]                 # the haze sprite, and the density it holds
 
 
-def draw_pad(fb, name, bank, state, look):
-    focus = look['focus']
-    dunes(fb, state)
-    stars_and_moons(fb, state, 4 + text_width(name, 2) + 2, drift_frame(state))
-    part_name(fb, 'pad', PAD_TOP + 2, name, look)
-    if state.get('pad_voice') != 'chord':        # Dub has no drift, so no drift tag
-        macro_tag(fb, 76, 3, PAD_TOP + 17, state, look)
+def haze_steps(state):
+    level = state.get('reverb_level', 0.0)
+    n = int(HAZE_STEPS * level / THROW_REVERB_UI + 0.5)
+    return HAZE_STEPS if n > HAZE_STEPS else n
+
+
+def chorus_shift(state):
+    level = state.get('chorus_level', 0.0)
+    n = int(CHORUS_SHIFT_MAX * level / THROW_CHORUS_UI + 0.5)
+    return CHORUS_SHIFT_MAX if n > CHORUS_SHIFT_MAX else n
+
+
+def _draw_haze(fb, steps, oy):
+    lim = steps * 2                # of 16: 2/16 of the sky's pixels per step at most
+    for y in range(HAZE_TOP, HAZE_BOTTOM):
+        fade = (y - HAZE_TOP) * 4 // (HAZE_BOTTOM - HAZE_TOP)    # thicker toward the dunes
+        row = (y & 3) * 4
+        for x in range(W):
+            if _BAYER[row + (x & 3)] < lim + fade - 2:
+                fb.pixel(x, y - oy, RULE)
+
+
+def haze(fb, state):
+    """Reverb: a faint dithered haze in the sky, thicker with more reverb and toward the
+    dunes. One sprite per density, blitted."""
+    steps = haze_steps(state)
+    if not steps:
+        return
+    if MAKE_SPRITE is not None and hasattr(fb, 'blit'):
+        fb.blit(_haze_sprite(steps), 0, HAZE_TOP, 0)
+        return
+    _draw_haze(fb, steps, 0)
+
+
+def _haze_sprite(steps):
+    if _haze[1] != steps:
+        _haze[0] = None                # let the old one go before the new one is made
+        spr = MAKE_SPRITE(W, HAZE_BOTTOM - HAZE_TOP)
+        spr.fill(0)
+        _draw_haze(spr, steps, HAZE_TOP)
+        _haze[0], _haze[1] = spr, steps
+    return _haze[0]
 
 
 # ---- The lead's world: a creature that hops on each note ----
@@ -1151,7 +1260,6 @@ def hop(t):
 
 _critters = {}           # gray | spikes << 4 | eyes open << 8 -> sprite
 _rays = {}               # middle y << 8 | ray steps -> sprite
-_ground = []             # the dotted ground line's sprite
 _RAYS = tuple((math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)) for k in range(8))
 _ghosts = [None, 0]      # echo_level, and the ghost count it gives
 _ghost_looks = [None, None, None]   # echo_feedback, each ghost's gray, each ghost's drop per hop px
@@ -1234,7 +1342,7 @@ def _draw_rays(fb, cy, steps, ox, oy, ground):
     for dx, dy in _RAYS:
         for r in range(RAY_IN, RAY_OUT + steps):
             px, py = int(cx + r * dx), int(cy + r * dy)
-            if LEAD_TOP + 30 < py < ground:
+            if SCENE_TOP < py < ground:
                 fb.pixel(px - ox, py - oy, MID)
 
 
@@ -1256,31 +1364,11 @@ def rays(fb, cy, steps, ground):
     _draw_rays(fb, cy, steps, 0, 0, ground)
 
 
-def _ground_sprite():
-    if not _ground:
-        spr = MAKE_SPRITE(W, 1)
-        spr.fill(0)
-        for x in range(0, W, 3):
-            spr.pixel(x, 0, MID)
-        _ground.append(spr)
-    return _ground[0]
-
-
-def ground_line(fb, ground):
-    """A dot every 3 px along the bottom (one sprite)."""
-    if MAKE_SPRITE is not None and hasattr(fb, 'blit'):
-        fb.blit(_ground_sprite(), 0, ground, 0)
-        return
-    for x in range(0, W, 3):
-        fb.pixel(x, ground, MID)
-
-
 def creature(fb, state, now):
     """The lead: hops on each note; its echo ghosts hop after it, one echo time apart, fainter
     and lower with the feedback (echo); it glows with bright and grows spikes with grit; its eyes
     close when no lead note is held."""
-    ground = H - 1
-    ground_line(fb, ground)
+    ground = SCENE_BOTTOM
     t = now - state.get('lead_note_ms', -10 ** 9)
     echo_ms = state.get('echo_ms', 360)
     n = ghost_count(state)
@@ -1298,16 +1386,27 @@ def creature(fb, state, now):
     critter(fb, CRITTER_X, y, col, (macro_value(state, 77) + 16) // 32, state.get('lead_notes', 0) > 0)
 
 
-def draw_lead(fb, name, bank, state, look, now):
-    focus = look['focus']
-    fb.fill_rect(0, LEAD_TOP - 1, W, H - LEAD_TOP + 1, BLACK)
-    fb.hline(0, LEAD_TOP - 1, W, RULE)
+def draw_scene(fb, state, now):
+    dunes(fb, state)
+    haze(fb, state)
+    stars_and_moons(fb, state, drift_frame(state))
     creature(fb, state, now)
-    part_name(fb, 'lead', LEAD_TOP + 2, name, look)
-    y = LEAD_TOP + 18
-    x = 3
-    for cc in LEAD_MACROS:
-        x = macro_tag(fb, cc, x, y, state, look)
+
+
+RAIL = (('pad', PAD_MACROS), ('lead', LEAD_MACROS), ('space', SPACE_MACROS))
+
+
+def draw_rail(fb, state, look):
+    """PAD, LEAD and SPACE rows: each its name (a part's playing patch) and its macros' tags."""
+    fb.fill_rect(0, RAIL_TOP - 2, W, H - RAIL_TOP + 2, BLACK)
+    fb.hline(0, RAIL_TOP - 2, W, RULE)
+    for i in range(len(RAIL)):
+        zone, macros = RAIL[i]
+        y = RAIL_TOP + i * RAIL_ROW_H
+        rail_name(fb, zone, y, state[zone] if zone != 'space' else 'SPACE', look)
+        x = RAIL_TAGS_X
+        for cc in macros:
+            x = macro_tag(fb, cc, x, y, state, look)
 
 
 # The menu's pages, in tab order, and their tabs' labels and x (2026-12-12, #39)
@@ -1367,29 +1466,9 @@ CV_CELL_HALF = 14          # px either side of a cell's center: +/-100 % of the 
 CV_ROW_H = 12              # px: a target's row
 CV_PART_H = 10             # px: a part's header row
 CV_FOOT_RULE = 97          # px: the rule over the footer
-CV_ICON = {'cutoff': ('@cutoff', ('#####....',     # cutoff: a low-pass slope
-                                  '.....#...',
-                                  '......#..',
-                                  '......#..',
-                                  '.......#.',
-                                  '.......#.',
-                                  '........#')),
-           'drift': ('@76', ICONS[76]), 'bright': ('@74', ICONS[74]),
-           'echo': ('@75', ICONS[75]), 'grit': ('@77', ICONS[77]),
-           'reverb': ('@reverb', ('#.#.#.#..',   # reverb: a wash thinning out
-                                  '.#.#.#...',
-                                  '#.#.#.#..',
-                                  '.#.#.#.#.',
-                                  '#.#.#....',
-                                  '.#.#.#...',
-                                  '#.#......')),
-           'chorus': ('@chorus', ('.##...##.',   # chorus: two waves a little apart
-                                  '#..#.#..#',
-                                  '....#....',
-                                  '.........',
-                                  '.##...##.',
-                                  '..##...##',
-                                  '....#....'))}
+CV_ICON = {'cutoff': ('@71', ICONS[71]), 'drift': ('@76', ICONS[76]), 'bright': ('@74', ICONS[74]),
+           'echo': ('@75', ICONS[75]), 'grit': ('@77', ICONS[77]), 'reverb': ('@91', ICONS[91]),
+           'chorus': ('@93', ICONS[93])}   # the same pictograms as the home screen's tags (#43)
 CV_ICON_BITS = {t: (k, [[1 if ch == '#' else 0 for ch in row] for row in rows])
                 for t, (k, rows) in CV_ICON.items()}
 
@@ -1598,14 +1677,14 @@ def draw_splash(fb, version, phase=0.0):
 # with warm() on each timer call until they're done, so a first browse, readout or CPU
 # warning on stage finds its sprites ready.
 
-WARM_HOPS, WARM_SMOOTH, WARM_TEXT, WARM_CRITTER, WARM_DUNES, WARM_GROUND, WARM_DIM, WARM_LABEL = range(8)
+WARM_HOPS, WARM_SMOOTH, WARM_TEXT, WARM_CRITTER, WARM_DUNES, WARM_HAZE, WARM_DIM, WARM_LABEL = range(8)
 
 
 def warm_jobs(pad_bank, lead_bank, version=''):
     """The jobs for warm(), soonest needed first: the hop table, each 2x glyph's smoothing,
     a sprite for every fixed string in every look the panel draws it in (and the glyphs
-    its changing values are drawn from), the creature's looks, the dunes, the ground and
-    the dimmed screen's buffer. A list of small tuples, made once."""
+    its changing values are drawn from), the creature's looks, the dunes, the space's haze
+    and the dimmed screen's buffer. A list of small tuples, made once."""
     texts = []
 
     def add(s, col, scale=1, shadow=-1):
@@ -1624,23 +1703,27 @@ def warm_jobs(pad_bank, lead_bank, version=''):
     for col in (SOFT, HI, BLACK):
         add('CPU', col)
         digits(col)
-    # each world: names (unfocused, a macro focused, on the focus plate, browsed, and NOW
-    # under a browse), macros
+    # the rail's names (unfocused, a macro focused, on the focus plate), each patch browsed,
+    # and NOW under a browse
     for bank in (pad_bank, lead_bank):
         for name in bank:
-            add(name, SOFT, 2, BLACK)
-            add(name, HI, 2, BLACK)
-            add(name, BLACK, 2)
+            for col in (SOFT, HI, BLACK):
+                add(name, col)
             add(name, HI, 2, RULE)
             add(name, MID)
+    add('SPACE', SOFT)
     add('NOW', MID)
     add('<', SOFT, 2)
     add('>', SOFT, 2)
     digits(HI, 3)                        # a macro edit's value, and bright's sign
     add('+', HI, 3)
     add('-', HI, 3)
-    for s in ('PAD', 'LEAD', 'CC74', 'CC75', 'CC76', 'CC77', 'DRIFT', 'BRIGHT', 'ECHO', 'GRIT'):
+    for s in ('PAD', 'LEAD'):
         add(s, BLACK)                    # the modal's title strip
+    for cc in PAD_MACROS + LEAD_MACROS + SPACE_MACROS:
+        add('CC%d' % cc, BLACK)
+    for w in WORDS_CAPS.values():
+        add(w, BLACK)
     for part, bank in (('pad', pad_bank), ('lead', lead_bank)):
         for i in range(len(bank)):
             add(slot_tag(part, i), BLACK)
@@ -1692,7 +1775,7 @@ def warm_jobs(pad_bank, lead_bank, version=''):
         for col in (SOFT, HI):
             labels.append((WARM_LABEL, key, bits, col, 1))
     return ([(WARM_HOPS,)] + smooth + texts + labels + critters
-            + [(WARM_DUNES, i) for i in range(len(DUNES))] + [(WARM_GROUND,), (WARM_DIM,)])
+            + [(WARM_DUNES, i) for i in range(len(DUNES))] + [(WARM_HAZE,), (WARM_DIM,)])
 
 
 def warm(job):
@@ -1717,8 +1800,8 @@ def warm(job):
         _critter_sprite(job[1], job[2], job[3])
     elif kind == WARM_DUNES:
         _dune_sprite(job[1])
-    elif kind == WARM_GROUND:
-        _ground_sprite()
+    elif kind == WARM_HAZE:
+        _haze_sprite(HAZE_WARM_STEPS)
     elif kind == WARM_DIM:
         _dim_buffers()
     elif kind == WARM_LABEL:
@@ -1732,6 +1815,6 @@ def clear_caches():
     _dunes.clear()
     _critters.clear()
     _rays.clear()
-    del _ground[:]
+    _haze[0], _haze[1] = None, -1
     _dim[0] = _dim[1] = _dim[2] = None
     _parts.clear()

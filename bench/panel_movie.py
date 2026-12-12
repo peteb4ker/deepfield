@@ -26,13 +26,13 @@ LOOP_S = 24                # the loop's length, seconds
 SETTLE_S = 3               # boot and splash before the first frame
 
 # (second, action): 'turn+' / 'turn-' one detent, 'press', 'hold'. From home with PAD
-# focused, three detents reach Brightness (ui.FOCUS: pad, drift, lead, brightness, ...).
+# focused, four detents reach Brightness (ui.FOCUS: pad, cutoff, drift, lead, brightness, ...).
 TOUR = (
-    (5.0, 'turn+'), (5.5, 'turn+'), (6.0, 'turn+'),          # focus walks to Brightness
+    (4.5, 'turn+'), (5.0, 'turn+'), (5.5, 'turn+'), (6.0, 'turn+'),   # focus walks to Brightness
     (7.0, 'press'),                                          # edit it
 ) + tuple((7.6 + 0.12 * i, 'turn+') for i in range(14)) + (  # turn it up
     (10.4, 'hold'),                                          # hold: put it back
-    (11.4, 'turn-'), (11.9, 'turn-'), (12.4, 'turn-'),       # focus back to PAD
+    (11.2, 'turn-'), (11.6, 'turn-'), (12.0, 'turn-'), (12.4, 'turn-'),   # focus back to PAD
     (13.2, 'press'),                                         # browse the pad bank
     (14.2, 'turn+'), (15.2, 'turn+'),
     (16.4, 'hold'),                                          # hold: cancel the browse

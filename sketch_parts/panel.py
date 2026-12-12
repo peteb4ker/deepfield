@@ -187,7 +187,7 @@ def do_panel_action(action):
 # panel flags it with an icon in the header's top corner (2026-12-10).
 FALLBACK = __name__ == 'sketch_good'
 panel_values = {'version': VERSION, 'fallback': FALLBACK}   # the panel's state: one dict, refilled by panel_read() each call
-panel_derived = [None] * 8     # the pad, lead, tempo and CCs 74-77 and 71 the derived values are for
+panel_derived = [None] * 10    # the pad, lead, tempo and CCs 74-77, 71, 91 and 93 the derived values are for
 panel_pad_base = [0.0]         # the pad's cutoff with no CV, in Hz
 
 
@@ -212,11 +212,13 @@ def panel_read(now):
     if (pad_name != key[0] or lead_name != key[1] or tempo[0] != key[2]
             or ccs.get(CC_BRIGHTNESS, -1) != key[3] or ccs.get(CC_ECHO_THROW, -1) != key[4]
             or ccs.get(CC_MOVEMENT, -1) != key[5] or ccs.get(CC_GRIT, -1) != key[6]
-            or ccs.get(CC_PAD_CUTOFF, -1) != key[7]):
+            or ccs.get(CC_PAD_CUTOFF, -1) != key[7] or ccs.get(CC_REVERB, -1) != key[8]
+            or ccs.get(CC_CHORUS, -1) != key[9]):
         key[0], key[1], key[2] = pad_name, lead_name, tempo[0]
         key[3], key[4] = ccs.get(CC_BRIGHTNESS, -1), ccs.get(CC_ECHO_THROW, -1)
         key[5], key[6] = ccs.get(CC_MOVEMENT, -1), ccs.get(CC_GRIT, -1)
         key[7] = ccs.get(CC_PAD_CUTOFF, -1)
+        key[8], key[9] = ccs.get(CC_REVERB, -1), ccs.get(CC_CHORUS, -1)
         pad, lead = PADS[pad_name], LEADS[lead_name]
         brightness = centered(ccs[CC_BRIGHTNESS]) if CC_BRIGHTNESS in ccs else 0.0
         echo_now = throw_echo(ccs.get(CC_ECHO_THROW, 0))
@@ -231,6 +233,8 @@ def panel_read(now):
         s['echo_level'], s['echo_feedback'] = echo_now[0], echo_now[1]
         s['echo_ms'] = echo_ms(SPACE_ECHO_DIV, tempo[0])
         s['grit_drive'] = lead_drive(lead, ccs.get(CC_GRIT, 0))
+        s['reverb_level'] = reverb_level(ccs.get(CC_REVERB, 0))
+        s['chorus_level'] = chorus_level(ccs.get(CC_CHORUS, 0))
     s['ccs'] = ccs
     s['bpm'] = tempo[0]
     s['pad_notes'], s['lead_notes'] = len(held[PAD_CHANNEL]), len(held[LEAD_CHANNEL])
@@ -260,6 +264,8 @@ def screen_look(state, out, page):
     out[6], out[7] = state['bpm'], state['clock']
     out[8] = ui.star_count(state['pad_cutoff'])
     out[10] = state['midi_flash']
+    out[13], out[14] = ccs_.get(CC_PAD_CUTOFF, -1), ccs_.get(CC_REVERB, -1)
+    out[15] = ccs_.get(CC_CHORUS, -1)
     out[9] = int(state['cpu'] * 100) if page == 'info' else None   # CPU: the System page only
     if page == 'info' or page == 'cv':    # volts (home shows CV only as stars)
         cv = state['cv']
@@ -272,7 +278,7 @@ MIDI_FLASH_MS = 300     # the header's MIDI light stays lit this long after a me
 TICKS_PER_32ND = 6   # AMY sequencer ticks per loop() call (48 PPQ / 8); amyboard.TICKS_PER_STEP on the board
 DRIFT_TICKS = DRIFT_BARS * 32 * TICKS_PER_32ND   # sequencer ticks in one drift cycle (the panel's dunes)
 DRIFT_TICKS_F = float(DRIFT_TICKS)
-SCREEN_LOOK_SIZE = 13   # values screen_look() writes
+SCREEN_LOOK_SIZE = 16   # values screen_look() writes
 LOOK_SIZE = SCREEN_LOOK_SIZE + ui.SIGNATURE_SIZE if ui is not None else 0
 PANEL_WARM_MS = 20      # warm-up work per timer call at most, in ms (a redraw takes 20-60)
 

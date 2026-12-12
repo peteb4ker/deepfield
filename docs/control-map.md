@@ -60,7 +60,7 @@ The panel is optional: everything above works without it.
 
 | Action | Does |
 |---|---|
-| Turn | Moves the focus, top to bottom: the pad's name, drift, the lead's name, bright, echo, grit. Drift is skipped on a chord stab |
+| Turn | Moves the focus along the rail, row by row: the pad's name, cutoff, drift (length on a chord stab), the lead's name, bright, grit, then the space's echo, reverb and chorus |
 | Press | Opens an edit on the focused item. On a patch name: turn to browse, press to load (like a program change; CCs carry over); pressing on the patch that's already playing only closes the browse. On a macro: turn to set it live (like the CC; fast turns take steps of 2, 4 or 8), press when done |
 | Hold | Goes back: cancels a browse, or puts a macro back where its edit began. Otherwise opens the menu on its System tab |
 
@@ -120,24 +120,35 @@ last cells. An open cell sits in the modal box: fast turns take bigger steps.
 
 ### Home screen
 
-![Home screen: the pad's world and the lead's world](screens/home.png)
+![Home screen: the scene above, the pad, lead and space rail below](screens/home.png)
 
-Two little worlds, one per part.
+One scene on top and a rail of three zones below it.
 
-- **The pad's world:** dunes that scroll with the tempo (the front layer one
-  period per bar) and rise and fall with the drift, as far as CC 76 sets; a
-  moon for each held note; stars that thin out as CV closes the filter.
-- **The lead's world:** a creature that hops on every note, with echo ghosts
-  that hop after it one echo time apart (more and longer-lasting with CC 75).
-  It glows with CC 74, grows spikes with CC 77, and closes its eyes when no
-  note is held.
+- **The scene:**
+  - The pad: dunes that scroll with the tempo (the front layer one period per
+    bar) and rise and fall with the drift, as far as CC 76 sets; a moon for
+    each held note; stars that thin out as the filter closes.
+  - The lead: a creature on the front dune that hops on every note, with echo
+    ghosts that hop after it one echo time apart (more and longer-lasting with
+    CC 75). It glows with CC 74, grows spikes with CC 77, and closes its eyes
+    when no note is held.
+  - The space: a dithered haze over the sky, thicker toward the dunes and with
+    more reverb (CC 91), and a gray copy of each moon to its left, 1–3 px away
+    with more chorus (CC 93).
+- **The rail:** three rows, each a name and its macro tags.
 
-Each world shows its patch name, big, and its macro tags: drift under the pad's
-name; bright, echo and grit under the lead's. A tag is a pictogram: a slow wave
-(drift), a sun (bright), taps dying away (echo), teeth (grit). The focus is an
-inverse plate on a name or a tag; a focused tag opens to pictogram and word. A
-thin line under each tag shows the macro's value; bright grows from a center
-tick.
+| Row | Name | Tags |
+|---|---|---|
+| Pad | The playing patch | Cutoff (CC 71), drift (CC 76; length on a chord stab) |
+| Lead | The playing patch | Bright (CC 74), grit (CC 77) |
+| Space | `SPACE` (takes no focus) | Echo (CC 75), reverb (CC 91), chorus (CC 93) |
+
+A tag is a pictogram: a low-pass slope (cutoff), a slow wave (drift), a
+decaying envelope (length), a sun (bright), teeth (grit), taps dying away
+(echo), a thinning wash (reverb), two waves a little apart (chorus). The focus
+is an inverse plate on a name or a tag; a focused tag opens to pictogram and
+word. A thin line under each tag shows the macro's value; cutoff, bright and
+length grow from a center tick.
 
 ### Edit modal
 
@@ -149,8 +160,9 @@ double-framed box with a hard shadow over the dimmed, still screen, under an
 inverse title strip. The animation holds still only while it's open.
 
 - **A macro:** the strip shows the pictogram, word and CC number. Below are the
-  value, big, and a segmented meter with a ▲ at 0: at the left for drift, echo
-  and grit, in the center for bright (shown as -64..+63).
+  value, big, and a segmented meter with a ▲ at 0: at the left for drift, grit,
+  echo, reverb and chorus, in the center for cutoff, bright and length (shown
+  as -64..+63).
 - **A patch browse:** the strip shows the part, its MIDI channel and the browsed
   patch's program change (`PAD  CH1 PC3`). Below are the browsed patch, big,
   between arrows, `NOW <patch>` for what's playing, and a block per bank
@@ -174,6 +186,6 @@ bands move to other strips each minute. The first touch only wakes the screen.
 
 ### Encoder LED
 
-The focused part's color while the knob is in use (teal for the pad, amber for
-the lead, brighter while editing), a purple flash on a patch load, and blinking
+The focused zone's color while the knob is in use (teal for the pad, amber for
+the lead, cold blue for the space, brighter while editing), a purple flash on a patch load, and blinking
 red when CPU is over 85%. Otherwise dark.
