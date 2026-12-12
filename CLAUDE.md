@@ -57,8 +57,8 @@ constant), not a live parameter or a panel menu.
 - **Tests:** `uv run pytest` runs everything off the board. `tests/` covers
   `sketch.py` (builders, bank ranges, boot order, and a MicroPython compile
   check with `mpy-cross`), and `tests/test_sim.py` plays it on the simulator.
-  The patch-book and project-docs skills and the project page (`web/`) have
-  their own suites. GitHub Actions runs everything on every push and PR. Tests check
+  The patch-book, project-docs and docs-sync skills and the project page
+  (`web/`) have their own suites. GitHub Actions runs everything on every push and PR. Tests check
   that the sketch builds and sends what it means to; only the user's ear
   decides how it should sound.
 - **Project page:** <https://peteb4ker.github.io/deepfield/>, built by `web/build_site.py` and deployed by
@@ -81,6 +81,11 @@ constant), not a live parameter or a panel menu.
   ([.claude/skills/project-docs/SKILL.md](.claude/skills/project-docs/SKILL.md))
   whenever a change touches what the docs say. Docs are objective: facts,
   measurements, decisions in force and open work, and nothing else.
+- **Before a commit,** run the docs-sync skill
+  ([.claude/skills/docs-sync/SKILL.md](.claude/skills/docs-sync/SKILL.md)):
+  it updates the docs and their screens (`docs/screens/`) for the staged
+  change and signs it off. A hook stops any `git commit` of code it hasn't
+  signed off, and `git commit -a` always.
 - **The repo is public** (GitHub, `deepfield`). Keep names, personal details
   and verbatim quotes out of the code, docs and commit messages.
 

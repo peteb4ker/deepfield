@@ -31,6 +31,10 @@ Each fact has exactly one home. Other files link to it instead of repeating it.
 
 A new doc needs a row here and in the checker's `DOCS` before it's written.
 
+`docs/screens/` holds the panel's screens as `ui.py` draws them, for
+`control-map.md`. The [docs-sync](../docs-sync/SKILL.md) skill redraws them;
+never edit them by hand.
+
 The [project page](https://peteb4ker.github.io/deepfield/) (`web/build_site.py`)
 is generated from the code and these docs and holds nothing of its own: its
 bank and controls come from the tables below, its intro and commands from

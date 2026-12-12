@@ -61,12 +61,19 @@ The panel is optional: everything above works without it.
 
 An edit closes after 8 s untouched.
 
+### System page
+
+![System page: CPU, CV1 and CV2, held notes per part, tempo](screens/system.png)
+
 ### CV page
 
 Turning on from the System page opens the CV page: the targets as a tree under
 their part (PAD: cutoff, drift; LEAD: bright, echo, grit), each with its
 pictogram (cutoff's is a low-pass slope), by two columns headed by the CV1 and
 CV2 jacks.
+
+![CV page with the cursor on CV1 > PAD CUTOFF](screens/cv.png)
+![CV page with a cell open](screens/cv-cell.png)
 
 - **A cell** draws where its route puts the target. The cell's center is the
   target's MIDI value and its edges ±100 % of its range. A thin line runs from
@@ -87,6 +94,8 @@ CV2 jacks.
 
 ### Home screen
 
+![Home screen: the pad's world and the lead's world](screens/home.png)
+
 Two little worlds, one per part.
 
 - **The pad's world:** dunes that scroll with the tempo (the front layer one
@@ -105,6 +114,9 @@ thin line under each tag shows the macro's value; bright grows from a center
 tick.
 
 ### Edit modal
+
+![Edit modal on a patch browse](screens/browse.png)
+![Edit modal on a macro](screens/macro.png)
 
 Pressing an item opens a modal box (style C, "pocket LCD"): a square
 double-framed box with a hard shadow over the dimmed, still screen, under an
@@ -126,6 +138,8 @@ warning triangle in the top-right corner means the board is running the last
 good sketch because the pushed one wouldn't load; a successful push clears it.
 
 ### Screensaver
+
+![Screensaver](screens/saver.png)
 
 After 1 minute untouched the screen goes dark but for two thin bands of stars
 drifting left, the near ones brighter and faster. Each band sits inside one

@@ -189,8 +189,9 @@ def render_audio(out, sketch_path=ROOT / 'sketch.py'):
 SCREEN_ROUTING = {'cutoff': [100, -50, 0, 0], 'echo': [0, 0, 60, 0]}
 
 
-def render_screens(out, sketch_path=ROOT / 'sketch.py'):
-    """Draw the panel's screens with the sketch's own state; return [(file, caption)]."""
+def render_screens(out, sketch_path=ROOT / 'sketch.py', scale=SCREEN_SCALE):
+    """Draw the panel's screens with the sketch's own state into out/screens/, `scale` PNG
+    pixels per OLED pixel; return [(file, caption)]. The docs' screens (docs/screens/) are these."""
     sk = load(sketch_path)
     sk.ccs.update({sk.CC_BRIGHTNESS: 88, sk.CC_ECHO_THROW: 40, sk.CC_MOVEMENT: 64})
     sk.routing.update(SCREEN_ROUTING)
@@ -204,7 +205,7 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py'):
     def shot(name, caption, panel, now=SCREEN_MS):
         fb = FakeFrameBuffer()
         panel.draw(fb, state, now)
-        fb.save_png(out / 'screens' / ('%s.png' % name), scale=SCREEN_SCALE)
+        fb.save_png(out / 'screens' / ('%s.png' % name), scale=scale)
         shots.append(('screens/%s.png' % name, caption))
 
     p = ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0)
