@@ -32,7 +32,7 @@ def test_the_bank_lists_every_patch_the_sketch_plays_in_order():
 
 def test_playing_it_comes_from_the_control_map():
     note, rows = build_site.playing()
-    assert note.startswith('You play deepfield from a MIDI sequencer and two CV inputs')
+    assert note.startswith('Deepfield is controlled with its rotary knob')
     assert rows and all(len(r) == 2 for r in rows)
     assert rows[0][0] == 'Play the pad' and any('CV1' in send for _, send in rows)
 

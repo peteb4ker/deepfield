@@ -136,7 +136,7 @@ it builds its messages and starts nothing.
 ## Panel hardware
 
 The panel code is written for one screen and one encoder
-([hardware](hardware.md#front-panel-optional)), and works with no others.
+([hardware](hardware.md#front-panel)), and works with no others.
 
 | Part | Where the code depends on it |
 |---|---|

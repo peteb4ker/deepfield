@@ -98,7 +98,7 @@ were agreed on [#45](https://github.com/peteb4ker/deepfield/issues/45).
 
 | Rule | Write | Instead of |
 |---|---|---|
-| Full sentences with plain verbs. A colon only introduces a list, a table or a code block | The board has no USB connection on stage, so you control it from a MIDI sequencer, two CV inputs and the optional panel. | On stage there's no USB: control is the sequencer… |
+| Full sentences with plain verbs. A colon only introduces a list, a table or a code block | Deepfield is controlled with its rotary knob, its two CV inputs or MIDI. | On stage there's no USB: control is the sequencer… |
 | Say what something is or does, not what it isn't | A few controls play the module, and every other choice is made in the code. | No menu diving, no parameter lists, just a few controls. |
 | Bold only for a term a reader looks up: a bullet's or a table cell's opening term, a decision. Never in the middle of a sentence | The bank has pads, leads and chord stabs. | The bank has **pads**, **leads** and **chord stabs**. |
 | Name the effect, not how impressive it is. Sound words stay only where they name a target, as in `sound.md`'s roles | Every choice is made in the code, so the patches and controls are few. | The AMYboard's near-limitless configurability, constrained to opinionated patches. |

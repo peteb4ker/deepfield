@@ -6,11 +6,9 @@ with a recorded [decision](decisions.md).
 
 ## Playing it
 
-You play deepfield from a MIDI sequencer and two CV inputs. MIDI channel 1
-plays the pad and channel 2 plays the lead, and the CCs work on either
-channel. The optional front panel chooses patches, sets the same controls as
-the CCs and routes the CV inputs. The [reference table](control-map.md#midi-and-cv)
-gives each control's exact range.
+Deepfield is controlled with its rotary knob, its two CV inputs or MIDI. It
+has two independent voices that you can play at the same time, the pad on MIDI
+channel 1 and the lead on MIDI channel 2.
 
 | You want to | Send |
 |---|---|
@@ -77,8 +75,6 @@ so an amount on an unpatched input moves its target.
   patch's cutoff over 0–5 V, centered at 2.5 V.
 
 ## Front panel
-
-The panel is optional, and everything above works without it.
 
 | Action | Does |
 |---|---|

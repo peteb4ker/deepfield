@@ -59,7 +59,7 @@ How each decision works in detail lives in the linked docs.
 
 | Since | Decision |
 |---|---|
-| 2026-12-09 | **The front panel is optional.** Everything plays the same without it, and a failing panel turns itself off. |
+| 2026-12-12 | **The front panel is part of the module:** deepfield needs its screen and rotary knob. A failing panel turns itself off, so the board keeps playing from MIDI and CV. |
 | 2026-12-10 | **A sketch that won't load falls back to the last good one**, and the panel shows a warning triangle in its top-right corner while it does. |
 
 ## Front panel

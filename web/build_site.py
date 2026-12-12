@@ -351,7 +351,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
   <section id="panel" class="band">
     <div class="wrap">
       <h2 class="section-title">The panel</h2>
-      <p class="section-note">An optional 128×128 OLED and push encoder. Turn the knob to move the focus, press to edit, and hold to go back. The panel's own code drew these screens.</p>
+      <p class="section-note">A 128×128 OLED and a rotary knob. Turn the knob to move the focus, press to edit, and hold to go back. The panel's own code drew these screens.</p>
       <div class="screens">{screens}
       </div>
     </div>

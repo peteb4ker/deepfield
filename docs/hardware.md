@@ -20,10 +20,9 @@ Verified firmware behavior is in [board-notes](board-notes.md).
 - **USB-C** connects to a computer during development. On stage the board runs
   from rack power alone.
 
-### Front panel (optional)
+### Front panel
 
-The panel fits the stock faceplate cutouts, and the sketch plays the same
-without it. The panel code supports these parts and no others. How it depends
+The panel fits the stock faceplate cutouts. The panel code supports these parts and no others. How it depends
 on them is in [architecture](architecture.md#panel-hardware).
 
 | Part | Adafruit | Notes |
