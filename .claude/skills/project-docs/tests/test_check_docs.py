@@ -134,3 +134,32 @@ def test_decisions_shape(root):
 ])
 def test_patch_book_tables_keep_their_shape(root, rel, old, new):
     assert findings(root, rel, GOOD[rel].replace(old, new))
+
+
+@pytest.mark.parametrize('sentence, what', [
+    ('No menus, no lists, just two knobs.', "what it isn't"),
+    ('A near-limitless module.', 'dramatic'),
+    ('An opinionated bank.', 'dramatic'),
+    ('It would be a disaster on stage.', 'dramatic'),
+    ('This file is the source of truth.', 'dramatic'),
+    ('The bank has **pads** and leads.', 'bold in the middle'),
+    ('The loop runs row by row: nine stops.', 'payoff'),
+    ('The panel is optional: everything works\nwithout it.', 'payoff'),
+])
+def test_voice_rules(root, sentence, what):
+    found = findings(root, 'docs/sound.md', PLAIN + sentence + '\n')
+    assert any(what in m for m in found), found
+
+
+@pytest.mark.parametrize('text', [
+    '- **Two parts.** A pad and a lead.\n',
+    '- **Expression:** pad CC 71 and CC 76, lead CC 74 and CC 77.\n',
+    'The space has three effects: chorus, echo and reverb.\n',
+    'Deploy with this:\n\n```bash\nscripts/push.sh\n```\n',
+    'Set each bus on its own: `amy.send(bus=1)`.\n',
+    '| Name | What |\n|---|---|\n| **Glow** | A pad. |\n',
+    'The echo runs per block, not per sample.\n',
+])
+def test_voice_rules_leave_plain_prose_alone(root, text):
+    found = findings(root, 'docs/sound.md', PLAIN + text)
+    assert not [m for m in found if 'voice' in m], found

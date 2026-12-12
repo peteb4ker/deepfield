@@ -2,48 +2,48 @@
 
 An AMYboard (ESP32-S3, MicroPython, AMY synth engine) in a Eurorack case, as a
 10HP module. This repo owns its software. `sketch.py` and `sketch_parts/` here
-are the single source of what runs on the board, bundled into one file
+hold everything that runs on the board, bundled into one file
 (`bench/bundle.py`) so the board gets one sketch.
 
-**Purpose:** rich stereo **pads**, **leads** and **chord stabs**. Mono parts
-(bass, mono plucks) are covered by other modules in the case, so don't build
-them here.
+**Purpose.** deepfield plays stereo pads, leads and chord stabs. Other modules
+in the case cover the mono parts (bass, mono plucks), so don't build them here.
 
-**Principle:** take the AMYboard's near-limitless configurability and constrain
-it to a small set of opinionated, straightforward, musical patches. Decisions
-are made up front, at build time in `sketch.py`, so playing stays simple: no
-deep menu diving, no long parameter lists, just a few controls that play the
-module and make music. A new option becomes a build-time choice (a patch, a
-constant), not a live parameter or a panel menu.
+**Principle.** The AMYboard can be set up in almost any way. deepfield makes
+those choices ahead of time in `sketch.py` and keeps a small set of patches.
+That keeps playing simple, with a few controls that play the module. A new option becomes a build-time choice, such as a patch or a
+constant, rather than a live parameter or a panel menu.
 
 ## Hard constraints
 
 - **The panel is optional.** The OLED and encoder were fitted on 2026-12-09
   (`ui.py`, see [docs/hardware.md](docs/hardware.md)). Nothing needed to play
-  may depend on them: with no panel, or a failing one, the board must still
+  may depend on them. With no panel, or a failing one, the board must still
   boot and play from MIDI and CV.
-- **On stage there's no USB.** The board runs standalone from rack power. All
-  live control is a **MIDI sequencer** (1–2 CCs plus program changes)
-  and **2 CV ins**. Anything that needs the REPL is a dev-time tool only.
-- **The AMYboard is the whole voice.** Oscillators, filters, envelopes and FX
-  are all internal. Never suggest patching CV outs to external VCFs or VCAs.
-  CV outs update about every 170 Hz block, so they're useless for audio.
-- **CPU:** plan for 4 concurrent notes: that's the limit every patch works
-  to. Check with `amy.render_load()`, holding 4 pad notes and a lead note,
-  and keep the peak under ~0.85, because the overload failsafe pauses the
-  board and plays a sad tone.
+- **The board has no USB connection on stage.** It runs from rack power alone.
+  All live control comes from a MIDI sequencer (expression CCs and program
+  changes) and the 2 CV inputs. Anything that needs the REPL is a
+  development tool.
+- **The AMYboard makes the whole sound.** Oscillators, filters, envelopes and
+  effects are all internal. Don't suggest patching CV outs to external VCFs or
+  VCAs, because CV outs update once per audio block, about 170 times a second,
+  which is too slow for audio.
+- **CPU.** Plan for 4 concurrent notes, the limit every patch works to. Check
+  with `amy.render_load()` while holding 4 pad notes and a lead note, and keep
+  the peak under about 0.85, because above that the overload failsafe stops
+  the sound and plays four descending tones.
   Costs are in [docs/amy-notes.md](docs/amy-notes.md).
-- **The board must always boot.** A sketch that crashes at boot is replaced by
-  the factory default (self-heal). That's fine at the desk and a disaster on
-  stage. The loader `board/sketch.py` must never raise: it falls back to the
-  last good sketch (`sketch_good.mpy`).
+- **The board must always boot.** If the sketch crashes at boot, the firmware
+  replaces it with its factory default. At the desk that's easy to fix, but on
+  stage the set would continue with the wrong sound. So the loader
+  `board/sketch.py` must never raise, and it falls back to the last good
+  sketch (`sketch_good.mpy`).
 - **Don't use AMYboard Online's `Write to AMYboard`.** It rewrites `sketch.py`
   (knob blocks, CC maps). Its Simulate mode is fine for trying ideas.
 
 ## Workflow
 
-- Python tooling lives in the uv project env: `uv run mpremote ...`. Don't
-  install tools globally or with brew.
+- Python tooling lives in the uv project env, so run it as
+  `uv run mpremote ...`. Don't install tools globally or with brew.
 - To deploy, run `scripts/push.sh`. It runs the unit tests, quiets the panel,
   bundles the sketch and compiles it and `ui.py` with `mpy-cross`, copies `ui.mpy`, dry-runs
   the compiled sketch on the board (errors surface before the live sketch is
@@ -51,41 +51,42 @@ constant), not a live parameter or a panel menu.
   board's `/user/current/sketch.py`), restarts the sketch, checks the new
   version runs (rebooting if not), and saves it as the last good sketch
   (`sketch_good.mpy`). It works while the sequencer plays.
-- **Simulator:** `uv run python -m bench audition` renders every patch to WAV
+- **Simulator.** `uv run python -m bench audition` renders every patch to WAV
   on the desktop AMY engine (the firmware's AMY commit) and measures it.
   `python -m bench live` plays through the Mac, from a score or a sequencer
   over USB. It catches broken, stuck or clipping patches before a push. It can't
   measure CPU or firmware behavior. See [docs/simulator.md](docs/simulator.md).
-- **Tests:** `uv run pytest` runs everything off the board. `tests/` covers
+- **Tests.** `uv run pytest` runs everything off the board. `tests/` covers
   `sketch.py` (builders, bank ranges, boot order, and a MicroPython compile
   check with `mpy-cross`), and `tests/test_sim.py` plays it on the simulator.
   The patch-book, project-docs and docs-sync skills and the project page
   (`web/`) have their own suites. GitHub Actions runs everything on every push and PR. Tests check
   that the sketch builds and sends what it means to; only the user's ear
   decides how it should sound.
-- **Project page:** <https://peteb4ker.github.io/deepfield/>, built by `web/build_site.py` and deployed by
-  Actions from `main`. It's generated from the code and docs, so change
-  those, never the page.
+- **Project page.** <https://peteb4ker.github.io/deepfield/> is built by
+  `web/build_site.py` and deployed by Actions from `main`. It's generated from
+  the code and docs, so make changes there rather than on the page.
 - Only one program can hold the serial port. If mpremote hangs, something else
   (screen, the web editor) has it.
 - The user is often playing while we work. Don't play test notes or reboot the
   board without saying so, and measure CPU while their sequence runs where you
   can.
-- **The loop:** change, push, commit, then ask the user how it sounds. Their
-  ear is the test suite. What they say turns into a change (the next version),
-  a decision in [docs/decisions.md](docs/decisions.md), or open work in
-  a [GitHub issue](https://github.com/peteb4ker/deepfield/issues). What they said isn't recorded as such:
-  no listening notes, opinions or quotes.
+- **The loop.** Change, push and commit, then ask the user how it sounds. Only
+  their ear can say whether a sound is right. What they say turns into a
+  change (the next version), a decision in [docs/decisions.md](docs/decisions.md),
+  or open work in a [GitHub issue](https://github.com/peteb4ker/deepfield/issues).
+  Their words themselves aren't recorded, so leave out listening notes,
+  opinions and quotes.
 - Commit after every push that they hear. Bump the version in the sketch
   header (`v0.N`) and `VERSION`, add the version's section to
   [CHANGELOG.md](CHANGELOG.md), and say in the message what changed sonically.
-- **Docs:** follow the project-docs skill
+- **Docs.** Follow the project-docs skill
   ([.claude/skills/project-docs/SKILL.md](.claude/skills/project-docs/SKILL.md))
-  whenever a change touches what the docs say. Docs are objective: facts,
-  measurements, decisions in force and open work, and nothing else.
+  whenever a change touches what the docs say. The docs hold facts,
+  measurements and decisions in force, written plainly in its voice rules.
 - **Before a commit,** run the docs-sync skill
-  ([.claude/skills/docs-sync/SKILL.md](.claude/skills/docs-sync/SKILL.md)):
-  it updates the docs and their screens (`docs/screens/`) for the staged
+  ([.claude/skills/docs-sync/SKILL.md](.claude/skills/docs-sync/SKILL.md)). It
+  updates the docs and their screens (`docs/screens/`) for the staged
   change and signs it off. A hook stops any `git commit` of code it hasn't
   signed off, and `git commit -a` always.
 - **The repo is public** (GitHub, `deepfield`). Keep names, personal details
@@ -93,17 +94,18 @@ constant), not a live parameter or a panel menu.
 
 ## Decisions
 
-Sound and behavior choices are the user's: which CC does what, the bank
-contents, defaults, ranges. Propose options, then record the answer in
+Sound and behavior choices are the user's, including which CC does what, the
+bank's contents, defaults and ranges. Propose options, then record the answer in
 [docs/decisions.md](docs/decisions.md) before building.
 
 ## Backlog
 
-Open work is [GitHub issues](https://github.com/peteb4ker/deepfield/issues), written to the project-docs skill: a title
-saying what a user would notice, what's needed, and what done looks like.
+Open work is [GitHub issues](https://github.com/peteb4ker/deepfield/issues), written to the project-docs skill. Each has
+a title saying what a user would notice, what's needed, and what done looks
+like.
 The user's sign-off on a choice is recorded on its issue. A fix's branch is
 `fix/<N>-<slug>`, its PR title ends `(#N)`, and its description ends with
-`Fixes #N`. Nothing in the docs tracks open work.
+`Fixes #N`. The docs describe what exists, and the issues hold open work.
 
 ## Code conventions
 
@@ -112,8 +114,8 @@ The user's sign-off on a choice is recorded on its issue. A fix's branch is
 - Builders return lists of `amy.send()` keyword dicts and never send
   anything; only `boot()` talks to AMY. That keeps them testable on the
   desktop. The patch book relies on `boot_messages(pad, lead)`.
-- The sketch must stay valid MicroPython: no `{**a}` dict unpacking, no
-  CPython-only modules. The `mpy-cross` test catches syntax.
+- The sketch must stay valid MicroPython, so avoid `{**a}` dict unpacking and
+  CPython-only modules. The `mpy-cross` test catches syntax errors.
 - Verify AMY behavior on the board before relying on it. The upstream docs are
   sometimes ahead of or behind this firmware. Record what you verified, with
   its source tag, in [docs/amy-notes.md](docs/amy-notes.md) (AMY) or

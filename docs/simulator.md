@@ -8,8 +8,9 @@ tagged `[sim ...]`.
 AMY 1.2.211 (`9cdf615`), the commit the firmware build uses. It's the same C
 code as the board's, with the same 256-sample blocks at 44.1 kHz (about 172 a
 second). It runs much faster than real time. With the patches in
-`bench/amy-patches/` applied it gives the same result every run. Firmware-only modules (`amyboard`, `midi`, ...) are stubbed out, and the
-real `amy` module drives the engine.
+`bench/amy-patches/` applied, it gives the same result every run.
+Firmware-only modules (`amyboard`, `midi`, ...) are stubbed out, and the real
+`amy` module drives the engine.
 
 ## Commands
 
@@ -19,8 +20,9 @@ uv run python -m bench audition
 
 Renders every patch to `printouts/sim/<version>/<patch>-<score>.wav`
 (git-ignored) and prints peak, clipping, RMS, L/R correlation and brightness
-(the Hann-windowed spectral centroid, `analysis.spectral_centroid`) for each, plus each score's level spread across the bank. Name patches to
-render only those: `uv run python -m bench audition abyss hook`.
+(the Hann-windowed spectral centroid, `analysis.spectral_centroid`) for each,
+plus each score's level spread across the bank. To render only some patches,
+name them, as in `uv run python -m bench audition abyss hook`.
 
 - Drifting pads play `chord` (an Am7 held 6 s, then its tail) and `sweep` (the
   same chord while CV1 goes 0 → 5 → 0 V).
@@ -37,32 +39,31 @@ render only those: `uv run python -m bench audition abyss hook`.
 uv run python -m bench live --score chord
 ```
 
-Plays through the computer's speakers. Without `--score` it listens on a MIDI
-input instead (`--port` and part of a port's name; `uv run python -m bench
-ports` lists them), so a
-sequencer can play the simulator over USB. `--pad`, `--lead` and `--cv` pick
-the sounds and the CV1 voltage. Say so before using it while someone is
-playing.
+This plays through the computer's speakers. Without `--score`, it listens on
+a MIDI input instead, so a sequencer can play the simulator over USB. Pick the
+input with `--port` and part of its name; `uv run python -m bench ports` lists
+them. `--pad`, `--lead` and `--cv` pick the sounds and the CV1 voltage. Tell
+anyone playing the rack before you start it, since it makes sound.
 
 ```bash
 uv run python -m bench.panel_perf
 ```
 
-Runs the sketch's own `service()` against fake panel hardware on a simulated
+This runs the sketch's own `service()` against fake panel hardware on a simulated
 clock and prints, per scenario (idle, playing, turning a macro, the
 screensaver, high CPU, forced redraws), Python time per call, drawing calls
 per redraw, and peak allocation per call. CPython frees temporaries at once, so
 its allocation figures understate MicroPython's. For the board's numbers, run
-`uv run mpremote resume run bench/panel_board.py` beside the live sketch: it
+`uv run mpremote resume run bench/panel_board.py` beside the live sketch. It
 pauses the panel's timer, makes the calls itself with the collector off, and
-prints bytes and microseconds per call. It plays nothing.
+prints bytes and microseconds per call. It plays no notes.
 
 ```bash
 scripts/sim-engine.sh
 uv run --no-sync pytest
 ```
 
-Installs the engine built from AMY at the pinned commit with every patch in
+These install the engine built from AMY at the pinned commit with every patch in
 `bench/amy-patches/` applied, then runs the tests on it. The first run builds
 it into `build/sim-engine/` (about 30 s); later runs reinstall that build.
 `uv sync --dev` builds the unpatched commit, and a plain `uv run` re-syncs to
@@ -76,10 +77,10 @@ it. CI, the project page's build and `scripts/push.sh` use the patched engine.
 uv run python -m bench.panel_movie
 ```
 
-Plays the sketch's own panel code on the same fake hardware, drawing real
-pixels: a held pad chord, a lead note a beat, and the knob worked through a
-macro edit (undone), a pad-bank browse (cancelled) and the System page, 24 s
-that end where they began. It writes an animated WebP with the OLED look to
+This plays the sketch's own panel code on the same fake hardware and draws
+real pixels. Over 24 s it holds a pad chord, plays a lead note each beat, and
+works the knob through a macro edit (undone), a pad-bank browse (cancelled)
+and the System page, ending where it began. It writes an animated WebP with the OLED look to
 `printouts/panel.webp`. The project page's hero is this loop.
 
 The simulator's tests are in `tests/test_sim.py`, part of `uv run pytest`. They
@@ -89,7 +90,7 @@ match, and are skipped when the engine isn't built (`uv sync --dev` builds it).
 ## How it works
 
 - **CV1** comes from a spare oscillator (249) through AMY's
-  `set_cv_from_osc`: a sine at 0.0001 Hz with `phase=0.25` holds +`amp` volts.
+  `set_cv_from_osc`. A sine at 0.0001 Hz with `phase=0.25` holds +`amp` volts.
   CV2 (`ext1`) isn't fed, so it reads 0 V. A `Sim` takes the CV routing as
   `routing`, as if it had been set on the panel's CV page.
 - **MIDI** goes in as raw bytes through AMY's parser
@@ -102,8 +103,9 @@ match, and are skipped when the engine isn't built (`uv sync --dev` builds it).
 
 ## What it can't tell
 
-- **CPU.** `render_load()` on a desktop says nothing about the ESP32. Measure
-  the 0.85 budget on the board.
-- **Firmware behavior:** its MIDI handling, CC maps and clock following, real
-  CV-input noise and range, and the DAC and 10 Vpp output stage.
+- **CPU.** `render_load()` on a desktop says nothing about the ESP32, so
+  measure the 0.85 budget on the board.
+- **Firmware behavior.** This covers its MIDI handling, CC maps and clock
+  following, real CV-input noise and range, and the DAC and 10 Vpp output
+  stage.
 - **How it should sound.** That's decided by ear, on the rack.

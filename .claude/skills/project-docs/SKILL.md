@@ -1,13 +1,13 @@
 ---
 name: project-docs
-description: Keep deepfield's documentation and backlog objective, current and consistent. Defines the doc set, what belongs in each file and what never does, how open work is written as GitHub issues, the writing rules, and a checker that enforces them. Use this whenever you create, edit, move or review anything in docs/, README.md, CLAUDE.md or CHANGELOG.md, or open, update or close a GitHub issue; after any change to the sketch, panel, bank, controls, hardware or tooling that leaves a doc out of date; when recording a decision, bumping the version, or verifying an AMY or firmware fact. Use it even when the user doesn't mention the docs.
+description: Keep deepfield's documentation and backlog objective, current, consistent and plainly written. Defines the doc set, what belongs in each file and what never does, how open work is written as GitHub issues, the writing rules and the voice, and a checker that enforces them. Use this whenever you create, edit, move or review anything in docs/, README.md, CLAUDE.md or CHANGELOG.md, or open, update or close a GitHub issue; after any change to the sketch, panel, bank, controls, hardware or tooling that leaves a doc out of date; when recording a decision, bumping the version, or verifying an AMY or firmware fact. Use it even when the user doesn't mention the docs.
 ---
 
 # Project docs
 
 The docs are the reference for people and agents working on deepfield. They
 say what the system is, what's decided and what's verified. What's left to do
-lives in [GitHub issues](https://github.com/peteb4ker/deepfield/issues). Nothing else goes in either.
+lives in [GitHub issues](https://github.com/peteb4ker/deepfield/issues). Anything else belongs in neither.
 
 ## The doc set
 
@@ -52,21 +52,21 @@ Every sentence is one of these:
 - A measurement, with its conditions.
 - A decision in force.
 
-Open work never goes in a doc: it's an issue.
+Open work goes in an issue rather than a doc.
 
 ## What stays out
 
-- **Verdicts and opinions.** How something sounded, looked or felt. A listening
-  result turns into a change (a new version, in `CHANGELOG.md`), a decision
-  (`decisions.md`), or an issue. The verdict itself isn't
+- **Verdicts and opinions,** such as how something sounded, looked or felt. A
+  listening result turns into a change (a new version, in `CHANGELOG.md`), a
+  decision (`decisions.md`) or an issue, and the verdict itself isn't
   recorded.
 - **Quotes and names.** Refer to "the user". Write the decision, not who said it.
-- **History and narrative.** How it got this way, what it used to be, attempts
-  that failed. `CHANGELOG.md` has the version history and git has the rest. A
+- **History and narrative,** such as how it got this way, what it used to be,
+  or attempts that failed. `CHANGELOG.md` has the version history and git has the rest. A
   lesson from a failure stays only as a present-tense rule ("copies over USB
   time out while the panel redraws, so `push.sh` quiets the panel").
-- **Transient notes.** "Tomorrow", "for now", reminders, maybes, musings. Open
-  work is an issue with a done condition, or nowhere.
+- **Transient notes,** such as "tomorrow", "for now", reminders, maybes and
+  musings. Open work belongs in an issue with a done condition.
 - **Duplicates.** Move the fact to its home and link to it.
 
 ## Writing rules
@@ -89,6 +89,25 @@ Open work never goes in a doc: it's an issue.
 
   A fact checked more than one way carries each tag. A fact that isn't verified
   yet doesn't go in; checking it is an issue.
+
+## Voice
+
+Write straightforward, neutral and warm prose: plain sentences that tell a
+reader what something is and does, and why when that helps. The rules below
+were agreed on [#45](https://github.com/peteb4ker/deepfield/issues/45).
+
+| Rule | Write | Instead of |
+|---|---|---|
+| Full sentences with plain verbs. A colon only introduces a list, a table or a code block | The board has no USB connection on stage, so you control it from a MIDI sequencer, two CV inputs and the optional panel. | On stage there's no USB: control is the sequencer… |
+| Say what something is or does, not what it isn't | A few controls play the module, and every other choice is made in the code. | No menu diving, no parameter lists, just a few controls. |
+| Bold only for a term a reader looks up: a bullet's or a table cell's opening term, a decision. Never in the middle of a sentence | The bank has pads, leads and chord stabs. | The bank has **pads**, **leads** and **chord stabs**. |
+| Name the effect, not how impressive it is. Sound words stay only where they name a target, as in `sound.md`'s roles | Every choice is made in the code, so the patches and controls are few. | The AMYboard's near-limitless configurability, constrained to opinionated patches. |
+| State facts at the strength they hold | `control-map.md` describes the controls; the sketch follows it. | This file is the source of truth, and it wins. |
+| A bullet or heading is a sentence or a plain noun, not a slogan | Each voice is a pair of oscillators panned apart. | **Stereo first.** |
+| Write to the reader as "you" in the how-to docs (`README.md`, `hardware.md`, `simulator.md`), and say briefly why a rule exists | Run `scripts/push.sh` to deploy. It runs the tests first, so a broken sketch never reaches the board. | Deploy with `scripts/push.sh`. |
+
+In the agent docs (`CLAUDE.md`, the skills), "the user" names the person who
+makes the decisions; elsewhere, write to the reader or about the system.
 
 ## Shapes the files must keep
 
@@ -171,9 +190,13 @@ the file in its shape and run the checker.
 - Verdict, opinion, first-person, he/she, hedging, transient and history
   wording, and `V0.N` capitals, outside code.
 - Double-quoted passages of three or more words (verbatim quotes).
+- Voice: a "no X, no Y, just Z" list, a colon that leads to a short
+  payoff instead of a list, bold in the middle of a sentence, and the
+  dramatic or salesy words in `WORDING`.
 - Relative links that don't resolve.
 - Missing source tags in the fact docs.
 - The shapes of `CHANGELOG.md`, `decisions.md`, `patches.md` and
   `control-map.md`.
 
-It can't judge whether a fact is true or current. That's step 5.
+It can't judge whether a fact is true or current, so step 5 checks that by
+reading.

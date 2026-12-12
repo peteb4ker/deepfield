@@ -32,7 +32,16 @@ WORDING = [
     (re.compile(r"\b(?:I|I'm|I've|I'd|[Mm]e|[Mm]y|[Mm]ine)\b"), 'first person'),
     (re.compile(r'\b(?:he|she|him|his|her|hers)\b', re.I), 'a person: write "the user" or rephrase'),
     (re.compile(r'\bV\d+\.\d+'), 'version style: write v0.N'),
+    # Voice (#45): say what a thing is and does, plainly.
+    (re.compile(r'\bno [\w -]+, no [\w -]+,? (?:and )?(?:just|only)\b', re.I), "voice: a list of what it isn't; say what it is"),
+    (re.compile(r'\b(?:near-limitless|limitless|opinionated|disaster|lush|punchy|stunning|seamless(?:ly)?|robust|'
+                r'powerful|crucial(?:ly)?|effortless(?:ly)?|simply|truly|source of truth)\b', re.I),
+     'voice: a dramatic or salesy word; name the effect'),
 ]
+BOLD = re.compile(r'\*\*[^*]+\*\*')
+LIST_MARK = re.compile(r'^\s*(?:[-*]|\d+\.)\s+')
+SENTENCE_END = re.compile(r'(?<=[.!?])\s+(?=[A-Z`*(])')
+PAYOFF_WORDS = 7           # a colon followed by this few words, with no list in them, is a payoff
 QUOTE = re.compile(r'"([^"\n]+)"')
 LINK = re.compile(r'\[[^\]]*\]\(([^)\s]+)\)')
 VERSION_IN_HEADING = re.compile(r'\bv\d+\.\d+', re.I)
@@ -111,6 +120,50 @@ def check_wording(rel, text):
                 found.append((rel, n, 'a quoted passage (quote no one; put labels in backticks): %r' % m.group()))
         if rel != 'CHANGELOG.md' and line.startswith('#') and VERSION_IN_HEADING.search(line):
             found.append((rel, n, 'a version number in a heading'))
+    return found
+
+
+def bold_mid_sentence(line):
+    """Whether `line` has bold anywhere but at the start of a bullet, a table cell or a line."""
+    cells = line.strip().strip('|').split('|') if line.startswith('|') else [LIST_MARK.sub('', line)]
+    for cell in cells:
+        cell = cell.strip()
+        for m in BOLD.finditer(cell):
+            if m.start() > 0:
+                return True
+    return False
+
+
+def colon_payoffs(block):
+    """The sentences in a block of prose where a colon leads to a short payoff, not a list."""
+    text = ' '.join(re.sub(r'`[^`]*`', '``', line.strip()) for line in block)
+    text = re.sub(r'\]\([^)]*\)', ']()', text)
+    found = []
+    for sentence in SENTENCE_END.split(text):
+        sentence = BOLD.sub('', LIST_MARK.sub('', sentence)).strip()
+        if ': ' not in sentence or sentence.endswith(':'):
+            continue
+        after = sentence.rsplit(': ', 1)[1].rstrip('.!? ')
+        if not re.sub(r'``|[\s().,]', '', TAG.sub('', after)):
+            continue           # the colon introduces code
+        if (after and len(after.split()) <= PAYOFF_WORDS and ',' not in after
+                and not re.search(r'\b(?:and|or)\b', after)):
+            found.append(sentence)
+    return found
+
+
+def check_voice(rel, text):
+    """The voice rules a checker can see: bold mid-sentence, and a colon used for a payoff."""
+    found = []
+    for n, line in prose_lines(text):
+        if not line.startswith('#') and bold_mid_sentence(line):
+            found.append((rel, n, 'voice: bold in the middle of a sentence'))
+    for start, lines in blocks(text):
+        if lines[0].startswith(('#', '|')):
+            continue
+        for n, item in bullet_items(enumerate(lines, start)) or [(start, ' '.join(lines))]:
+            for sentence in colon_payoffs([item]):
+                found.append((rel, n, 'voice: a colon leading to a payoff, not a list: %r' % sentence[:60]))
     return found
 
 
@@ -238,6 +291,7 @@ def check(root):
         text = path.read_text()
         found += check_scope(rel, text)
         found += check_wording(rel, text)
+        found += check_voice(rel, text)
         found += check_links(root, rel, text)
         if rel in FACT_DOCS:
             found += check_tags(rel, text)
