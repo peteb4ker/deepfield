@@ -221,10 +221,10 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py'):
     p.hold(state, SCREEN_MS)
     shot('system', 'The System page: CPU, both CV inputs, held notes and the tempo', p)
     p.turn(1, state, SCREEN_MS)
-    shot('cv', 'The CV page, beside System: each target\'s amount (bright) and offset (gray) from CV1 and CV2', p)
+    shot('cv', 'The CV page, beside System: each part\'s targets by CV1 and CV2, each cell drawn as where its route puts the target', p)
     p.turn(7, state, SCREEN_MS)
     p.press(state, SCREEN_MS)
-    shot('cv-cell', 'Setting a CV route: amount, then offset', p)
+    shot('cv-cell', 'Setting a CV route: amount, then offset, and the sweep they make', p)
     shot('saver', 'The screensaver after a minute untouched: two bands of drifting stars',
          ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0), ui.SAVER_MS * 3)
     return shots

@@ -3,6 +3,14 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.39 (2026-12-12)
+
+- The CV page is a tree: targets under PAD and LEAD with their pictograms, by
+  CV1 and CV2 jacks. Each cell draws where its route puts the target (offset,
+  the 0–5 V sweep, and a live tick for the CV now), and a footer names the
+  route under the cursor. An open cell's title names the whole route and draws
+  its sweep large.
+
 ## v0.38 (2026-12-11)
 
 - CV1 and CV2 are routable: each adds to the pad's cutoff and drift and the
