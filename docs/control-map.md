@@ -12,16 +12,19 @@ over MIDI, the 2 CV inputs, and the optional front panel.
 |---|---|---|
 | MIDI ch 1 notes | Pad (synth 1) | 4-voice poly; a 5th note steals the oldest. Velocity sensitivity 0.2: the softest note is about 12 dB down. A chord stab (Dub, Pluck, Organ) holds 2 voices, each playing a whole chord, at sensitivity 0.3 (about 18 dB down) |
 | MIDI ch 2 notes | Lead (synth 2, and its right side on synth 18 through a note map) | Mono with glide. Velocity sensitivity 0.25: the softest note is about 15 dB down |
-| Program change, ch 1 | Pad: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ (`PAD_BANK`) | Rebuilds the pad, cutting held notes, then re-applies the CCs. A chord stab replaces the pad (same synth and bus). Loading a drifting pad after a stab turns the stab's echo off. PC 0 or past the end of the bank keeps the current pad. Boots on Abyss |
+| Program change, ch 1 | Pad: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ (`PAD_BANK`) | Rebuilds the pad, cutting held notes, then re-applies the CCs. A chord stab replaces the pad (same synth). PC 0 or past the end of the bank keeps the current pad. Boots on Abyss |
 | Program change, ch 2 | Lead: 1 Saw, 2 Hook, 3 Sirens (`LEAD_BANK`) | Rebuilds the lead, cutting a held note, then re-applies the CCs. PC 0 or past the end keeps the current lead. Boots on Hook |
+| CC 71, ch 1 or 2 | Pad cutoff | Pad cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
+| CC 76, ch 1 or 2 | Pad movement | Drifting pads: filter and pan drift depth, still at 0, as designed at 64, double at 127; strong on Abyss, subtle on Glow. Chord stabs: length and filter-envelope depth together, the envelope times (all but the attack) ÷3 and the sweep ÷2 at 0, as designed at 64, ×3 and ×2 at 127 |
 | CC 74, ch 1 or 2 | Lead brightness | Lead cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
-| CC 75, ch 1 or 2 | Lead echo throw | Echo level and feedback rise together, from the patch's echo at 0 to level 0.7 and feedback 0.75 at 127. The tail still dies away |
-| CC 76, ch 1 or 2 | Pad movement | Filter and pan drift depth: still at 0, as designed at 64, double at 127. Strong on Abyss, subtle on Glow. No effect on the chord stabs, which have no drift |
-| CC 77, ch 1 or 2 | Lead grit | Lead bus soft-clip drive from 0.7 to 6, with the bus turned down to match, so loudness stays within about ±2 dB |
+| CC 77, ch 1 or 2 | Lead grit | The lead voice's own soft-clip drive, from the patch's (1 on a clean lead) at 0 to 6 at 127, with the lead turned down to match, so loudness stays within about 0.5 dB. The pad is untouched |
+| CC 75, ch 1 or 2 | Space echo throw | Echo level and feedback rise together, from the space as built (0.2, 0.45) at 0 to level 0.7 and feedback 0.75 at 127. The tail still dies away |
+| CC 91, ch 1 or 2 | Space reverb | Reverb level, from the space as built (0.35) at 0 to 0.8 at 127 |
+| CC 93, ch 1 or 2 | Space chorus | Chorus level, from the space as built (0.4) at 0 to 1 at 127 |
 | CC 64, ch 1 or 2 | Sustain pedal | Holds the part's notes; reaches both sides of the lead |
 | CC 123, ch 1 or 2 | All notes off | Releases every note of the part, both sides of the lead |
 | MIDI ch 3–16 | Nothing | Ignored: no synth listens on them |
-| MIDI clock (F8, FA, FC) | Tempo | Lead echoes and the stabs' echo keep their division (a dotted 8th) at the clock's tempo; the drifting pads' filter and pan drift run one cycle per 8 bars. A new tempo shows within about 1–2 s. With no clock: 124 BPM |
+| MIDI clock (F8, FA, FC) | Tempo | The space's echo keeps a dotted 8th at the clock's tempo; the drifting pads' filter and pan drift run one cycle per 8 bars. A new tempo shows within about 1–2 s. With no clock: 124 BPM |
 | CV1, CV2 | Whatever the CV page routes them to | Nothing until routed. See [CV routing](#cv-routing) |
 
 ## CV routing
@@ -38,8 +41,10 @@ so an amount on an unpatched input moves its target.
 | Pad cutoff | 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the pad filter's `ext0`/`ext1`, every audio block |
 | Pad drift | CC 76's range | From the timer, about 15 times a second, as the CC moves it. No effect on the chord stabs |
 | Lead bright | CC 74's range, 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the lead filter's `ext0`/`ext1`, every audio block |
-| Lead echo | CC 75's range | From the timer, as the CC moves it |
 | Lead grit | CC 77's range | From the timer, as the CC moves it |
+| Space echo | CC 75's range | From the timer, as the CC moves it |
+| Space reverb | CC 91's range | From the timer, as the CC moves it |
+| Space chorus | CC 93's range | From the timer, as the CC moves it |
 
 - The routing belongs to the part: a program change keeps it.
 - It is set on the panel's CV page and saved on the board in
@@ -68,9 +73,11 @@ An edit closes after 8 s untouched.
 ### CV page
 
 Turning on from the System page opens the CV page: the targets as a tree under
-their part (PAD: cutoff, drift; LEAD: bright, echo, grit), each with its
-pictogram (cutoff's is a low-pass slope), by two columns headed by the CV1 and
-CV2 jacks.
+their part (PAD: cutoff, drift; LEAD: bright, grit; SPACE: echo, reverb,
+chorus), each with its pictogram (cutoff's is a low-pass slope), by two columns
+headed by the CV1 and CV2 jacks. Four rows fit; the page scrolls with the
+cursor, a part's header sits over the first of its rows on screen, and a bar on
+the left edge shows where it is.
 
 ![CV page with the cursor on CV1 > PAD CUTOFF](screens/cv.png)
 ![CV page with a cell open](screens/cv-cell.png)

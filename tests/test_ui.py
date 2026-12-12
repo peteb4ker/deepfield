@@ -234,21 +234,49 @@ def test_the_cv_page_lists_the_sketchs_targets_and_ranges():
     assert {t for t, part, _ in ui.CV_ROWS if part == 'PAD'} == {'cutoff', 'drift'}
 
 
+def test_the_cv_page_groups_its_rows_pad_lead_space():
+    parts = [part for _, part, _ in ui.CV_ROWS]
+    assert parts == sorted(parts, key=('PAD', 'LEAD', 'SPACE').index)
+    assert {t for t, part, _ in ui.CV_ROWS if part == 'SPACE'} == {'echo', 'reverb', 'chorus'}
+
+
+def test_the_cv_page_scrolls_with_the_cursor():
+    p = cv_page()
+    for _ in range(ui.CV_CELLS - 1):
+        p.turn(1, state(), 0)
+        row = p.cv_cell // 2
+        assert p.cv_top <= row < p.cv_top + ui.CV_VISIBLE
+    assert p.cv_cell == ui.CV_CELLS - 1 and p.cv_top == len(ui.CV_ROWS) - ui.CV_VISIBLE
+    fb = FakeFrameBuffer()
+    p.draw(fb, state(cv_routing=ROUTED), 0)
+    x = ui.CV_CELL_CX[1] - ui.CV_CELL_HALF - 1
+    lit = [y for y in range(ui.CV_HEAD_RULE + 1, ui.CV_FOOT_RULE) if fb.px[y, x] == ui.HI]
+    assert lit, 'the last row is on screen, under the cursor'
+    for _ in range(ui.CV_CELLS - 1):
+        p.turn(-1, state(), 0)
+    assert (p.cv_cell, p.cv_top) == (0, 0)
+
+
 def test_a_dub_load_does_not_close_an_open_cv_cell():
     p = cv_page(cell=2, editing=True)                       # drift, which Dub doesn't have
     p.draw(FakeFrameBuffer(), state(pad='dub', pad_voice='chord'), 0)
     assert p.editing and p.page == 'cv'
 
 
-def cv_rows_y():
-    """Each CV row's top, as draw_cv lays them out."""
-    ys, y = [], ui.CV_HEAD_RULE + 3
-    for i, (_, part, _) in enumerate(ui.CV_ROWS):
-        if i == 0 or ui.CV_ROWS[i - 1][1] != part:
-            y += (1 if i else 0) + ui.CV_PART_H
-        ys.append(y)
+def cv_rows_y(top=0):
+    """Each CV row on screen's top, by row, as draw_cv lays them out from row `top`."""
+    ys, y = {}, ui.CV_HEAD_RULE + 3
+    for i in range(top, min(top + ui.CV_VISIBLE, len(ui.CV_ROWS))):
+        part = ui.CV_ROWS[i][1]
+        if i == top or ui.CV_ROWS[i - 1][1] != part:
+            y += (1 if i > top else 0) + ui.CV_PART_H
+        ys[i] = y
         y += ui.CV_ROW_H
     return ys
+
+
+def cv_row(target):
+    return [t for t, _, _ in ui.CV_ROWS].index(target)
 
 
 def test_the_cv_cursor_is_the_inverse_plate():
@@ -258,11 +286,12 @@ def test_the_cv_cursor_is_the_inverse_plate():
     left = ui.CV_CELL_CX[0] - ui.CV_CELL_HALF
     assert fb.px[y - 2, left] == ui.HI
     assert fb.px[y - 2, ui.CV_CELL_CX[1] - ui.CV_CELL_HALF] == ui.BLACK
-    assert cv_rows_y()[-1] + 9 < ui.CV_FOOT_RULE                    # the rows clear the footer
+    for top in range(len(ui.CV_ROWS) - ui.CV_VISIBLE + 1):        # the rows clear the footer
+        assert max(cv_rows_y(top).values()) + 9 < ui.CV_FOOT_RULE
 
 
-def cell_px(fb, row, j):
-    y = cv_rows_y()[row]
+def cell_px(fb, row, j, top=0):
+    y = cv_rows_y(top)[row]
     cx = ui.CV_CELL_CX[j]
     return fb.px[y:y + 7, cx - ui.CV_CELL_HALF:cx + ui.CV_CELL_HALF + 1]
 
@@ -270,15 +299,17 @@ def cell_px(fb, row, j):
 def test_a_cell_draws_where_its_route_puts_the_target():
     fb = FakeFrameBuffer()
     st = state(cv_routing={'echo': [100, -50, 0, 0], 'grit': [0, 0, 0, 40]}, cv=(5.0, 0.0))
-    cv_page(cell=0).draw(fb, st, 0)
-    echo = cell_px(fb, 3, 0)
+    p = cv_page(cell=0)
+    p.cv_top = top = len(ui.CV_ROWS) - ui.CV_VISIBLE
+    p.draw(fb, st, 0)
+    echo = cell_px(fb, cv_row('echo'), 0, top)
     half = ui.CV_CELL_HALF
     lit = np.nonzero((echo[3] >= ui.SOFT))[0]
     assert lit.min() == half - half // 2 and lit.max() == half + half // 2    # -50 % .. +50 %
     assert (echo[:, half + half // 2] >= ui.SOFT).all()                       # the live tick at 5 V
-    grit = cell_px(fb, 4, 1)                                                  # an offset alone: a block
+    grit = cell_px(fb, cv_row('grit'), 1, top)                                                # an offset alone: a block
     assert (grit[2:5, half + (40 * half) // 100] == ui.SOFT).all()
-    assert (cell_px(fb, 2, 0) > ui.RULE).sum() == 0                           # nothing routed: a dim dot
+    assert (cell_px(fb, cv_row('reverb'), 0, top) > ui.RULE).sum() == 0                          # nothing routed: a dim dot
 
 
 def test_the_cursor_lights_its_row_and_jack_and_the_footer_names_the_route():
@@ -589,7 +620,8 @@ def test_the_knob_loads_a_patch_like_a_program_change(rigged):
     enc.events = [(0, 'press')]                   # load
     sk.rig[0].service(18, 30)
     assert sk.playing['lead'] == 'sirens'
-    assert sk.amy.sent == sk.lead_messages(sk.LEADS['sirens']) + sk.cc_messages(74, 30, sk.playing)
+    assert sk.amy.sent == (sk.lead_messages(sk.LEADS['sirens']) + sk.space_messages()
+                           + sk.cc_messages(74, 30, sk.playing))
 
 
 def test_the_knob_sets_a_macro_like_a_cc(rigged):
@@ -976,7 +1008,7 @@ def test_the_sketch_tells_the_creature_when_to_hop(fresh):
     fresh.on_midi(bytes([0x91, 72, 100]))                 # a lead note
     st = fresh.panel_state(0, fresh.lead_note_ms[0])
     assert st['lead_note_ms'] == fresh.lead_note_ms[0] > before
-    assert st['echo_ms'] == fresh.echo_ms(fresh.LEADS[fresh.playing['lead']]['echo_div'], fresh.tempo[0])
+    assert st['echo_ms'] == fresh.echo_ms(fresh.SPACE_ECHO_DIV, fresh.tempo[0])
 
 
 # ---- Allocation-light drawing and the warm-up (2026-12-09) ----
@@ -1102,8 +1134,8 @@ def test_panel_state_is_one_dict_refilled(fresh):
     lead = fresh.LEADS[st['lead']]
     assert st['pad'] == 'dub' and st['pad_voice'] == 'chord' and st['pad_drift_oct'] == 0.0
     assert st['bpm'] == 136 and st['clock'] == 'ext' and st['lead_notes'] == 1
-    assert st['echo_ms'] == fresh.echo_ms(lead['echo_div'], 136)
-    assert (st['echo_level'], st['echo_feedback']) == fresh.throw_echo(lead, 127)
+    assert st['echo_ms'] == fresh.echo_ms(fresh.SPACE_ECHO_DIV, 136)
+    assert (st['echo_level'], st['echo_feedback']) == fresh.throw_echo(127)
 
 
 def test_a_call_that_draws_nothing_swaps_no_lists(rigged):

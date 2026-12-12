@@ -24,6 +24,8 @@ rack where other modules cover bass and mono plucks.
   to cut through; dark patches are the exception (Abyss).
 - **Slow, subtle movement.** Filter and pan drift run one cycle per 8 bars at
   shallow depths; CC 76 scales them.
+- **One space.** Both parts share one chorus, echo and reverb, fixed at build
+  time; no patch has effects of its own. CC 75, 91 and 93 push it further.
 - **A hot output.** The bus soft-clipper catches peaks just under full scale;
   levels are trimmed at the mixer.
 - **Even loudness across a bank**, matched K-weighted in the simulator.

@@ -31,16 +31,17 @@ in [control-map](control-map.md).
    - `pad_messages(p)` dispatches on the pad's `voice`:
      `drift_pad_messages()` for `'unison'`, `chord_pad_messages()` for
      `'chord'`. `lead_messages(p)` picks `unison_lead_voice_messages()` (the
-     stereo pair) or `pair_voice_messages()` (the chained Sirens voice). Each
-     includes its bus effects.
+     stereo pair) or `pair_voice_messages()` (the chained Sirens voice). No
+     patch sets effects: `space_messages()` sets the shared space from the
+     `SPACE_*` constants.
    - `cleanup_messages()` frees what the firmware builds that no patch uses.
-   - `output_messages()` sets each bus's clipper and volume; `cv_messages()`
+   - `output_messages()` sets the bus's clipper and volume; `cv_messages()`
      clears AMY's CV triggers.
    - The CV routing is data passed to the builders (`routing`, target →
      `[CV1 amount, CV1 offset, CV2 amount, CV2 offset]`). The filter targets
      (pad cutoff, lead bright) get it as their `filter_freq` `const` and
      `ext0`/`ext1` coefficients. `routed_value()` gives a CV-moved CC's value
-     (drift, echo, grit), and `routing_text()`/`parse_routing()` write and
+     (drift, grit, echo, reverb, chorus), and `routing_text()`/`parse_routing()` write and
      read the routing file.
    - `program_change()`, `cc_messages()`, `expression_messages()` and
      `tempo_messages()` return the updates for live control.
@@ -59,15 +60,15 @@ draws its pages from `boot_messages()`.
 |---|---|---|---|---|---|
 | 1 | 1 | 0 | 4 | 4: left saw unison, right saw unison, filter LFO, pan LFO | Drifting pads (`voice='unison'`: Glow, Abyss) |
 | 1 | 1 | 0 | 2 | 2: left and right unison, each carrying the whole chord as unison groups | Chord stabs (`voice='chord'`: Dub, Pluck, Organ) |
-| 2 and 18 | 2 | 1 | 1 each | 2 each: that side's unison and its vibrato LFO | Unison leads (Saw, Hook). Synth 2 is left, 18 right, so the two render on different cores. Synth 2's note map plays every ch 2 note on both; its CC maps pass on the pedal and all-notes-off |
-| 2 | 2 | 1 | 1 | 4: a silent head (amp envelope, velocity soft-clip), saw A (a filter on the sum), saw B, the detune LFO | The pair lead (Sirens), mono at the source |
+| 2 and 18 | 2 | 0 | 1 each | 2 each: that side's unison (with its own soft-clip, driven by grit) and its vibrato LFO | Unison leads (Saw, Hook). Synth 2 is left, 18 right, so the two render on different cores. Synth 2's note map plays every ch 2 note on both; its CC maps pass on the pedal and all-notes-off |
+| 2 | 2 | 0 | 1 | 4: a silent head (amp envelope, velocity soft-clip), saw A (a filter on the sum), saw B, the detune LFO | The pair lead (Sirens), mono at the source |
 
-- **Bus 0 (pad):** chorus, reverb and EQ. Echo is off on the drifting pads; a
-  chord stab sets its tempo-timed echo, and the drifting pads turn it off
-  again.
-- **Bus 1 (lead):** a tempo-timed echo, reverb and EQ, set by each lead. Chorus
-  off.
-- Each bus ends in AMY's soft-clipper (`SOFT_CLIP_DRIVE`, 0.7) at volume
+- **Bus 0, the space (`SPACE_BUS`):** both parts play into it. Its chorus,
+  tempo-timed echo, reverb and EQ are the `SPACE_*` constants, set at boot and
+  again after every program change, because the preset AMY loads rewrites the
+  chorus and EQ. CC 75, 91 and 93 move the echo, reverb and chorus levels up
+  from there.
+- The bus ends in AMY's soft-clipper (`SOFT_CLIP_DRIVE`, 0.7) at volume
   `OUTPUT_VOLUME` (3.4), which puts the clipper's ceiling just under full
   scale.
 - CV1 (`ext0`) and CV2 (`ext1`) add to the pad's and the lead's `filter_freq`
@@ -81,7 +82,7 @@ draws its pages from `boot_messages()`.
 2. Rebuild each synth with `oscs_per_voice`, then set synth 2's MIDI maps
    (rebuilding clears them).
 3. Configure the oscillators.
-4. Set the bus effects, then each bus's clipper and volume.
+4. Set the space, then the bus's clipper and volume.
 5. Clear AMY's CV triggers.
 
 Before the sends, `boot()` reads the saved CV routing (`load_routing()`), so
@@ -94,8 +95,8 @@ it builds its messages and starts nothing.
 ## Runtime
 
 - **MIDI.** `on_midi` handles program changes and the expression CCs. A program
-  change rebuilds that part over the preset AMY has just loaded, then
-  `expression_messages()` re-applies the last CC values (`ccs`). Notes never
+  change rebuilds that part over the preset AMY has just loaded and puts the
+  space back, then `expression_messages()` re-applies the last CC values (`ccs`). Notes never
   pass through Python: AMY plays them directly.
 - **The timer.** `service()` runs on `machine.Timer` every 66 ms, independent
   of the sequencer, so the panel keeps running when the sequencer stops. It
@@ -103,7 +104,7 @@ it builds its messages and starts nothing.
   clock, polls the knob, redraws the panel when something visible changed,
   saves the CV routing once a CV page edit closes, and handles the overload
   rebuild.
-- **CV.** The filters follow CV inside AMY. Drift, echo and grit are sent
+- **CV.** The filters follow CV inside AMY. Drift, grit and the space's levels are sent
   as their CC from `follow_cv()`, each once its value has moved a CC step
   (`CV_RESEND_CC`), so CV noise sends nothing. A CC from MIDI adds to the CV
   rather than replacing it. The panel's changes go through `set_route()`, and
@@ -112,7 +113,7 @@ it builds its messages and starts nothing.
   the sequencer's tick count and the time (`clock_sample()`); about 4 times a
   second `clock_fit()` fits a line through the last 3 s for the tempo, and the
   count's parity gives the source (`EXT` or `INT`). When the shown tempo
-  changes, `tempo_messages()` retimes the echoes and the pad LFOs in place.
+  changes, `tempo_messages()` retimes the space's echo and the pad LFOs in place.
 - **Overload.** `on_overload` replaces the firmware's handler. After a failsafe,
   `service()` resends the boot messages for the selected sounds
   `REBUILD_AFTER_MS` (1 s) later.

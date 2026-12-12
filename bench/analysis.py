@@ -36,11 +36,13 @@ def lr_correlation(x):
 
 
 def spectral_centroid(x, sr):
-    """Brightness: the amplitude-weighted mean frequency of the mono mix, in Hz."""
-    spec = np.abs(np.fft.rfft(mono(x)))
+    """Brightness: the amplitude-weighted mean frequency of the mono mix, in Hz. Hann-windowed:
+    unwindowed, a dark sound's leakage spreads over every bin and outweighs its harmonics."""
+    m = mono(x) * np.hanning(len(mono(x)))
+    spec = np.abs(np.fft.rfft(m))
     if spec.sum() == 0:
         return 0.0
-    return float((spec * np.fft.rfftfreq(len(mono(x)), 1 / sr)).sum() / spec.sum())
+    return float((spec * np.fft.rfftfreq(len(m), 1 / sr)).sum() / spec.sum())
 
 
 def dominant_hz(x, sr, fmin=20.0, fmax=5000.0):

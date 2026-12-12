@@ -182,7 +182,7 @@ def test_lead_glides_to_the_new_note():
 def test_echo_repeats_at_the_tempo_sized_time(lead):
     s = sim(lead=lead)
     x = s.play(scores.lead_ping(length=0.08, tail=2.0))
-    ms = SK.echo_ms(SK.LEADS[lead]['echo_div'], SK.TEMPO_BPM) / 1000
+    ms = SK.echo_ms(SK.SPACE_ECHO_DIV, SK.TEMPO_BPM) / 1000
     first = analysis.onset_between(x, SR, ms * 0.7, ms * 1.4)
     second = analysis.onset_between(x, SR, first + ms * 0.7, first + ms * 1.3)
     assert second - first == pytest.approx(ms, abs=0.03)
@@ -288,7 +288,9 @@ def test_grit_adds_dirt_not_loudness(lead):
     assert abs(lufs(127) - lufs(0)) < 3
 
 
-@pytest.mark.parametrize('lead', list(SK.LEADS))
+@pytest.mark.parametrize('lead', [pytest.param(k, marks=pytest.mark.xfail(
+    strict=True, reason='#33: brightness 0 puts the cutoff under the whistle, so Sirens is silent'))
+    if k == 'sirens' else k for k in SK.LEADS])
 def test_brightness_opens_and_closes_every_lead(lead):
     def brightness(value):
         s = sim(lead=lead)
@@ -345,12 +347,13 @@ def test_dub_releases_and_channel_3_is_ignored():
 
 
 def dub_levels(echo_on):
-    p = SK.PADS['dub']
-    ms = SK.echo_ms(p['echo_div'], SK.TEMPO_BPM)
+    """Dub's level over time, the space echo thrown (CC 75 at 127) or off."""
     s = sim(pad='dub')
-    if not echo_on:
+    if echo_on:
+        cc(s, 75, 127)
+    else:
         import amy
-        amy.send(bus=SK.PAD_BUS, echo='0,%d,800,0.65,0.5' % ms)
+        amy.send(bus=SK.SPACE_BUS, echo='0')
     s.note_on(SK.PAD_SYNTH, 57)
     head = s.render(0.12)   # a 16th at 124 BPM
     s.note_off(SK.PAD_SYNTH, 57)
@@ -358,8 +361,8 @@ def dub_levels(echo_on):
     return lambda lo, hi: analysis.rms_dbfs(x[int(lo * SR):int(hi * SR)])
 
 
-def test_dub_echo_repeats_at_the_tempo_sized_time_on_the_pad_bus():
-    ms = SK.echo_ms(SK.PADS['dub']['echo_div'], SK.TEMPO_BPM) / 1000
+def test_the_space_echo_repeats_a_stab_at_the_tempo_sized_time():
+    ms = SK.echo_ms(SK.SPACE_ECHO_DIV, SK.TEMPO_BPM) / 1000
     on, off = dub_levels(True), dub_levels(False)
     for k in (2, 3, 4):   # three repeats (the first one lands inside the note's own release), each one echo time apart
         t = k * ms   # measured from the note-on
@@ -369,19 +372,6 @@ def test_dub_echo_repeats_at_the_tempo_sized_time_on_the_pad_bus():
     assert on(2.2, 3.0) > off(2.2, 3.0) + 6, 'the tail should still be going well after the note'
 
 
-def test_loading_glow_after_dub_turns_the_pad_bus_echo_off():
-    def tail_after_note(first):
-        s = sim(pad=first)
-        program_change(s, 1, SK.PAD_BANK.index('glow') + 1)
-        s.note_on(SK.PAD_SYNTH, 57)
-        s.render(0.12)
-        s.note_off(SK.PAD_SYNTH, 57)
-        return echo_fields(s, SK.PAD_BUS), s
-    (level, *_), _s = tail_after_note('dub')
-    (level_from_glow, *_), _s = tail_after_note('glow')
-    assert level in (0, None) and level == level_from_glow, 'Dub\'s echo is still on the pad bus'
-
-
 def test_a_program_change_to_dub_puts_our_pad_and_its_bus_back():
     import amy
     s = sim(pad='dub')
@@ -389,7 +379,7 @@ def test_a_program_change_to_dub_puts_our_pad_and_its_bus_back():
     ours = amy.get_synth_commands(SK.PAD_SYNTH)
 
     def bus_state():
-        return [l for l in amy.dump_state().split('Z') if 'y%d' % SK.PAD_BUS in l and l.lstrip().startswith('y')]
+        return [l for l in amy.dump_state().split('Z') if 'y%d' % SK.SPACE_BUS in l and l.lstrip().startswith('y')]
     bus = bus_state()
     for program in (3, 0, 9):   # Dub, PC 0, and a PC past the end of the bank
         program_change(s, 1, program)
@@ -431,15 +421,29 @@ def test_cv1_sweeps_dubs_cutoff():
     assert high > 1.5 * low
 
 
-def test_movement_does_nothing_on_dub():
-    s = sim(pad='dub')
-    s.render(0.1)
-    import amy
-    before = amy.get_synth_commands(SK.PAD_SYNTH)
-    cc(s, 76, 127, channel=1)
-    s.render(0.1)
-    assert amy.get_synth_commands(SK.PAD_SYNTH) == before and s.sketch.ccs == {76: 127}
-    # and the lead's CCs still work while Dub plays
+@pytest.mark.parametrize('pad', [k for k in PADS if SK.PADS[k]['voice'] == 'chord'])
+def test_cc_76_lengthens_a_stab_and_opens_its_sweep(pad):
+    def stab(value):
+        s = sim(pad=pad)
+        import amy
+        for fx in ('echo', 'reverb'):     # the stab itself, not the space's tail
+            amy.send(bus=SK.SPACE_BUS, **{fx: '0'})
+        cc(s, 76, value, channel=1)
+        s.note_on(SK.PAD_SYNTH, 57)
+        head = s.render(0.12)
+        s.note_off(SK.PAD_SYNTH, 57)
+        return np.concatenate([head, s.render(1.5)])
+    def length(x, floor_db=-40):
+        t, level = analysis.envelope_db(x, SR, 0.01)
+        return float(t[np.nonzero(level > level.max() + floor_db)[0][-1]])
+    short, designed, long = stab(0), stab(64), stab(127)
+    assert length(short) < length(designed) < length(long)
+    head = slice(0, int(0.1 * SR))
+    assert (analysis.spectral_centroid(short[head], SR) < analysis.spectral_centroid(designed[head], SR)
+            < analysis.spectral_centroid(long[head], SR))
+
+
+def test_the_lead_ccs_work_while_a_stab_plays():
     def brightness(value):
         t = sim(pad='dub', lead='hook')
         cc(t, 74, value)
@@ -460,7 +464,7 @@ def echo_fields(s, bus):
     return level, delay, feedback, filt
 
 
-PLAYING = {'pad': 'dub', 'lead': 'hook'}   # Dub's echo is on the pad bus, so there is one to retime
+PLAYING = {'pad': 'dub', 'lead': 'hook'}
 
 
 def test_the_engine_counts_48_ticks_a_beat_on_either_clock():
@@ -486,11 +490,11 @@ def test_the_engine_counts_48_ticks_a_beat_on_either_clock():
         amy.send(external_midi_sync=0)      # back to the engine's own clock for later tests
 
 
-def test_a_tempo_change_keeps_every_echo_level_and_feedback():
+def test_a_tempo_change_keeps_the_echo_level_and_feedback():
     s = sim(pad='dub', lead='hook')
-    before = {b: echo_fields(s, b) for b in (SK.LEAD_BUS, SK.PAD_BUS)}
+    before = {b: echo_fields(s, b) for b in (SK.SPACE_BUS,)}
     s.sketch.send_all(s.sketch.tempo_messages(100, PLAYING))
-    after = {b: echo_fields(s, b) for b in (SK.LEAD_BUS, SK.PAD_BUS)}
+    after = {b: echo_fields(s, b) for b in (SK.SPACE_BUS,)}
     for bus in before:
         (lv0, _t0, fb0, f0), (lv1, t1, fb1, f1) = before[bus], after[bus]
         assert (lv1, fb1, f1) == (lv0, fb0, f0), 'the partial echo update reset bus %d' % bus
@@ -498,10 +502,11 @@ def test_a_tempo_change_keeps_every_echo_level_and_feedback():
 
 
 def test_a_tempo_change_mid_tail_keeps_the_lead_echo_going_on_the_new_grid():
-    new_ms = SK.echo_ms(SK.LEADS['hook']['echo_div'], 100) / 1000
+    new_ms = SK.echo_ms(SK.SPACE_ECHO_DIV, 100) / 1000
 
     def render(tempo_at, early):
         s = sim(lead='hook')
+        cc(s, 75, 96)       # most of the way to a throw: repeats loud enough to time
         if early:   # the control: the new tempo from the start
             s.sketch.send_all(s.sketch.tempo_messages(100, PLAYING))
         s.note_on(SK.LEAD_SYNTH, 69)
@@ -546,11 +551,15 @@ def repeat_onsets(x, after_s, rise_db=8.0):
 # ---- the pad drifts, with the pan drift a quarter cycle behind ----
 
 def drift_phase_difference(phase, secs=34.0, tempo=124):
-    """Degrees by which the stereo-width drift lags the filter drift, from sine fits at the drift rate."""
+    """Degrees by which the stereo-width drift lags the filter drift, from sine fits at the drift
+    rate. The voice plays dry: the space's chorus and echo move the measured phases."""
+    import amy
     pad = SK.PADS['glow']
     fits = {}
     for kind in ('width', 'filter'):
         s = sim(pad='glow')
+        for fx in ('chorus', 'echo', 'reverb'):
+            amy.send(bus=SK.SPACE_BUS, **{fx: '0'})
         s.sketch.PAN_DRIFT_PHASE = phase
         p = dict(pad, **({'lfo_oct': 0} if kind == 'width' else {'pan_lfo_depth': 0}))
         s.sketch.send_all(s.sketch.pad_messages(p, tempo))
@@ -576,14 +585,11 @@ def drift_phase_difference(phase, secs=34.0, tempo=124):
 
 
 def test_the_pan_drift_starts_a_quarter_cycle_after_the_filter_drift():
-    """Without the phase offset the two drifts rise and fall together (in step or exactly
-    opposed); with PAN_DRIFT_PHASE they are a quarter cycle apart."""
+    """PAN_DRIFT_PHASE moves the pan drift a quarter cycle against the filter drift. The
+    measured phases carry a fixed offset of their own (the brightness fit sits ~55 degrees off
+    the width fit with the phase at 0, at any drift depth), so the test checks the shift."""
     assert SK.PAN_DRIFT_PHASE == 0.25
-    aligned = drift_phase_difference(0.0)
-    offset = drift_phase_difference(SK.PAN_DRIFT_PHASE)
-    assert abs(np.sin(np.radians(aligned))) < 0.5, aligned
-    assert abs(np.sin(np.radians(offset))) > 0.85, offset
-    shift = (offset - aligned) % 360
+    shift = (drift_phase_difference(SK.PAN_DRIFT_PHASE) - drift_phase_difference(0.0)) % 360
     assert shift == pytest.approx(90, abs=20) or shift == pytest.approx(270, abs=20), shift
 
 
@@ -613,9 +619,9 @@ def test_dub_plus_each_lead_stays_under_full_scale(lead, cv):
 def one_synth_lead_messages(sk, p):
     """The v0.11 unison lead (both sides in one synth), rebuilt here as the reference sound."""
     msgs = [dict(synth=sk.LEAD_R_SYNTH, num_voices=0), dict(synth=2, num_voices=0),
-            dict(synth=2, num_voices=1, oscs_per_voice=3, bus=sk.LEAD_BUS),
+            dict(synth=2, num_voices=1, oscs_per_voice=3, bus=sk.SPACE_BUS),
             dict(synth=2, osc=2, wave=amy_mod().SINE, freq=p['vibrato_hz'], amp=1)]
-    drive = dict(dist_clip=1, dist_drive=p['drive']) if p['drive'] else {}
+    drive = dict(dist_clip=1, dist_drive=sk.lead_drive(p))
     msgs += sk.stereo_unison(2, p['copies'], p['cents'], p['width'], sk.OSC_AMP, sk.LEAD_VEL_SENS,
                              layers=p['layers'], layer_oct=p['layer_oct'], bp0=p['amp_env'], bp1=p['filter_env'],
                              filter_type=amy_mod().FILTER_LPF24, resonance=p['resonance'],

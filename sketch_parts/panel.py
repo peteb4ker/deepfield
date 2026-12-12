@@ -187,7 +187,7 @@ def do_panel_action(action):
 # panel flags it with an icon in the header's top corner (2026-12-10).
 FALLBACK = __name__ == 'sketch_good'
 panel_values = {'version': VERSION, 'fallback': FALLBACK}   # the panel's state: one dict, refilled by panel_read() each call
-panel_derived = [None] * 7     # the pad, lead, tempo and CCs 74-77 the derived values are for
+panel_derived = [None] * 8     # the pad, lead, tempo and CCs 74-77 and 71 the derived values are for
 panel_pad_base = [0.0]         # the pad's cutoff with no CV, in Hz
 
 
@@ -211,14 +211,16 @@ def panel_read(now):
     pad_name, lead_name = playing['pad'], playing['lead']
     if (pad_name != key[0] or lead_name != key[1] or tempo[0] != key[2]
             or ccs.get(CC_BRIGHTNESS, -1) != key[3] or ccs.get(CC_ECHO_THROW, -1) != key[4]
-            or ccs.get(CC_MOVEMENT, -1) != key[5] or ccs.get(CC_GRIT, -1) != key[6]):
+            or ccs.get(CC_MOVEMENT, -1) != key[5] or ccs.get(CC_GRIT, -1) != key[6]
+            or ccs.get(CC_PAD_CUTOFF, -1) != key[7]):
         key[0], key[1], key[2] = pad_name, lead_name, tempo[0]
         key[3], key[4] = ccs.get(CC_BRIGHTNESS, -1), ccs.get(CC_ECHO_THROW, -1)
         key[5], key[6] = ccs.get(CC_MOVEMENT, -1), ccs.get(CC_GRIT, -1)
+        key[7] = ccs.get(CC_PAD_CUTOFF, -1)
         pad, lead = PADS[pad_name], LEADS[lead_name]
         brightness = centered(ccs[CC_BRIGHTNESS]) if CC_BRIGHTNESS in ccs else 0.0
-        echo_now = throw_echo(lead, ccs.get(CC_ECHO_THROW, 0))
-        panel_pad_base[0] = pad['cutoff_hz']
+        echo_now = throw_echo(ccs.get(CC_ECHO_THROW, 0))
+        panel_pad_base[0] = pad['cutoff_hz'] * 2 ** (PAD_CUTOFF_OCT * centered(ccs.get(CC_PAD_CUTOFF, 64)))
         s['pad'], s['lead'] = pad_name, lead_name
         s['pad_q'] = pad['resonance']
         s['lead_cutoff'] = lead['cutoff_hz'] * 2 ** (BRIGHTNESS_OCT * brightness)
@@ -227,8 +229,8 @@ def panel_read(now):
         s['pad_voices'] = CHORD_VOICES if pad['voice'] == 'chord' else PAD_VOICES
         s['pad_drift_oct'] = 0.0 if pad['voice'] == 'chord' else pad['lfo_oct'] * movement_depth(ccs.get(CC_MOVEMENT, 64))
         s['echo_level'], s['echo_feedback'] = echo_now[0], echo_now[1]
-        s['echo_ms'] = echo_ms(lead['echo_div'], tempo[0])
-        s['grit_drive'] = grit_drive(ccs.get(CC_GRIT, 0))
+        s['echo_ms'] = echo_ms(SPACE_ECHO_DIV, tempo[0])
+        s['grit_drive'] = lead_drive(lead, ccs.get(CC_GRIT, 0))
     s['ccs'] = ccs
     s['bpm'] = tempo[0]
     s['pad_notes'], s['lead_notes'] = len(held[PAD_CHANNEL]), len(held[LEAD_CHANNEL])

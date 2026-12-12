@@ -19,7 +19,7 @@ uv run python -m bench audition
 
 Renders every patch to `printouts/sim/<version>/<patch>-<score>.wav`
 (git-ignored) and prints peak, clipping, RMS, L/R correlation and brightness
-for each, plus each score's level spread across the bank. Name patches to
+(the Hann-windowed spectral centroid, `analysis.spectral_centroid`) for each, plus each score's level spread across the bank. Name patches to
 render only those: `uv run python -m bench audition abyss hook`.
 
 - Drifting pads play `chord` (an Am7 held 6 s, then its tail) and `sweep` (the

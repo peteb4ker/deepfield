@@ -20,7 +20,8 @@ How each decision works in detail lives in the linked docs.
 | Since | Decision |
 |---|---|
 | 2026-11-28 | **The sound target and design rules are in [sound](sound.md).** Patches and docs name no artists or tracks as references. |
-| 2026-11-28 | **Stereo first.** Mono compatibility isn't a design constraint: the two sides are detuned and modulated against each other freely. Sirens is the exception: mono at the source, stereo from its echo and reverb. |
+| 2026-11-28 | **Stereo first.** Mono compatibility isn't a design constraint: the two sides are detuned and modulated against each other freely. Sirens is the exception: mono at the source, stereo from the space. |
+| 2026-12-11 | **One fixed space for both parts:** one chorus, echo and reverb, set at build time in `sketch.py` (`SPACE_*`). No patch sets effects. AMY's effects are per bus with no sends, so a shared reverb puts both parts on one bus. ([#32](https://github.com/peteb4ker/deepfield/issues/32)) |
 | 2026-11-28 | **Partial velocity sensitivity:** pad 0.2, lead 0.25, chord stabs 0.3. |
 | 2026-12-02 | **Patches in a bank play at the same loudness** (K-weighted, measured in the simulator). Trims go in each patch's `level`. |
 | 2026-12-10 | **The pad's LFOs are to be decorrelated** across voices, so chord notes don't drift in lockstep. Not built: blocked on AMY ([#7](https://github.com/peteb4ker/deepfield/issues/7)). |
@@ -39,16 +40,16 @@ How each decision works in detail lives in the linked docs.
 | Since | Decision |
 |---|---|
 | 2026-11-28 | **Live control is MIDI notes, program changes and a few CCs from the sequencer, plus 2 CV inputs.** The full map is in [control-map](control-map.md). |
-| 2026-12-07 | **Four expression CCs on ch 1 or 2:** 74 lead brightness, 75 lead echo throw, 76 pad movement, 77 lead grit. A CC does the same job on every patch, and a program change keeps the CC values. |
-| 2026-12-11 | **CV1 and CV2 are routed per target through an attenuverter set on the panel:** each of pad cutoff, pad drift, lead bright, lead echo and lead grit takes an amount and an offset from each input (−100 to +100 %, 5 % steps), added to its MIDI value. 0 V adds nothing. The routing belongs to the part and stays through program changes. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
+| 2026-12-11 | **A fixed set of expression CCs per part, on ch 1 or 2:** pad 71 cutoff and 76 movement; lead 74 brightness and 77 grit; the space 75 echo, 91 reverb and 93 chorus. Each effect CC runs from the space as built at 0 to its maximum at 127. On a chord stab, 76 sets length and filter-envelope depth together. Grit drives the lead voice's own clip, so the pad stays clean. A CC does the same job on every patch of its part, and a program change keeps the CC values. ([#32](https://github.com/peteb4ker/deepfield/issues/32)) |
+| 2026-12-11 | **CV1 and CV2 are routed per target through an attenuverter set on the panel:** each of pad cutoff, pad drift, lead bright, lead grit, and the space's echo, reverb and chorus takes an amount and an offset from each input (−100 to +100 %, 5 % steps), added to its MIDI value. 0 V adds nothing. The routing belongs to the part and stays through program changes. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
 | 2026-12-11 | **The CV routing is set and saved on the board from the panel, never at build time.** With no saved routing, CV does nothing. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
-| 2026-12-09 | **The board follows the sequencer's MIDI clock.** Each patch's echo keeps its own division of the beat; the pad's filter and pan drift run one cycle per 8 bars. |
+| 2026-12-09 | **The board follows the sequencer's MIDI clock.** The space's echo keeps a dotted 8th; the pad's filter and pan drift run one cycle per 8 bars. |
 
 ## Output and CPU
 
 | Since | Decision |
 |---|---|
-| 2026-12-02 | **AMY's soft-clipper on each bus catches the peaks** (drive 0.7), with the bus volume set so its ceiling lands just under full scale. The output runs hot and is trimmed at the mixer. |
+| 2026-12-02 | **AMY's soft-clipper on the shared bus catches the peaks** (drive 0.7), with the bus volume set so its ceiling lands just under full scale. The output runs hot and is trimmed at the mixer. |
 | 2026-12-11 | **Plan for 4 concurrent notes.** Every patch, CPU budget and measurement works to 4 notes held at once on the pad part, with the lead on top. |
 | 2026-12-10 | **The pad holds 4 voices**, for CPU headroom: a full Abyss or Glow chord with Hook on top peaks about 0.78, against 0.92 at 6 voices. Chord stabs hold 2. |
 | 2026-12-10 | **After a CPU failsafe the sketch rebuilds its sounds** about 1 s after the warning tones and plays on. |
@@ -79,7 +80,7 @@ The panel's behavior in full is in [control-map](control-map.md).
 | 2026-12-10 | **No CPU on the home screen.** It's on the System page; the encoder LED blinks red near overload. |
 | 2026-12-09 | **CV noise doesn't redraw the home screen**: CV redraws it only when the star count changes. |
 | 2026-12-11 | **CV routing is a separate page beside System:** every target by CV1 and CV2; a cell opens in the modal box to set its amount, then its offset. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
-| 2026-12-12 | **The CV page is a tree by part, its cells drawn as where each route puts its target:** targets under PAD and LEAD with their pictograms, CV1 and CV2 as columns headed by jacks. A cell shows the offset as a thin line from the MIDI value, the 0–5 V sweep as a thick span, and a live tick for the CV now. The cursor lights its row and jack, and a footer names the route with its amount and offset. ([#35](https://github.com/peteb4ker/deepfield/issues/35)) |
+| 2026-12-12 | **The CV page is a tree by part, its cells drawn as where each route puts its target:** targets under PAD, LEAD and SPACE with their pictograms, four rows at a time, scrolling with the cursor, CV1 and CV2 as columns headed by jacks. A cell shows the offset as a thin line from the MIDI value, the 0–5 V sweep as a thick span, and a live tick for the CV now. The cursor lights its row and jack, and a footer names the route with its amount and offset. ([#35](https://github.com/peteb4ker/deepfield/issues/35), [#32](https://github.com/peteb4ker/deepfield/issues/32)) |
 | 2026-12-10 | **Screensaver after 1 minute untouched:** dark but for two bands of drifting stars, each inside one 8-row screen strip, moving to other strips each minute. The first touch only wakes it. |
 | 2026-12-09 | **Encoder LED at half brightness:** the part's color while the knob is in use, a purple flash on a patch load, red near CPU overload, otherwise dark. |
 
