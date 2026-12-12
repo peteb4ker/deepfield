@@ -77,7 +77,8 @@ The panel's behavior in full is in [control-map](control-map.md).
 | 2026-12-09 | **No beat display.** The header shows the tempo and its source: `EXT` while MIDI clock drives it, `INT` otherwise. |
 | 2026-12-10 | **No CPU on the home screen.** It's on the System page; the encoder LED blinks red near overload. |
 | 2026-12-09 | **CV noise doesn't redraw the home screen**: CV redraws it only when the star count changes. |
-| 2026-12-11 | **CV routing is a separate page beside System:** a grid of every target by CV1 and CV2; a cell opens in the modal box to set its amount, then its offset. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
+| 2026-12-11 | **CV routing is a separate page beside System:** every target by CV1 and CV2; a cell opens in the modal box to set its amount, then its offset. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
+| 2026-12-12 | **The CV page is a tree by part, its cells drawn as where each route puts its target:** targets under PAD and LEAD with their pictograms, CV1 and CV2 as columns headed by jacks. A cell shows the offset as a thin line from the MIDI value, the 0–5 V sweep as a thick span, and a live tick for the CV now. The cursor lights its row and jack, and a footer names the route with its amount and offset. ([#35](https://github.com/peteb4ker/deepfield/issues/35)) |
 | 2026-12-10 | **Screensaver after 1 minute untouched:** dark but for two bands of drifting stars, each inside one 8-row screen strip, moving to other strips each minute. The first touch only wakes it. |
 | 2026-12-09 | **Encoder LED at half brightness:** the part's color while the knob is in use, a purple flash on a patch load, red near CPU overload, otherwise dark. |
 

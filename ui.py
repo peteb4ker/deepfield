@@ -12,8 +12,8 @@
 #                   bigger steps), press when done.
 #   hold            back or undo: cancels a browse, puts a macro back where the edit began,
 #                   or opens/closes the system page (CPU, CV in, notes, tempo).
-# The CV page (turn on from the system page): every CV target by CV1 and CV2, each cell an
-# attenuverter's amount and offset. Turn moves between cells (back past the first to the
+# The CV page (turn on from the system page): the CV targets as a tree by part, by CV1 and
+# CV2, each cell an attenuverter's amount and offset drawn as where it puts the target. Turn moves between cells (back past the first to the
 # system page), press opens a cell (turn sets amount, press, turn sets offset, press closes),
 # hold puts an open cell back, or else goes home.
 # The screen is two little worlds, in the spirit of the Pocket Operators:
@@ -574,8 +574,9 @@ class Panel:
         elif self.page == 'cv':
             draw_cv(fb, state, self.cv_cell, self.editing)
             if self.editing:
-                target, label, word = CV_ROWS[self.cv_cell // 2]
-                cv_modal(fb, word, self.cv_cell % 2, cv_route(state, target), self.cv_field)
+                row = CV_ROWS[self.cv_cell // 2]
+                j = self.cv_cell % 2
+                cv_modal(fb, row, j, cv_route(state, row[0]), self.cv_field, state.get('cv', (0.0, 0.0))[j])
         elif self.editing:
             # an edit: a modal box over the screen as it was when the edit opened, dimmed.
             # The dimmed picture is made once; each turn blits it and draws the box.
@@ -1322,14 +1323,33 @@ def draw_info(fb, state):
     text_center(fb, 'PRESS BACK', W // 2, 117, MID)
 
 
-CV_TOP = 34          # px: the CV page's first row
-CV_ROW_H = 17        # px: a row (an amount over an offset)
-CV_COL_X = (64, 96)  # px: the left edge of the CV1 and CV2 cells
-CV_CELL_W = 30       # px: a cell's width
+# The CV page (option D, 2026-12-12): the targets hang under their part on tree lines, CV1 and
+# CV2 are columns headed by jacks, and each cell draws where its target goes. A footer names the
+# route under the cursor.
+CV_HEAD_RULE = 10          # px: the rule under the title and the jacks
+CV_CELL_CX = (79, 112)     # px: the CV1 and CV2 cells' centers (the target's MIDI value)
+CV_CELL_HALF = 14          # px either side of a cell's center: +/-100 % of the target's range
+CV_ROW_H = 12              # px: a target's row
+CV_PART_H = 10             # px: a part's header row
+CV_FOOT_RULE = 97          # px: the rule over the footer
+CV_ICON = {'cutoff': ('@cutoff', ('#####....',     # cutoff: a low-pass slope
+                                  '.....#...',
+                                  '......#..',
+                                  '......#..',
+                                  '.......#.',
+                                  '.......#.',
+                                  '........#')),
+           'drift': ('@76', ICONS[76]), 'bright': ('@74', ICONS[74]),
+           'echo': ('@75', ICONS[75]), 'grit': ('@77', ICONS[77])}
+CV_ICON_BITS = {t: (k, [[1 if ch == '#' else 0 for ch in row] for row in rows])
+                for t, (k, rows) in CV_ICON.items()}
 
 
 def signed(fb, v, right, y, col, scale=1):
-    """A signed int (+5, -100), right-aligned at `right`, drawn without building a string."""
+    """A signed int (+5, -100; 0 plain), right-aligned at `right`, drawn without building a string."""
+    if not v:
+        text(fb, '0', right - 5 * scale, y, col, scale)
+        return 5 * scale
     mag = -v if v < 0 else v
     w = (digit_count(mag) + 1) * 6 * scale - scale
     x = right - w
@@ -1338,73 +1358,130 @@ def signed(fb, v, right, y, col, scale=1):
     return w
 
 
+def cv_jack(fb, cx, y, j, lit):
+    """An input's jack in the column head: a square ring and its number."""
+    col = HI if lit else MID
+    fb.rect(cx - 3, y, 7, 7, col)
+    for dx, dy in ((-3, 0), (3, 0), (-3, 6), (3, 6)):
+        fb.pixel(cx + dx, y + dy, BLACK)
+    fb.fill_rect(cx - 1, y + 2, 3, 3, col)
+    text(fb, _DIGITS[j + 1], cx + 6, y, col)
+
+
+def cv_span(fb, x0, x1, y, amount, offset, volts, ink, thin):
+    """Where a route puts its target, over x0..x1 (+/-100 % of its range, the MIDI value in the
+    middle): a thin line from the middle to the offset, a thick span over what 0-5 V adds,
+    and a tick where `volts` puts it now. An offset alone is a block at the offset."""
+    cx = (x0 + x1) // 2
+    half = (x1 - x0) // 2
+    a = cx + offset * half // CV_MAX_UI
+    b = cx + (offset + amount) * half // CV_MAX_UI
+    a = x0 if a < x0 else x1 if a > x1 else a
+    b = x0 if b < x0 else x1 if b > x1 else b
+    if offset:
+        fb.hline(cx if cx < a else a, y + 3, (a - cx if a > cx else cx - a) + 1, thin)
+    if amount:
+        lo, hi = (a, b) if a < b else (b, a)
+        fb.fill_rect(lo, y + 2, hi - lo + 1, 3, ink)
+        n = cx + int((offset + amount * volts / 5.0) * half / CV_MAX_UI)
+        fb.vline(x0 if n < x0 else x1 if n > x1 else n, y, 7, ink)
+    else:
+        fb.fill_rect(a - 1, y + 1, 3, 5, ink)
+    return a, b
+
+
 def draw_cv(fb, state, cell, editing):
-    """The CV page: each target a row, by CV1 and CV2, its part under the first of the part's
-    rows. A cell shows its amount (bright) over its offset (gray); a dash for nothing routed.
-    The cursor is the inverse plate. Under an open cell's box only the title shows."""
-    text(fb, 'CV', 2, 2, HI, 2, shadow=RULE)
-    text(fb, 'ROUTING', 30, 9, MID)
-    fb.hline(0, 19, W, RULE)
-    if editing:
-        return
-    text(fb, 'AMT', 2, 23, SOFT)
-    text(fb, 'OFS', 24, 23, MID)
+    """The CV page: each part a header, its targets on tree lines under it (pictogram and
+    word), by CV1 and CV2. The cursor's cell is the inverse plate; its row's word and its
+    column's jack light up; the footer names the route with its amount and offset. Under an
+    open cell only the title and the jacks show."""
+    cur_row, cur_col = cell // 2, cell % 2
+    text(fb, 'CV', 2, 2, HI)
+    text(fb, 'ROUTES', 17, 2, MID)
     for j in range(2):
-        text_right(fb, 'CV1' if j == 0 else 'CV2', CV_COL_X[j] + CV_CELL_W - 2, 23, MID)
+        cv_jack(fb, CV_CELL_CX[j] - 3, 1, j, j == cur_col)
+    fb.hline(0, CV_HEAD_RULE, W, RULE)
+    if editing:
+        return                 # under an open cell's box: the title and the jacks only
+    cv = state.get('cv', (0.0, 0.0))
+    y = CV_HEAD_RULE + 3
     for i in range(len(CV_ROWS)):
         target, part, word = CV_ROWS[i]
-        y = CV_TOP + i * CV_ROW_H
-        text(fb, word, 2, y, SOFT)
-        if i == 0 or CV_ROWS[i - 1][1] != part:
-            text(fb, part, 2, y + 8, MID)
+        first = i == 0 or CV_ROWS[i - 1][1] != part
+        last = i == len(CV_ROWS) - 1 or CV_ROWS[i + 1][1] != part
+        if first:
+            if i:
+                y += 1
+            text(fb, part, 2, y, MID)
+            px = 2 + text_width(part) + 3
+            fb.hline(px, y + 3, CV_CELL_CX[0] - CV_CELL_HALF - 4 - px, RULE)
+            y += CV_PART_H
+        on_row = i == cur_row
+        fb.vline(4, y - 3, 7 if last else CV_ROW_H, RULE)      # the tree
+        fb.hline(5, y + 3, 3, RULE)
+        key, bits = CV_ICON_BITS[target]
+        bitmap(fb, key, bits, 10, y, HI if on_row else SOFT)
+        text(fb, word, 22, y, HI if on_row else SOFT)
         r = cv_route(state, target)
         for j in range(2):
-            x = CV_COL_X[j]
-            on = cell == 2 * i + j
+            cx = CV_CELL_CX[j]
+            x0, x1 = cx - CV_CELL_HALF, cx + CV_CELL_HALF
+            on = on_row and j == cur_col
             if on:
-                fb.fill_rect(x - 1, y - 2, CV_CELL_W, CV_ROW_H - 1, HI)
+                fb.fill_rect(x0 - 1, y - 2, x1 - x0 + 3, 11, HI)
             amount, offset = r[2 * j], r[2 * j + 1]
-            right = x + CV_CELL_W - 3
-            if amount:
-                signed(fb, amount, right, y, BLACK if on else HI)
-            elif not offset:
-                fb.hline(right - 5, y + 6, 5, BLACK if on else RULE)   # a dash: nothing routed
-            if offset:
-                signed(fb, offset, right, y + 8, BLACK if on else MID)
+            if amount or offset:
+                fb.pixel(cx, y + 6, BLACK if on else MID)
+                cv_span(fb, x0, x1, y, amount, offset, cv[j],
+                        BLACK if on else SOFT, BLACK if on else MID)
+            else:
+                fb.pixel(cx, y + 3, BLACK if on else RULE)
+        y += CV_ROW_H
+    fb.hline(0, CV_FOOT_RULE, W, RULE)
+    target, part, word = CV_ROWS[cur_row]
+    r = cv_route(state, target)
+    fy = CV_FOOT_RULE + 5
+    text(fb, 'CV1' if cur_col == 0 else 'CV2', 2, fy, HI)
+    text(fb, '>', 24, fy, MID)
+    text(fb, part, 34, fy, HI)
+    text(fb, word, 34 + text_width(part) + 6, fy, HI)
+    text(fb, 'AMT', 2, fy + 13, MID)
+    signed(fb, r[2 * cur_col], 52, fy + 13, SOFT)
+    text(fb, 'OFS', 66, fy + 13, MID)
+    signed(fb, r[2 * cur_col + 1], 116, fy + 13, SOFT)
 
 
-def cv_modal(fb, word, j, r, field):
-    """An open CV cell: the target and input on the title strip, then its amount and offset,
-    each a signed % with a bipolar meter; the field the knob sets is lit."""
+def cv_modal(fb, row, j, r, field, volts):
+    """An open CV cell: the route on the title strip (CV1 > PAD CUTOFF), its amount and
+    offset (the field the knob sets lit), and the span it sweeps, large, 0 V and 5 V marked."""
+    target, part, word = row
     x, y, w, h = modal_box(fb)
-    text(fb, word, x + 6, y + 5, BLACK)
-    text_right(fb, 'CV1' if j == 0 else 'CV2', x + w - 6, y + 5, BLACK)
+    text(fb, 'CV1' if j == 0 else 'CV2', x + 6, y + 5, BLACK)
+    text(fb, '>', x + 28, y + 5, BLACK)
+    right = x + w - 6
+    text_right(fb, word, right, y + 5, BLACK)
+    text_right(fb, part, right - text_width(word) - 6, y + 5, BLACK)
     for f in range(2):
         v = r[2 * j + f]
-        fy = y + 20 + f * 28
+        fy = y + 20 + f * 12
         on = f == field
         if on:
-            fb.fill_rect(x + 4, fy - 2, w - 8, 26, DIM)
+            fb.fill_rect(x + 4, fy - 2, w - 8, 11, DIM)
         col = HI if on else MID
-        text(fb, CV_FIELDS[f], x + 8, fy + 1, col)
-        rx = x + w - 8
-        text(fb, '%', rx - 5, fy + 1, col)
-        if v:
-            signed(fb, v, rx - 7, fy + 1, col)
-        else:
-            text_right(fb, '0', rx - 7, fy + 1, col)
-        cv_meter(fb, x + 8, fy + 12, (w - 16) // MODAL_SEG, v, col)
-
-
-def cv_meter(fb, x, y, n, v, col):
-    """A bipolar segmented meter, -CV_MAX_UI..+CV_MAX_UI, with 0 in the middle."""
-    n -= n % 2
-    zero = n // 2
-    lit = zero + (v * zero + (CV_MAX_UI // 2 if v >= 0 else -(CV_MAX_UI // 2))) // CV_MAX_UI
-    lo, hi = (zero, lit) if lit >= zero else (lit, zero)
-    for i in range(n):
-        fb.fill_rect(x + i * MODAL_SEG, y, MODAL_SEG - 1, 6, col if lo <= i < hi else RULE)
-    fb.vline(x + zero * MODAL_SEG - 1, y - 1, 8, SOFT)
+        text(fb, CV_FIELDS[f], x + 8, fy, col)
+        text(fb, '%', x + w - 13, fy, col)
+        signed(fb, v, x + w - 15, fy, col)
+    x0, x1 = x + 10, x + w - 11
+    cx = (x0 + x1) // 2
+    sy = y + h - 26
+    fb.hline(x0, sy + 3, x1 - x0 + 1, RULE)
+    fb.vline(x0, sy + 1, 5, RULE)
+    fb.vline(x1, sy + 1, 5, RULE)
+    fb.vline(cx, sy - 3, 2, MID)              # the MIDI value, above the span
+    a, b = cv_span(fb, x0, x1, sy, r[2 * j], r[2 * j + 1], volts, HI, SOFT)
+    if r[2 * j]:
+        text(fb, '0V', a - 5, sy + 11, MID)
+        text(fb, '5V', b - 5, sy + 11, MID)
 
 
 def meter(fb, x, y, w, h, frac, warn):
@@ -1518,24 +1595,23 @@ def warm_jobs(pad_bank, lead_bank, version=''):
     for col in (HI, SOFT):
         digits(col, 2)
         add('%', col, 2)
-    # the CV page and an open cell
-    add('CV', HI, 2, RULE)
-    for s, col in (('ROUTING', MID), ('AMT', SOFT), ('OFS', MID), ('CV1', MID), ('CV2', MID),
-                   ('PAD', MID), ('LEAD', MID)):
-        add(s, col)
+    # the CV page (title, jacks, part headers, rows, footer) and an open cell
+    for t, col in (('CV', HI), ('ROUTES', MID), ('PAD', MID), ('LEAD', MID), ('>', MID), ('AMT', MID),
+                   ('OFS', MID), ('CV1', HI), ('CV2', HI), ('PAD', HI), ('LEAD', HI), ('0V', MID),
+                   ('5V', MID), ('CV1', BLACK), ('CV2', BLACK), ('>', BLACK), ('PAD', BLACK),
+                   ('LEAD', BLACK)):
+        add(t, col)
     for row in CV_ROWS:
-        add(row[2], SOFT)
-        add(row[2], BLACK)
-    add('CV1', BLACK)
-    add('CV2', BLACK)
-    for col in (HI, MID, BLACK):
+        for col in (SOFT, HI, BLACK):
+            add(row[2], col)
+    for col in (HI, MID, SOFT):
         digits(col)
         add('+', col)
         add('-', col)
     for col in (HI, MID):
         add('%', col)
-        for s in CV_FIELDS:
-            add(s, col)
+        for t in CV_FIELDS:
+            add(t, col)
     for ch in '.-VPADLEBMOXINT':
         add(ch, SOFT)
     smooth = []
@@ -1553,6 +1629,9 @@ def warm_jobs(pad_bank, lead_bank, version=''):
         if (WARM_CRITTER, col, 0, True) not in critters:
             critters.append((WARM_CRITTER, col, 0, True))
     labels = label_warm_jobs()
+    for key, bits in CV_ICON_BITS.values():          # the CV page's pictograms, at rest and lit
+        for col in (SOFT, HI):
+            labels.append((WARM_LABEL, key, bits, col, 1))
     return ([(WARM_HOPS,)] + smooth + texts + labels + critters
             + [(WARM_DUNES, i) for i in range(len(DUNES))] + [(WARM_GROUND,), (WARM_DIM,)])
 

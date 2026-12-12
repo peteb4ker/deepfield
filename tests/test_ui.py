@@ -240,12 +240,71 @@ def test_a_dub_load_does_not_close_an_open_cv_cell():
     assert p.editing and p.page == 'cv'
 
 
+def cv_rows_y():
+    """Each CV row's top, as draw_cv lays them out."""
+    ys, y = [], ui.CV_HEAD_RULE + 3
+    for i, (_, part, _) in enumerate(ui.CV_ROWS):
+        if i == 0 or ui.CV_ROWS[i - 1][1] != part:
+            y += (1 if i else 0) + ui.CV_PART_H
+        ys.append(y)
+        y += ui.CV_ROW_H
+    return ys
+
+
 def test_the_cv_cursor_is_the_inverse_plate():
     fb = FakeFrameBuffer()
-    cv_page(cell=4).draw(fb, state(cv_routing=ROUTED), 0)
-    x, y = ui.CV_COL_X[0], ui.CV_TOP + 2 * ui.CV_ROW_H
-    assert fb.px[y - 2, x - 1] == ui.HI
-    assert fb.px[y - 2, ui.CV_COL_X[1] - 1] == ui.BLACK
+    cv_page(cell=4).draw(fb, state(cv_routing=ROUTED), 0)          # bright, CV1
+    y = cv_rows_y()[2]
+    left = ui.CV_CELL_CX[0] - ui.CV_CELL_HALF
+    assert fb.px[y - 2, left] == ui.HI
+    assert fb.px[y - 2, ui.CV_CELL_CX[1] - ui.CV_CELL_HALF] == ui.BLACK
+    assert cv_rows_y()[-1] + 9 < ui.CV_FOOT_RULE                    # the rows clear the footer
+
+
+def cell_px(fb, row, j):
+    y = cv_rows_y()[row]
+    cx = ui.CV_CELL_CX[j]
+    return fb.px[y:y + 7, cx - ui.CV_CELL_HALF:cx + ui.CV_CELL_HALF + 1]
+
+
+def test_a_cell_draws_where_its_route_puts_the_target():
+    fb = FakeFrameBuffer()
+    st = state(cv_routing={'echo': [100, -50, 0, 0], 'grit': [0, 0, 0, 40]}, cv=(5.0, 0.0))
+    cv_page(cell=0).draw(fb, st, 0)
+    echo = cell_px(fb, 3, 0)
+    half = ui.CV_CELL_HALF
+    lit = np.nonzero((echo[3] >= ui.SOFT))[0]
+    assert lit.min() == half - half // 2 and lit.max() == half + half // 2    # -50 % .. +50 %
+    assert (echo[:, half + half // 2] >= ui.SOFT).all()                       # the live tick at 5 V
+    grit = cell_px(fb, 4, 1)                                                  # an offset alone: a block
+    assert (grit[2:5, half + (40 * half) // 100] == ui.SOFT).all()
+    assert (cell_px(fb, 2, 0) > ui.RULE).sum() == 0                           # nothing routed: a dim dot
+
+
+def test_the_cursor_lights_its_row_and_jack_and_the_footer_names_the_route():
+    a, b = FakeFrameBuffer(), FakeFrameBuffer()
+    cv_page(cell=0).draw(a, state(), 0)
+    cv_page(cell=3).draw(b, state(), 0)
+    jack = lambda fb, j: fb.px[1:8, ui.CV_CELL_CX[j] - 6:ui.CV_CELL_CX[j] + 1].max()
+    assert (jack(a, 0), jack(a, 1)) == (ui.HI, ui.MID)
+    assert (jack(b, 0), jack(b, 1)) == (ui.MID, ui.HI)
+    words = lambda fb, row: fb.px[cv_rows_y()[row]:cv_rows_y()[row] + 7, 22:60].max()
+    assert (words(a, 0), words(a, 1)) == (ui.HI, ui.SOFT)
+    assert (a.px[ui.CV_FOOT_RULE + 1:] != b.px[ui.CV_FOOT_RULE + 1:]).any()
+
+
+def test_the_cv_page_redraws_as_cv_moves(rigged):
+    sk, enc, disp = rigged
+    sk.routing['cutoff'] = [100, 0, 0, 0]
+    volts = [1.0, 0.0]
+    sk.amyboard.cv_in = lambda channel=0: volts[channel]
+    sk.rig[0].panel.page = 'cv'
+    read_and_service(sk, 0)
+    first = disp.shows
+    volts[0] = 3.0
+    for t in range(100, 100 + sk.PANEL_REDRAW_TICKS):
+        read_and_service(sk, t)
+    assert disp.shows == first + 1
 
 
 def test_the_led_shows_the_cv_cells_part():

@@ -82,7 +82,7 @@ class PanelRig:
             if self.panel.dirty or (due and not self.panel.editing):
                 panel_read_screen(tick)
                 look = self.look
-                screen_look(state, look, self.panel.page == 'info')
+                screen_look(state, look, self.panel.page)
                 self.panel.signature_into(state, now, look, SCREEN_LOOK_SIZE)
                 if self.panel.dirty or look != self.shown:
                     try:
@@ -247,10 +247,10 @@ def panel_read_screen(tick):
     s['drift_phase'] = (tick % DRIFT_TICKS) / DRIFT_TICKS_F
 
 
-def screen_look(state, out, info):
+def screen_look(state, out, page):
     """The visible values, rounded to what the screen can show, into out[:SCREEN_LOOK_SIZE].
     The home screen shows CV only as its star count, so CV noise there doesn't redraw it
-    (2026-12-09); the info page shows the volts."""
+    (2026-12-09); the System page shows the volts, and the CV page where they put each route."""
     ccs_ = state['ccs']
     out[0], out[1] = state['pad'], state['lead']
     out[2], out[3] = ccs_.get(CC_BRIGHTNESS, -1), ccs_.get(CC_ECHO_THROW, -1)
@@ -258,12 +258,12 @@ def screen_look(state, out, info):
     out[6], out[7] = state['bpm'], state['clock']
     out[8] = ui.star_count(state['pad_cutoff'])
     out[10] = state['midi_flash']
-    if info:               # CPU and CV show only on the System page (home: no CPU, CV as stars)
+    out[9] = int(state['cpu'] * 100) if page == 'info' else None   # CPU: the System page only
+    if page == 'info' or page == 'cv':    # volts (home shows CV only as stars)
         cv = state['cv']
-        out[9] = int(state['cpu'] * 100)
         out[11], out[12] = int(cv[0] * 50), int(cv[1] * 50)
     else:
-        out[9] = out[11] = out[12] = None
+        out[11] = out[12] = None
 
 
 MIDI_FLASH_MS = 300     # the header's MIDI light stays lit this long after a message (long enough to be drawn)

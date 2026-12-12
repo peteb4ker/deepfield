@@ -63,9 +63,21 @@ An edit closes after 8 s untouched.
 
 ### CV page
 
-Turning on from the System page opens the CV page: each target a row (pad
-cutoff and drift, lead bright, echo and grit) by CV1 and CV2. A cell shows its
-amount, bright, over its offset, gray; a dash means nothing routed.
+Turning on from the System page opens the CV page: the targets as a tree under
+their part (PAD: cutoff, drift; LEAD: bright, echo, grit), each with its
+pictogram (cutoff's is a low-pass slope), by two columns headed by the CV1 and
+CV2 jacks.
+
+- **A cell** draws where its route puts the target. The cell's center is the
+  target's MIDI value and its edges ±100 % of its range. A thin line runs from
+  the center to the offset, a thick span covers what 0–5 V adds, and a tick
+  shows where the CV puts it now; the page redraws as CV moves. An offset
+  alone is a block at the offset. An empty cell is a dim dot.
+- **The cursor** is the inverse plate on a cell. Its row's word and its
+  column's jack light up, and the footer names the route (`CV1 > PAD CUTOFF`)
+  with its amount and offset.
+- **An open cell** shows the route on its title strip, its amount and offset,
+  and the same span drawn large, 0 V and 5 V marked.
 
 | Action | Does |
 |---|---|
