@@ -70,13 +70,14 @@ An edit closes after 8 s untouched.
 
 The menu has two pages under a `SYS | CV` tab strip: the System page and the
 CV page. Both share the header rule under the tabs and the footer rule. Press
-goes in a level and hold comes back out one:
+goes in a level, and hold goes home from anywhere in the menu except an open
+cell:
 
 | Where | Turn | Press | Hold |
 |---|---|---|---|
 | The tabs | Picks the page, shown whole | On SYS: goes home. On CV: goes into its cells | Goes home |
-| The CV cells | Moves the cursor | Opens the cell | Goes back to the tabs |
-| An open cell | Sets the amount, then the offset | Moves to the offset, then closes and saves | Puts both values back and closes |
+| The CV cells | Moves the cursor | Opens the cell | Goes home |
+| An open cell | Sets the amount, then the offset | Moves to the offset, then closes and saves | Puts both values back and closes; the next hold goes home |
 
 The page's tab is the inverse plate while the focus is on the tabs, and a
 folder tab open into the page while the focus is inside it. Hold on home

@@ -13,13 +13,13 @@
 #   hold            back or undo: cancels a browse, puts a macro back where the edit began,
 #                   or opens the menu.
 # The menu (2026-12-12, #39): two pages under a SYS | CV tab strip, the System page (CPU, CV
-# in, notes, tempo) and the CV page. Press goes in a level and hold comes out one:
+# in, notes, tempo) and the CV page. Press goes in a level; hold goes home (2026-12-11, #41):
 #   tabs   turn picks the page, shown whole; press on CV goes into its cells, on SYS goes
 #          home; hold goes home.
 #   cells  the CV targets as a tree by part, by CV1 and CV2, each cell an attenuverter's
 #          amount and offset drawn as where it puts the target. Turn moves the cursor, press
 #          opens a cell (turn sets amount, press, turn sets offset, press closes), hold goes
-#          back to the tabs; in an open cell hold puts it back.
+#          home; in an open cell hold puts it back and closes it, and the next hold goes home.
 # The screen is two little worlds, in the spirit of the Pocket Operators:
 #   pad   dunes that scroll with the tempo and rise and fall with the drift (CC 76 sets
 #         how far), a moon per held note, stars that thin as CV closes the filter.
@@ -490,16 +490,13 @@ class Panel:
         return []
 
     def hold(self, state, now):
-        """Back or undo, a level at a time: put an open cell or a macro back, cancel a browse,
-        leave the CV cells for the tabs, leave the menu; on home, open the menu."""
+        """Back or undo: put an open cell or a macro back, cancel a browse; anywhere else in the
+        menu go home (#41); on home, open the menu."""
         if self._wake(now):
             return []
         self._touch(now)
         self._settle(state)
-        if self.page == 'cv' and self.cv_in:
-            if not self.editing:
-                self.cv_in = False
-                return []
+        if self.page == 'cv' and self.editing:
             self.editing = False
             target = CV_ROWS[self.cv_cell // 2][0]
             r = cv_route(state, target)

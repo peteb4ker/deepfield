@@ -3,6 +3,12 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.42 (2026-12-12)
+
+- One hold goes home from anywhere in the menu, the CV cells included (before:
+  one level back per hold, so two holds from the cells). In an open CV cell the
+  first hold still puts the cell back and closes it.
+
 ## v0.41 (2026-12-12)
 
 - System and CV are one menu under a `SYS | CV` tab strip. Hold on home opens
