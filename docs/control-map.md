@@ -2,9 +2,49 @@
 
 Every MIDI, CV and front-panel control, and what each one does. The sketch
 follows this file. If they disagree, the sketch is fixed, or this file changes
-with a recorded [decision](decisions.md). On stage the board has no USB
-connection, so you play it from a MIDI sequencer, the two CV inputs and the
-optional front panel.
+with a recorded [decision](decisions.md).
+
+## Playing it
+
+Deepfield is controlled with its rotary knob, its two CV inputs or MIDI. It
+has two independent voices that you can play at the same time, the pad on MIDI
+channel 1 and the lead on MIDI channel 2.
+
+### Pad
+
+The pad plays on MIDI channel 1, up to 4 notes at once, or 2 chords on a chord
+stab.
+
+| Control | MIDI |
+|---|---|
+| Patch | Program change: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ |
+| Cutoff | CC 71 |
+| Drift | CC 76. On a chord stab it sets the length |
+
+### Lead
+
+The lead plays on MIDI channel 2, one note at a time, gliding between notes.
+
+| Control | MIDI |
+|---|---|
+| Patch | Program change: 1 Saw, 2 Hook, 3 Sirens |
+| Cutoff | CC 74 |
+| Grit | CC 77 |
+
+### Space
+
+Both parts play through the same chorus, echo and reverb.
+
+| Control | MIDI |
+|---|---|
+| Chorus | CC 93 |
+| Echo | CC 75 |
+| Reverb | CC 91 |
+
+The CCs work on either channel. CC 64 holds notes and CC 123 stops them. MIDI
+clock sets the tempo, and without it the tempo is 124 BPM. The knob sets every
+control in these tables, and CV1 and CV2 reach them through the
+[CV page](control-map.md#cv-page).
 
 ## MIDI and CV
 
@@ -55,8 +95,6 @@ so an amount on an unpatched input moves its target.
   patch's cutoff over 0–5 V, centered at 2.5 V.
 
 ## Front panel
-
-The panel is optional, and everything above works without it.
 
 | Action | Does |
 |---|---|

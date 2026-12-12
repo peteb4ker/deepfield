@@ -30,10 +30,12 @@ def test_the_bank_lists_every_patch_the_sketch_plays_in_order():
     assert all(e['pc'] != '-' and e['recipe'] for e in build_site.bank())
 
 
-def test_the_controls_come_from_the_control_map():
-    rows = build_site.controls()
-    assert rows and all(len(r) == 3 for r in rows)
-    assert any(r[0].startswith('CV1') for r in rows)
+def test_playing_it_comes_from_the_control_map():
+    note, groups, after = build_site.playing()
+    assert note.startswith('Deepfield is controlled with its rotary knob')
+    assert [g[0] for g in groups] == ['Pad', 'Lead', 'Space']
+    assert all(rows and all(len(r) == 2 for r in rows) for _, _, rows in groups)
+    assert ['Cutoff', 'CC 71'] in groups[0][2] and 'CV page' in after
 
 
 def test_the_docs_index_covers_the_doc_set_but_the_readme_and_agent_brief():

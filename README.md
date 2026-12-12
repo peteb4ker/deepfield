@@ -30,23 +30,21 @@ You can hear every patch on the [project page](https://peteb4ker.github.io/deepf
   offset you set on the panel's CV page.
 - **MIDI clock.** The echo time and the pad's drift follow the sequencer's
   tempo.
-- **An optional front panel.** A 128×128 OLED and a push encoder show the
+- **A front panel.** A 128×128 OLED and a push encoder show the
   parts and the shared space as a small animated scene, above a row of
   controls for every live macro. The knob browses patches and sets the macros.
-  A star screensaver protects the OLED. You can play everything without the
-  panel.
-- **Made for the stage.** The board runs on rack power alone, rebuilds its
-  sounds after a CPU overload, and goes back to the last good sketch if a new
-  one fails to load.
+  A star screensaver protects the OLED.
+- **Recovery.** The board rebuilds its sounds after a CPU overload, and goes
+  back to the last good sketch if a new one fails to load.
 
 The full control map is in [docs/control-map.md](docs/control-map.md).
 
 ## Hardware
 
-- An AMYboard in a Eurorack case (10HP), on rack power. Line out is stereo TRS.
+- An AMYboard in a Eurorack case (10HP). Line out is stereo TRS.
 - A MIDI sequencer into the board's MIDI in: pad on channel 1, lead on channel 2,
   sending MIDI clock.
-- Optional: an SSD1327 128×128 OLED and an Adafruit I2C rotary encoder on the
+- An SSD1327 128×128 OLED and an Adafruit I2C rotary encoder on the
   board's Grove I2C port. Parts and wiring are in [docs/hardware.md](docs/hardware.md).
 
 The panel code supports this one screen and this one encoder. It draws for a
@@ -97,7 +95,7 @@ because it rewrites `sketch.py`.
 |---|---|
 | `sketch.py` | The board's sketch: its constants and the sounds |
 | `sketch_parts/` | The rest of the sketch: the message builders, MIDI, CV and clock handling, the panel glue and boot. Bundled after `sketch.py` into one file for the board |
-| `ui.py` | The optional front panel |
+| `ui.py` | The front panel |
 | `board/sketch.py` | The loader the firmware imports. It never raises an error, and if the sketch won't load, it runs the last good one |
 | `scripts/push.sh` | Deploys to the board |
 | `bench/` | The desktop simulator, auditions and panel benchmarks |

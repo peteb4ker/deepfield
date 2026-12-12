@@ -37,6 +37,8 @@ WORDING = [
     (re.compile(r'\b(?:near-limitless|limitless|opinionated|disaster|lush|punchy|stunning|seamless(?:ly)?|robust|'
                 r'powerful|crucial(?:ly)?|effortless(?:ly)?|simply|truly|source of truth)\b', re.I),
      'voice: a dramatic or salesy word; name the effect'),
+    (re.compile(r'\b(?:this|it|these) (?:comes?|is taken|are taken|is generated|are generated) from\b', re.I),
+     'voice: narrates where the text comes from; say what the reader finds there'),
 ]
 BOLD = re.compile(r'\*\*[^*]+\*\*')
 LIST_MARK = re.compile(r'^\s*(?:[-*]|\d+\.)\s+')
@@ -54,6 +56,7 @@ TABLE_SHAPES = {
         'Ideas': '| Part | Name | Recipe |',
     },
     'docs/control-map.md': {
+        'Playing it': '| Control | MIDI |',
         'MIDI and CV': '| Input | Target | Range / behavior |',
     },
 }

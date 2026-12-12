@@ -94,8 +94,23 @@ def bank(root=ROOT):
     return [e for e in plan.values() if e['pc'] != '-']
 
 
-def controls(root=ROOT):
-    return sources.live_controls(sources.read_doc(root, 'control-map.md'))
+def playing(root=ROOT):
+    """docs/control-map.md "Playing it": (opening paragraph, [(part, its paragraph, [(control, MIDI)])],
+    closing paragraph)."""
+    text = sources.read_doc(root, 'control-map.md')
+    section = text.split('\n## Playing it\n', 1)[1].split('\n## ', 1)[0]
+    head, *parts = section.split('\n### ')
+    groups, closing = [], ''
+    for part in parts:
+        title, body = part.split('\n', 1)
+        paras = [' '.join(p.split()) for p in body.strip().split('\n\n')]
+        rows = [[c.strip() for c in line.strip().strip('|').split('|')]
+                for line in body.splitlines() if line.startswith('|')]
+        rows = [r for r in rows[2:] if len(r) == 2]       # past the header and its rule
+        groups.append((title.strip(), paras[0], rows))
+        if not paras[-1].startswith('|'):
+            closing = paras[-1]
+    return ' '.join(head.split()), groups, closing
 
 
 def scope_line(text):
@@ -295,8 +310,13 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
                               alt=html.escape(cap), cap=html.escape(cap))
                       for src, cap in shots)
     hero_w, hero_h = png_size(out / shots[0][0])
-    table = ''.join('<tr><th scope="row">{}</th><td class="target">{}</td><td>{}</td></tr>'.format(
-        md_inline(i), md_inline(t), md_inline(r)) for i, t, r in rows)
+    play_note, play_groups, play_after = rows
+    table = ''.join(
+        '<div class="part"><h3>{}</h3><p>{}</p><div class="table-wrap"><table class="controls"><thead><tr>'
+        '<th scope="col">Control</th><th scope="col">MIDI</th></tr></thead><tbody>{}</tbody></table></div></div>'.format(
+            html.escape(title), md_inline(note),
+            ''.join('<tr><th scope="row">{}</th><td>{}</td></tr>'.format(md_inline(c), md_inline(m)) for c, m in rws))
+        for title, note, rws in play_groups)
     doc_list = ''.join('<li><a href="{repo}/blob/main/{path}">{title}</a><span>{scope}</span></li>'.format(
         repo=REPO, path=path, title=html.escape(title), scope=html.escape(strip_md(scope)))
         for title, path, scope in docs)
@@ -346,7 +366,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
   <section id="panel" class="band">
     <div class="wrap">
       <h2 class="section-title">The panel</h2>
-      <p class="section-note">An optional 128×128 OLED and push encoder. Turn the knob to move the focus, press to edit, and hold to go back. The panel's own code drew these screens.</p>
+      <p class="section-note">A 128×128 OLED and a rotary knob. Turn the knob to move the focus, press to edit, and hold to go back. The panel's own code drew these screens.</p>
       <div class="screens">{screens}
       </div>
     </div>
@@ -354,8 +374,9 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 
   <section id="play" class="wrap">
     <h2 class="section-title">Playing it</h2>
-    <p class="section-note">On stage the board has no USB connection, so you play it from a MIDI sequencer, two CV inputs and the panel. This comes from the <a href="{repo}/blob/main/docs/control-map.md">control map</a>.</p>
-    <div class="table-wrap"><table class="controls"><thead><tr><th scope="col">Input</th><th scope="col">Target</th><th scope="col">Range and behavior</th></tr></thead><tbody>{table}</tbody></table></div>
+    <p class="section-note">{play_note}</p>
+    <div class="parts">{table}</div>
+    <p class="section-note after">{play_after}</p>
   </section>
 
   <section id="build" class="band">
@@ -396,7 +417,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 </html>
 '''.format(desc=html.escape(info['description']), version=html.escape(info['version']),
            intro=md_inline(info['intro'], base=''), book=book, repo=REPO, hero=hero,
-           groups=_tracks_html(tracks, entries), screens=screens, table=table, steps=steps,
+           groups=_tracks_html(tracks, entries), screens=screens, table=table, play_note=md_inline(play_note), play_after=md_inline(play_after), steps=steps,
            docs=doc_list, sha=info['sha'], short=info['sha'][:7])
 
 
@@ -420,7 +441,7 @@ def build(out):
     shots = render_screens(out)
     movie = render_movie(out)
     book = render_patch_book(out)
-    (out / 'index.html').write_text(page(project_info(), tracks, bank(), shots, controls(),
+    (out / 'index.html').write_text(page(project_info(), tracks, bank(), shots, playing(),
                                          docs_index(), getting_started(), book, out, movie))
     return out
 
