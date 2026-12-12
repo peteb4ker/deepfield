@@ -210,7 +210,7 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py', scale=SCREEN_SCALE):
 
     p = ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0)
     p.tick(SCREEN_MS)
-    shot('home', 'Home: the pad\'s dunes and moons above, the lead\'s creature and its echo ghosts below', p)
+    shot('home', 'Home: the scene above (dunes, moons, the creature and its echo ghosts), the pad, lead and space rail below', p)
     p.press(state, SCREEN_MS)
     p.turn(1, state, SCREEN_MS)
     shot('browse', 'Browsing the pad bank: channel and program change in the title strip', p)

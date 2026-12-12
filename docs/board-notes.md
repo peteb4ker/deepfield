@@ -108,3 +108,16 @@ Cost per timer call, with the sequencer playing (`bench/panel_board.py`).
 
 A quiet call is mostly the knob read (about 6.8 ms). The render load stayed
 0.34 in every state. [board 2026-12-10]
+
+The home screen as one scene over the rail (since v0.43) against v0.42's two
+worlds, same board and conditions: the sequencer stopped (internal clock, no
+MIDI), `bench/panel_board.py`, 75 calls a run. Render load 0.21 throughout.
+[board 2026-12-11]
+
+| Build | As is, per call | A redraw every call |
+|---|---|---|
+| v0.42 (3 runs) | 13.5–14.1 ms, 2.7 KB allocated | 19.2–20.3 ms, 3.3–4.3 KB |
+| v0.43, settled (8 runs) | 10.2–11.2 ms, 1.7–1.8 KB | 11.7–12.8 ms, 2.8–2.9 KB (one run 23.9 ms, 5.4 KB) |
+| v0.43, the first minute or so after a push (4 runs) | 18.6–22.8 ms, 0.3–3.4 KB | 20.6–29.5 ms, 4.1–6.0 KB |
+| v0.44 (the one-line header and the slotted rail), a minute after a push (3 runs) | 11.0–11.5 ms, 1.7–1.8 KB | 12.5–12.8 ms, 2.8–2.9 KB |
+| v0.44, the first minutes after a push (7 runs) | 14.4–20.9 ms, 2.8–4.2 KB | 22.0–26.0 ms, 4.5–5.3 KB |

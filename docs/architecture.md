@@ -39,9 +39,9 @@ in [control-map](control-map.md).
      clears AMY's CV triggers.
    - The CV routing is data passed to the builders (`routing`, target →
      `[CV1 amount, CV1 offset, CV2 amount, CV2 offset]`). The filter targets
-     (pad cutoff, lead bright) get it as their `filter_freq` `const` and
+     (pad cutoff, and the lead's cutoff, saved as `bright`) get it as their `filter_freq` `const` and
      `ext0`/`ext1` coefficients. `routed_value()` gives a CV-moved CC's value
-     (drift, grit, echo, reverb, chorus), and `routing_text()`/`parse_routing()` write and
+     (drift, grit, chorus, echo, reverb), and `routing_text()`/`parse_routing()` write and
      read the routing file.
    - `program_change()`, `cc_messages()`, `expression_messages()` and
      `tempo_messages()` return the updates for live control.

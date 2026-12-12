@@ -16,7 +16,7 @@ over MIDI, the 2 CV inputs, and the optional front panel.
 | Program change, ch 2 | Lead: 1 Saw, 2 Hook, 3 Sirens (`LEAD_BANK`) | Rebuilds the lead, cutting a held note, then re-applies the CCs. PC 0 or past the end keeps the current lead. Boots on Hook |
 | CC 71, ch 1 or 2 | Pad cutoff | Pad cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
 | CC 76, ch 1 or 2 | Pad movement | Drifting pads: filter and pan drift depth, still at 0, as designed at 64, double at 127; strong on Abyss, subtle on Glow. Chord stabs: length and filter-envelope depth together, the envelope times (all but the attack) ÷3 and the sweep ÷2 at 0, as designed at 64, ×3 and ×2 at 127 |
-| CC 74, ch 1 or 2 | Lead brightness | Lead cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
+| CC 74, ch 1 or 2 | Lead cutoff | Lead cutoff: 2 octaves below the patch at 0, as designed at 64, 2 octaves above at 127 |
 | CC 77, ch 1 or 2 | Lead grit | The lead voice's own soft-clip drive, from the patch's (1 on a clean lead) at 0 to 6 at 127, with the lead turned down to match, so loudness stays within about 0.5 dB. The pad is untouched |
 | CC 75, ch 1 or 2 | Space echo throw | Echo level and feedback rise together, from the space as built (0.2, 0.45) at 0 to level 0.7 and feedback 0.75 at 127. The tail still dies away |
 | CC 91, ch 1 or 2 | Space reverb | Reverb level, from the space as built (0.35) at 0 to 0.8 at 127 |
@@ -40,7 +40,7 @@ so an amount on an unpatched input moves its target.
 |---|---|---|
 | Pad cutoff | 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the pad filter's `ext0`/`ext1`, every audio block |
 | Pad drift | CC 76's range | From the timer, about 15 times a second, as the CC moves it. No effect on the chord stabs |
-| Lead bright | CC 74's range, 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the lead filter's `ext0`/`ext1`, every audio block |
+| Lead cutoff | CC 74's range, 4 octaves (0.8 oct/V at 100 %) | Inside AMY: the lead filter's `ext0`/`ext1`, every audio block |
 | Lead grit | CC 77's range | From the timer, as the CC moves it |
 | Space echo | CC 75's range | From the timer, as the CC moves it |
 | Space reverb | CC 91's range | From the timer, as the CC moves it |
@@ -60,7 +60,7 @@ The panel is optional: everything above works without it.
 
 | Action | Does |
 |---|---|
-| Turn | Moves the focus, top to bottom: the pad's name, drift, the lead's name, bright, echo, grit. Drift is skipped on a chord stab |
+| Turn | Moves the focus along the rail, row by row: the pad's name, cutoff, drift (length on a chord stab), the lead's name, cutoff, grit, then the space's chorus, echo and reverb (the order of the effects chain) |
 | Press | Opens an edit on the focused item. On a patch name: turn to browse, press to load (like a program change; CCs carry over); pressing on the patch that's already playing only closes the browse. On a macro: turn to set it live (like the CC; fast turns take steps of 2, 4 or 8), press when done |
 | Hold | Goes back: cancels a browse, or puts a macro back where its edit began. Otherwise opens the menu on its System tab |
 
@@ -68,14 +68,14 @@ An edit closes after 8 s untouched.
 
 ### Menu
 
-The menu has two pages under a `SYS | CV` tab strip: the System page and the
+The menu has two pages under a `sys | cv` tab strip: the System page and the
 CV page. Both share the header rule under the tabs and the footer rule. Press
 goes in a level, and hold goes home from anywhere in the menu except an open
 cell:
 
 | Where | Turn | Press | Hold |
 |---|---|---|---|
-| The tabs | Picks the page, shown whole | On SYS: goes home. On CV: goes into its cells | Goes home |
+| The tabs | Picks the page, shown whole | On `sys`: goes home. On `cv`: goes into its cells | Goes home |
 | The CV cells | Moves the cursor | Opens the cell | Goes home |
 | An open cell | Sets the amount, then the offset | Moves to the offset, then closes and saves | Puts both values back and closes; the next hold goes home |
 
@@ -94,14 +94,14 @@ notes per part and the tempo, with the version in the footer.
 ### CV page
 
 The CV page lays out the targets as a tree under
-their part (PAD: cutoff, drift; LEAD: bright, grit; SPACE: echo, reverb,
-chorus), each with its pictogram (cutoff's is a low-pass slope), by two columns
+their part (pad: cutoff, drift; lead: cutoff, grit; space: chorus, echo,
+reverb), each with its pictogram (cutoff's is a low-pass slope), by two columns
 headed by the CV1 and CV2 jacks. Four rows fit; the page scrolls with the
 cursor, a part's header sits over the first of its rows on screen, and a bar on
 the left edge shows where it is.
 
 ![The CV tab, the focus on the tabs](screens/cv-tab.png)
-![In the CV page, the cursor on CV1 > PAD CUTOFF](screens/cv.png)
+![In the CV page, the cursor on cv1 > pad cutoff](screens/cv.png)
 ![CV page with a cell open](screens/cv-cell.png)
 
 - **A cell** draws where its route puts the target. The cell's center is the
@@ -110,7 +110,7 @@ the left edge shows where it is.
   shows where the CV puts it now; the page redraws as CV moves. An offset
   alone is a block at the offset. An empty cell is a dim dot.
 - **The cursor** is the inverse plate on a cell. Its row's word and its
-  column's jack light up, and the footer names the route (`CV1 > PAD CUTOFF`)
+  column's jack light up, and the footer names the route (`cv1 > pad cutoff`)
   with its amount and offset.
 - **An open cell** shows the route on its title strip, its amount and offset,
   and the same span drawn large, 0 V and 5 V marked.
@@ -120,24 +120,38 @@ last cells. An open cell sits in the modal box: fast turns take bigger steps.
 
 ### Home screen
 
-![Home screen: the pad's world and the lead's world](screens/home.png)
+![Home screen: the scene above, the pad, lead and space rail below](screens/home.png)
 
-Two little worlds, one per part.
+One scene on top, 46 px under the header, and a rail of three zones below it,
+70 px. Names and labels on the panel are a lowercase pixel font with ascenders
+and descenders; the header and the big values keep their capitals and digits.
 
-- **The pad's world:** dunes that scroll with the tempo (the front layer one
-  period per bar) and rise and fall with the drift, as far as CC 76 sets; a
-  moon for each held note; stars that thin out as CV closes the filter.
-- **The lead's world:** a creature that hops on every note, with echo ghosts
-  that hop after it one echo time apart (more and longer-lasting with CC 75).
-  It glows with CC 74, grows spikes with CC 77, and closes its eyes when no
-  note is held.
+- **The scene:**
+  - The pad: dunes that scroll with the tempo (the front layer one period per
+    bar) and rise and fall with the drift, as far as CC 76 sets; a moon for
+    each held note; stars that thin out as the filter closes.
+  - The lead: a creature on the front dune that hops on every note, with echo
+    ghosts that hop after it one echo time apart (more and longer-lasting with
+    CC 75). It glows with CC 74, grows spikes with CC 77, and closes its eyes
+    when no note is held.
+  - The space: a dithered haze over the sky, thicker toward the dunes and with
+    more reverb (CC 91), and a gray copy of each moon to its left, 1–3 px away
+    with more chorus (CC 93).
+- **The rail:** three rows, each a name and a slot per macro.
 
-Each world shows its patch name, big, and its macro tags: drift under the pad's
-name; bright, echo and grit under the lead's. A tag is a pictogram: a slow wave
-(drift), a sun (bright), taps dying away (echo), teeth (grit). The focus is an
-inverse plate on a name or a tag; a focused tag opens to pictogram and word. A
-thin line under each tag shows the macro's value; bright grows from a center
-tick.
+| Row | Name | Slots |
+|---|---|---|
+| Pad | The playing patch | Cutoff (CC 71), drift (CC 76; length on a chord stab) |
+| Lead | The playing patch | Cutoff (CC 74), grit (CC 77) |
+| Space | `space` (takes no focus) | Chorus (CC 93), echo (CC 75), reverb (CC 91): the order of the effects chain |
+
+A slot is a pictogram at 2x: a low-pass slope (either part's cutoff), a slow
+wave (drift), a decaying envelope (length), teeth (grit), taps dying away
+(echo), a thinning wash (reverb), two waves a little apart (chorus). The focus
+is an inverse plate on a name or a slot. While a macro has the focus, its word
+takes the place of its row's name. A meter the width of the slot, under the
+pictogram, shows the macro's value; the cutoffs and length grow from a
+center tick.
 
 ### Edit modal
 
@@ -149,17 +163,19 @@ double-framed box with a hard shadow over the dimmed, still screen, under an
 inverse title strip. The animation holds still only while it's open.
 
 - **A macro:** the strip shows the pictogram, word and CC number. Below are the
-  value, big, and a segmented meter with a ▲ at 0: at the left for drift, echo
-  and grit, in the center for bright (shown as -64..+63).
+  value, big, and a segmented meter with a ▲ at 0: at the left for drift, grit,
+  echo, reverb and chorus, in the center for the cutoffs and length (shown
+  as -64..+63).
 - **A patch browse:** the strip shows the part, its MIDI channel and the browsed
-  patch's program change (`PAD  CH1 PC3`). Below are the browsed patch, big,
-  between arrows, `NOW <patch>` for what's playing, and a block per bank
+  patch's program change (`pad  ch1 pc3`). Below are the browsed patch, big,
+  between arrows, `now <patch>` for what's playing, and a block per bank
   patch.
 
 ### Header
 
-The tempo, big, with its source: an `EXT` plate while MIDI clock drives it,
-`INT` when the board runs on its own tempo. A MIDI-in light at the right. A
+One line, 10 px: the tempo, `BPM` and its source, an `EXT` plate while MIDI
+clock drives it, `INT` when the board runs on its own tempo. A MIDI-in light
+near the right. A
 warning triangle in the top-right corner means the board is running the last
 good sketch because the pushed one wouldn't load; a successful push clears it.
 
@@ -174,6 +190,6 @@ bands move to other strips each minute. The first touch only wakes the screen.
 
 ### Encoder LED
 
-The focused part's color while the knob is in use (teal for the pad, amber for
-the lead, brighter while editing), a purple flash on a patch load, and blinking
+The focused zone's color while the knob is in use (teal for the pad, amber for
+the lead, cold blue for the space, brighter while editing), a purple flash on a patch load, and blinking
 red when CPU is over 85%. Otherwise dark.

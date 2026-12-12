@@ -3,6 +3,34 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.45 (2026-12-12)
+
+- No sound change. The lead's CC 74 reads `cutoff` on the panel, with the same
+  low-pass pictogram as the pad's: it is the lead's filter cutoff.
+- The space's macros run in the order of the effects chain, on the rail, the
+  knob's loop and the CV page: chorus, echo, reverb.
+
+## v0.44 (2026-12-12)
+
+- No sound change. The header is one line: the tempo at 1x, then `BPM` and
+  `INT` or `EXT`. Under it, the rail takes 70 px of the home screen and the
+  scene 46 px.
+- Each rail row is its name and a slot per macro: the pictogram at 2x over a
+  meter of its value. A focused macro's word replaces its row's name.
+- Names and labels are a lowercase pixel font with ascenders and descenders:
+  on the rail, the modal's title strip and the menu. The header and big values
+  keep their capitals and digits.
+
+## v0.43 (2026-12-12)
+
+- No sound change. The home screen is one scene over a rail of three zones:
+  pad, lead and space. The rail carries every live macro, so the panel now
+  reaches pad cutoff (CC 71), reverb (CC 91), chorus (CC 93) and, on a chord
+  stab, length (CC 76). Echo sits in the space's row.
+- The knob's loop runs the rail row by row: nine stops.
+- In the scene, reverb hazes the sky and chorus doubles the moons.
+- The encoder LED is cold blue while a space macro has the focus.
+
 ## v0.42 (2026-12-12)
 
 - One hold goes home from anywhere in the menu, the CV cells included (before:

@@ -1,4 +1,4 @@
-# AMYboard sketch v0.42: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
+# AMYboard sketch v0.45: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
 # locked to the sequencer's MIDI clock. Two parts, never more.
 #
 # Each voice uses two saw oscillators, one panned left and one right. Each osc
@@ -200,7 +200,7 @@ LEADS = {
 # for each input, amount x volts / CV_FULL_SCALE_V + offset. The routing belongs to the part
 # (pad, lead), stays through program changes, and is saved on the board (CV_ROUTING_FILE); it is
 # never set here: with no saved file, CV does nothing.
-CV_TARGETS = ('cutoff', 'drift', 'bright', 'grit', 'echo', 'reverb', 'chorus')   # pad: cutoff, drift (movement); lead: bright, grit; space: echo, reverb, chorus
+CV_TARGETS = ('cutoff', 'drift', 'bright', 'grit', 'chorus', 'echo', 'reverb')   # pad: cutoff, drift (movement); lead: cutoff ('bright', as saved), grit; space in chain order: chorus, echo, reverb
 CV_PCT_MAX = 100              # amounts and offsets run -100..+100 %
 CV_PCT_STEP = 5               # the panel sets them in steps of this many %
 CV_FULL_SCALE_V = 5.0         # at amount 100 %, this many volts sweep the target's full range
@@ -260,7 +260,7 @@ PANEL_MAX_FAILS = 8       # the panel switches off after this many errors in a r
 REBUILD_AFTER_MS = 1000   # ms after a failsafe before the rebuild: after the warning tones
 PANEL_REDRAW_TICKS = 4    # redraw for meters at most every this many timer calls
 TEMPO_FIT_CALLS = 4       # fit the tempo every this many timer calls (~4 a second)
-VERSION = 'V0.42'
+VERSION = 'V0.45'
 
 ZERO_VOLT_NOTE = 48
 

@@ -69,24 +69,24 @@ def test_turn_moves_the_focus_around_and_wraps():
     for _ in range(len(ui.FOCUS)):
         seen.append(p.focus)
         assert p.turn(1, state(), 0) == []
-    assert seen == ['pad', 76, 'lead', 74, 75, 77]          # top to bottom: each part, then its macros
+    assert seen == ['pad', 71, 76, 'lead', 74, 77, 93, 75, 91]   # the rail, row by row (#43)
     assert p.focus == 'pad'
     p.turn(-1, state(), 0)
-    assert p.focus == 77
+    assert p.focus == 91
 
 
-def test_the_focus_skips_mov_on_a_pad_without_drift():
+def test_on_a_chord_stab_76_stays_on_the_loop_as_length():
     p = panel()
     dub = state(pad_voice='chord')
-    p.turn(1, dub, 0)
-    assert p.focus == 'lead'
-    p.turn(-1, dub, 0)
-    assert p.focus == 'pad'
+    p.turn(2, dub, 0)
+    assert p.focus == 76
+    assert ui.macro_key(76, dub) == ui.LENGTH and ui.macro_key(76, state()) == 76
+    assert ui.WORDS[ui.LENGTH] == 'length'
 
 
 def test_browsing_a_patch_loads_only_on_press():
     p = panel()
-    p.turn(2, state(), 0)                       # LEAD
+    p.turn(ui.FOCUS.index('lead'), state(), 0)
     assert p.press(state(), 0) == []            # start browsing at the playing patch
     assert p.browse == LEADS.index('hook')
     assert p.turn(1, state(), 0) == []          # browse: nothing loads yet
@@ -104,8 +104,7 @@ def test_hold_cancels_a_browse():
 
 def test_a_macro_edit_sends_ccs_live_and_clamps():
     p = panel()
-    for _ in range(3):
-        p.turn(1, state(), 0)                    # bright (CC 74)
+    p.turn(ui.FOCUS.index(74), state(), 0)
     p.press(state(), 0)
     assert p.turn(1, state(), 0) == [('cc', 74, 65)]          # from 64, as designed
     assert p.turn(2, state(ccs={74: 126}), 0) == [('cc', 74, 127)]
@@ -139,13 +138,13 @@ def test_a_forgotten_edit_closes():
 def test_led_colours():
     p = panel()
     assert p.led(state(), 0) == (0, 40, 50)                 # pad: teal
-    p.turn(1, state(), 0)
+    p.turn(ui.FOCUS.index(76), state(), 0)
     assert p.led(state(), 0) == (0, 40, 50)                 # drift is the pad's: teal
     p.turn(1, state(), 0)
     assert p.led(state(), 0) == (60, 30, 0)                 # lead: amber
-    p.turn(2, state(), 0)
-    assert p.led(state(), 0) == (60, 30, 0)                 # echo is the lead's: amber
-    p.turn(-2, state(), 0)
+    p.turn(ui.FOCUS.index(75) - ui.FOCUS.index('lead'), state(), 0)
+    assert p.led(state(), 0) == (0, 10, 60)                 # the space's echo: cold blue
+    p.turn(ui.FOCUS.index('lead') - ui.FOCUS.index(75), state(), 0)
     assert p.led(state(cpu=0.9), 0) == (120, 0, 0)          # CPU warning
     p.press(state(), 0)
     p.turn(1, state(), 0)
@@ -158,7 +157,7 @@ def test_led_colours():
 
 def test_the_led_shows_the_part_only_while_the_knob_is_in_use():
     p = panel()
-    p.turn(2, state(), 0)
+    p.turn(ui.FOCUS.index('lead'), state(), 0)
     assert p.led(state(), ui.LED_PART_MS - 1) == (60, 30, 0)
     assert p.led(state(), ui.LED_PART_MS + 1) == (0, 0, 0)
 
@@ -273,13 +272,13 @@ def test_a_forgotten_cv_cell_closes():
 def test_the_cv_page_lists_the_sketchs_targets_and_ranges():
     assert tuple(t for t, _, _ in ui.CV_ROWS) == SK.CV_TARGETS
     assert (ui.CV_MAX_UI, ui.CV_STEP_UI) == (SK.CV_PCT_MAX, SK.CV_PCT_STEP)
-    assert {t for t, part, _ in ui.CV_ROWS if part == 'PAD'} == {'cutoff', 'drift'}
+    assert {t for t, part, _ in ui.CV_ROWS if part == 'pad'} == {'cutoff', 'drift'}
 
 
 def test_the_cv_page_groups_its_rows_pad_lead_space():
     parts = [part for _, part, _ in ui.CV_ROWS]
-    assert parts == sorted(parts, key=('PAD', 'LEAD', 'SPACE').index)
-    assert {t for t, part, _ in ui.CV_ROWS if part == 'SPACE'} == {'echo', 'reverb', 'chorus'}
+    assert parts == sorted(parts, key=('pad', 'lead', 'space').index)
+    assert {t for t, part, _ in ui.CV_ROWS if part == 'space'} == {'echo', 'reverb', 'chorus'}
 
 
 def test_the_cv_page_scrolls_with_the_cursor():
@@ -508,7 +507,7 @@ def test_pressing_on_the_playing_patch_only_closes_the_browse():
 
 def test_hold_puts_a_macro_back_where_the_edit_began():
     p = panel()
-    p.turn(4, state(), 0)                                 # echo
+    p.turn(ui.FOCUS.index(75), state(), 0)                # echo
     p.press(state(ccs={75: 20}), 10)
     p.turn(5, state(ccs={75: 20}), 20)
     assert p.hold(state(ccs={75: 40}), 30) == [('cc', 75, 20)] and not p.editing
@@ -518,7 +517,7 @@ def test_hold_puts_a_macro_back_where_the_edit_began():
 
 def test_slow_turns_step_by_one_and_a_spin_sweeps_fast():
     p = panel()
-    p.turn(4, state(), 0)
+    p.turn(ui.FOCUS.index(75), state(), 0)
     p.press(state(), 0)
     assert p.turn(1, state(ccs={75: 10}), 1000) == [('cc', 75, 11)]
     assert p.turn(1, state(ccs={75: 11}), 1500) == [('cc', 75, 12)]
@@ -530,16 +529,12 @@ def test_slow_turns_step_by_one_and_a_spin_sweeps_fast():
     assert detents <= 24
 
 
-def test_focus_on_mov_goes_back_to_pad_when_a_program_change_loads_dub():
+def test_focus_on_76_stays_when_a_program_change_loads_dub():
     p = panel()
-    p.turn(1, state(), 0)
-    p.press(state(), 0)                                   # editing drift
+    p.turn(ui.FOCUS.index(76), state(), 0)
     dub = state(pad='dub', pad_voice='chord')
-    assert p.turn(1, dub, 10) == [] and p.focus == 'pad' and not p.editing
-    p2 = panel()
-    p2.turn(1, state(), 0)
-    p2.turn(-1, dub, 10)
-    assert p2.focus == 'pad'                              # reappears on PAD, not past it
+    p.draw(FakeFrameBuffer(), dub, 10)
+    assert p.focus == 76                                  # drift's stop is length's on a stab
 
 
 def header(p, st, now=0):
@@ -588,12 +583,12 @@ def test_stars_thin_as_cv1_closes_the_pad_filter():
     def stars(fc):
         fb = FakeFrameBuffer()
         panel().draw(fb, state(pad_cutoff=fc, pad_notes=0), 0)
-        return int((fb.px[ui.PAD_TOP:ui.PAD_TOP + 17, 80:] > 0).sum())
+        return int((fb.px[ui.SCENE_TOP:ui.HAZE_BOTTOM, :90] >= ui.MID).sum())
     assert stars(150) < stars(800) < stars(6000)
 
 
 def test_a_moon_for_each_held_pad_note():
-    moons = lambda n: int((home(pad_notes=n, pad_cutoff=100.0).px[ui.PAD_TOP:ui.PAD_TOP + 14, 70:] == ui.HI).sum())
+    moons = lambda n: int((home(pad_notes=n, pad_cutoff=100.0).px[ui.SCENE_TOP:ui.SCENE_TOP + 14, 70:] == ui.HI).sum())
     assert moons(0) < moons(1) < moons(3)
 
 
@@ -655,11 +650,11 @@ def test_the_splash_stays_up_before_the_first_draw(rigged):
 def test_the_knob_loads_a_patch_like_a_program_change(rigged):
     sk, enc, disp = rigged
     sk.ccs[74] = 30
-    enc.pos = 2                                   # focus LEAD
+    enc.pos = ui.FOCUS.index('lead')              # focus LEAD
     sk.rig[0].service(0, 0)
     enc.events = [(0, 'press')]                   # browse
     sk.rig[0].service(6, 10)
-    enc.pos = 3                                   # next lead after Hook: Sirens
+    enc.pos = ui.FOCUS.index('lead') + 1          # next lead after Hook: Sirens
     sk.rig[0].service(12, 20)
     sk.amy.sent.clear()
     enc.events = [(0, 'press')]                   # load
@@ -780,7 +775,7 @@ def test_there_is_no_focus_bar_at_the_left_edge():
     for focus in ui.FOCUS:                        # the left edge looks the same wherever the focus is
         p = panel(); p.focus = focus
         fb = FakeFrameBuffer(); p.draw(fb, state(), 0)
-        edges.add(fb.px[ui.PAD_TOP:, 0:2].tobytes())
+        edges.add(fb.px[ui.SCENE_TOP:, 0:1].tobytes())
     assert len(edges) == 1
 
 
@@ -813,7 +808,7 @@ def test_cv_changes_redraw_the_info_page(rigged):
 def test_the_led_follows_the_focus(rigged):
     sk, enc, disp = rigged
     sk.rig[0].service(0, 0)
-    enc.pos = 2
+    enc.pos = ui.FOCUS.index('lead')
     sk.rig[0].service(0, 10)
     half = lambda c: tuple(int(v * sk.LED_LEVEL) for v in c)
     assert enc.lit == [half((0, 40, 50)), half((60, 30, 0))]
@@ -941,16 +936,16 @@ def info_fb(**kw):
 def test_info_page_new_rows_stay_clear_of_the_rule():
     fb = info_fb(bpm=200, pad_notes=9, lead_notes=9, stab_notes=9, cv=(5.0, 5.0), cpu=1.0)
     foot = ui.CV_FOOT_RULE
-    assert fb.px[93:foot, :].max() == 0                  # gap between TEMPO and the footer rule
+    assert fb.px[95:foot, :].max() == 0                  # gap between tempo (its descenders) and the rule
     assert fb.px[foot, :].min() > 0                      # the rule is intact
     assert fb.px[86:93, :].max() > 0 and fb.px[74:81, :].max() > 0
     assert fb.px[67:74, :].max() == 0                    # clear of the CV2 meter (64-66)
-    assert fb.px[81:86, :].max() == 0
+    assert fb.px[83:86, :].max() == 0                    # under notes' descenders
     assert fb.px[ui.CV_HEAD_RULE, 60:].min() > 0         # the header rule, right of the tabs
-    assert ui.text_width('P9 L9 S9', 1) + ui.text_width('NOTES', 1) + 4 < 128
-    assert ui.text_width('200 BPM', 1) + ui.text_width('TEMPO', 1) + 4 < 128
-    for ch in 'NOTESPLMBP0123456789 ':
-        assert ch in ui.FONT
+    assert ui.text_width('pad 9  lead 9', 1) + ui.text_width('notes', 1) + 4 < 128
+    assert ui.text_width('200 bpm ext', 1) + ui.text_width('tempo', 1) + 4 < 128
+    for ch in 'notespadlbmxi0123456789 ':
+        assert ch in ui.FONT or ch in ui.LOWER
 
 
 def test_info_page_works_with_old_state_dicts():
@@ -996,8 +991,8 @@ def region(fb, y0, y1, x0=0, x1=128):
     return fb.px[y0:y1, x0:x1]
 
 
-DUNES = (slice(44, 70), slice(0, 128))
-CREATURE = (slice(ui.LEAD_TOP + 29, 128), slice(0, 128))
+DUNES = (slice(ui.DUNES[0][4] - 4, ui.SCENE_BOTTOM + 1), slice(0, 128))
+CREATURE = (slice(ui.SCENE_BOTTOM - 24, ui.SCENE_BOTTOM + 1), slice(0, 128))
 
 
 def test_the_dunes_scroll_with_the_tempo_and_rise_with_the_drift():
@@ -1185,6 +1180,16 @@ def test_panel_state_is_one_dict_refilled(fresh):
     assert (st['echo_level'], st['echo_feedback']) == fresh.throw_echo(127)
 
 
+def test_the_panel_follows_the_space_ccs(fresh):
+    st = fresh.panel_state(0, 0)
+    assert st['reverb_level'] == fresh.reverb_level(0) and st['chorus_level'] == fresh.chorus_level(0)
+    fresh.on_midi(bytes([0xB1, 91, 127]))
+    fresh.on_midi(bytes([0xB1, 93, 64]))
+    fresh.panel_state(6, 66)
+    assert st['reverb_level'] == fresh.THROW_REVERB_LEVEL and st['chorus_level'] == fresh.chorus_level(64)
+    assert ui.THROW_REVERB_UI == fresh.THROW_REVERB_LEVEL and ui.THROW_CHORUS_UI == fresh.THROW_CHORUS_LEVEL
+
+
 def test_a_call_that_draws_nothing_swaps_no_lists(rigged):
     sk, enc, disp = rigged
     r = sk.rig[0]
@@ -1237,34 +1242,106 @@ def test_a_macro_shows_its_pictogram_at_rest_and_its_word_with_focus():
         assert [key for key, _ in ui._label_parts(cc, True)] == ['@%d' % cc, ui.WORDS[cc]]
 
 
-def test_the_tag_rows_fit_with_any_macro_focused():
-    for focus in (None,) + ui.LEAD_MACROS:
-        x = 3
-        for cc in ui.LEAD_MACROS:
-            x += ui._parts_w(ui._label_parts(cc, cc == focus), 1) + 4 + 3
-        assert x - 3 <= ui.W - 2
-    assert 3 + ui._parts_w(ui._label_parts(76, True), 1) + 4 <= ui.W - 2
+def rail_y(zone):
+    return ui.RAIL_TOP + [z for z, _ in ui.RAIL].index(zone) * ui.RAIL_ROW_H
+
+
+NAME_PLATE = 13             # px: the focus plate behind a rail row's name
 
 
 def test_the_patch_name_is_the_parts_focus_target():
-    """2026-12-10: no PAD 2 / LEAD 2 tags; the patch name is the navigation selector."""
-    for part, y in (('pad', ui.PAD_TOP + 2), ('lead', ui.LEAD_TOP + 2)):
+    """2026-12-10: no PAD 2 / LEAD 2 tags; the patch name is the navigation selector. Since
+    #43 it heads its rail row."""
+    for part in ('pad', 'lead'):
+        y = rail_y(part) + 4
         p = panel()
         p.focus = part
         fb = FakeFrameBuffer()
         p.draw(fb, state(), 0)
-        w = ui.text_width(state()[part].upper(), 2)
-        assert (fb.px[y - 1:y + 15, 2] == ui.HI).all()            # the plate's left edge
-        assert (fb.px[y - 1:y + 15, 2:2 + w + 4] == ui.BLACK).any()   # the name cut out of it
-        p.focus = 76 if part == 'pad' else 74                   # a macro of the part focused:
+        w = ui.text_width(state()[part])
+        assert (fb.px[y:y + NAME_PLATE, 1] == ui.HI).all()          # the plate's left edge
+        assert (fb.px[y:y + NAME_PLATE, 2:2 + w + 2] == ui.BLACK).any()   # the name cut out
+        p.focus = ui.PAD_MACROS[0] if part == 'pad' else ui.LEAD_MACROS[0]   # a macro of the part:
         other = FakeFrameBuffer()
         p.draw(other, state(), 0)
-        assert not (other.px[y - 1:y + 15, 2] == ui.HI).all()     # no plate on the name
+        assert not (other.px[y:y + NAME_PLATE, 1] == ui.HI).all()     # no plate on the name
+
+
+def word_drawn(fb, word, y):
+    """Whether the rail row at y shows `word` where its name goes."""
+    ref = FakeFrameBuffer()
+    ui.text(ref, word, 3, y + 6, ui.HI)
+    return (fb.px[y:y + ui.RAIL_ROW_H, :ui.RAIL_SLOTS_X] == ref.px[y:y + ui.RAIL_ROW_H, :ui.RAIL_SLOTS_X]).all()
+
+
+def test_each_zones_macros_sit_in_its_rail_row_and_name_it_while_focused():
+    """2026-12-11 (#43): a slot each, three to a row; the focused one is the inverse plate,
+    and its word takes the row's name's place."""
+    for zone, macros in ui.RAIL:
+        y = rail_y(zone)
+        for k in range(len(macros)):
+            cc = macros[k]
+            p = panel()
+            p.focus = cc
+            fb = FakeFrameBuffer()
+            p.draw(fb, state(), 0)
+            x = ui.RAIL_SLOTS_X + k * ui.RAIL_SLOT_W
+            assert (fb.px[y:y + ui.SLOT_PLATE_H, x:x + ui.RAIL_SLOT_W - 2] != ui.BLACK).mean() > 0.6, (zone, cc)
+            assert word_drawn(fb, ui.WORDS[cc], y), (zone, cc)
+    assert 75 in ui.SPACE_MACROS and 75 not in ui.LEAD_MACROS     # echo is the space's
+
+
+def test_on_a_chord_stab_the_pad_row_names_length():
     p = panel()
+    p.focus = 76
     fb = FakeFrameBuffer()
-    p.draw(fb, state(), 0)
-    tag_row = fb.px[ui.PAD_TOP + 17:ui.PAD_TOP + 28, 3:12]
-    assert tag_row.any()                                        # drift's tag starts at the left
+    st = state(pad='dub', pad_voice='chord')
+    p.draw(fb, st, 0)
+    assert word_drawn(fb, 'length', rail_y('pad'))
+
+
+def test_the_rail_fits_the_longest_names_and_words():
+    longest = max(PADS + LEADS + ['space'] + list(ui.WORDS.values()), key=ui.text_width)
+    assert 3 + ui.text_width(longest) + 2 < ui.RAIL_SLOTS_X
+    assert ui.RAIL_SLOTS_X + 3 * ui.RAIL_SLOT_W <= ui.W
+    for cc in ui.WORDS:
+        assert 2 * len(ui._label_parts(cc, False)[0][1][0]) <= ui.RAIL_SLOT_W - 2
+    assert ui.RAIL_TOP + len(ui.RAIL) * ui.RAIL_ROW_H <= ui.H
+    assert ui.SLOT_METER_Y < ui.RAIL_ROW_H - 1
+
+
+def test_a_slots_meter_shows_its_value():
+    """Unipolar from the left; bipolar (cutoff, bright, drift, length) from a center tick."""
+    def meter(cc, value):
+        fb = FakeFrameBuffer()
+        st = state()
+        st['ccs'][cc] = value
+        ui.draw_rail(fb, st, {'focus': None})
+        zone = ui.PART_OF[cc]
+        k = dict(ui.RAIL)[zone].index(cc)
+        x = ui.RAIL_SLOTS_X + k * ui.RAIL_SLOT_W
+        return fb.px[rail_y(zone) + ui.SLOT_METER_Y, x:x + ui.RAIL_SLOT_W - 2]
+    lit = lambda row: int((row == ui.HI).sum())
+    assert lit(meter(91, 127)) > lit(meter(91, 40)) > lit(meter(91, 0))
+    assert lit(meter(91, 0)) == 0
+    assert lit(meter(71, 64)) <= 1 < lit(meter(71, 0))
+    assert lit(meter(71, 127)) > 1
+
+
+def test_the_scene_sits_above_the_rail():
+    assert ui.SCENE_BOTTOM < ui.RAIL_TOP - 1
+    assert max(top + h for _, _, _, _, top, h, _ in ui.DUNES) <= ui.SCENE_BOTTOM + 1
+    assert ui.SCENE_BOTTOM + 1 - ui.SCENE_TOP == 46 and ui.H - ui.RAIL_TOP == 70   # 2026-12-11
+
+
+def test_reverb_hazes_the_sky_and_chorus_doubles_the_moons():
+    sky = (slice(ui.HAZE_TOP, ui.HAZE_BOTTOM), slice(0, 80))
+    dim = lambda fb: int((fb.px[sky] == ui.RULE).sum())
+    assert dim(home(reverb_level=0.0)) < dim(home(reverb_level=0.35)) < dim(home(reverb_level=0.8))
+    moons = (slice(ui.SCENE_TOP, ui.SCENE_TOP + 14), slice(70, 128))
+    plain = home(pad_notes=3, chorus_level=0.0).px[moons]
+    assert (home(pad_notes=3, chorus_level=1.0).px[moons] != plain).any()
+    assert (home(chorus_level=1.0).px[CREATURE] == home(chorus_level=0.0).px[CREATURE]).all()   # moons only
 
 
 @pytest.mark.parametrize('cc', (74, 75, 76, 77))
@@ -1375,7 +1452,7 @@ def test_the_browse_strip_shows_channel_and_program_change():
     for part, bank in (('pad', SK.PAD_BANK), ('lead', SK.LEAD_BANK)):
         for i, name in enumerate(bank):
             channel, program = ui.MIDI_CHANNEL[part], i + SK.FIRST_PROGRAM
-            assert ui.slot_tag(part, i) == 'CH%d PC%d' % (channel, program)
+            assert ui.slot_tag(part, i) == 'ch%d pc%d' % (channel, program)
             assert SK.program_change(channel, program, {'pad': 'glow', 'lead': 'saw'})[0][part] == name
 
 
@@ -1408,14 +1485,17 @@ def test_the_modals_backdrop_is_made_once_per_edit(sprites):
     assert not p.backdrop                                           # a closed edit forgets it
 
 
-def test_a_focused_macro_is_a_plate_tall_enough_for_its_descenders():
+def test_a_focused_rail_name_is_a_plate_tall_enough_for_its_descenders():
     p = panel()
-    p.focus = 77
+    p.focus = 'lead'
     fb = FakeFrameBuffer()
-    p.draw(fb, state(), 0)
-    y = ui.LEAD_TOP + 18
-    rows = [r for r in range(y - 1, y + ui.MACRO_PLATE_H + 1) if (fb.px[r] == ui.HI).sum() > 15]
-    assert rows == list(range(y, y + ui.MACRO_PLATE_H))
+    p.draw(fb, state(lead='sirens'), 0)
+    y = rail_y('lead') + 4
+    assert (fb.px[y:y + NAME_PLATE, 1] == ui.HI).all()
+    ref = FakeFrameBuffer()
+    ui.text(ref, 'sirens', 3, y + 2, ui.HI)
+    ink = [r for r in range(ui.H) if ref.px[r].any()]
+    assert y < ink[0] and ink[-1] < y + NAME_PLATE
 
 
 def test_the_fallback_shows_an_icon_in_the_top_corner():
@@ -1460,3 +1540,13 @@ def test_both_menu_pages_share_the_header_and_footer_rules():
         fb = FakeFrameBuffer(); p.draw(fb, state(), 0)
         assert fb.px[ui.CV_HEAD_RULE, 60:70].min() == ui.RULE, p.page
         assert fb.px[ui.CV_FOOT_RULE, :].min() == ui.RULE, p.page
+
+
+def test_both_parts_cutoffs_read_cutoff_and_the_space_runs_in_chain_order():
+    """2026-12-11 (#43): CC 71 and CC 74 are each part's filter cutoff, named and drawn alike;
+    the space's macros sit in AMY's effects order, chorus, echo, reverb."""
+    assert ui.WORDS[71] == ui.WORDS[74] == 'cutoff'
+    assert ui.ICONS[71] == ui.ICONS[74]
+    assert ui.SPACE_MACROS == (93, 75, 91)
+    assert [t for t, part, _ in ui.CV_ROWS if part == 'space'] == ['chorus', 'echo', 'reverb']
+    assert dict((t, w) for t, _, w in ui.CV_ROWS)['bright'] == 'cutoff'
