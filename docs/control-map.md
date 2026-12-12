@@ -68,14 +68,14 @@ An edit closes after 8 s untouched.
 
 ### Menu
 
-The menu has two pages under a `SYS | CV` tab strip: the System page and the
+The menu has two pages under a `sys | cv` tab strip: the System page and the
 CV page. Both share the header rule under the tabs and the footer rule. Press
 goes in a level, and hold goes home from anywhere in the menu except an open
 cell:
 
 | Where | Turn | Press | Hold |
 |---|---|---|---|
-| The tabs | Picks the page, shown whole | On SYS: goes home. On CV: goes into its cells | Goes home |
+| The tabs | Picks the page, shown whole | On `sys`: goes home. On `cv`: goes into its cells | Goes home |
 | The CV cells | Moves the cursor | Opens the cell | Goes home |
 | An open cell | Sets the amount, then the offset | Moves to the offset, then closes and saves | Puts both values back and closes; the next hold goes home |
 
@@ -94,14 +94,14 @@ notes per part and the tempo, with the version in the footer.
 ### CV page
 
 The CV page lays out the targets as a tree under
-their part (PAD: cutoff, drift; LEAD: bright, grit; SPACE: echo, reverb,
+their part (pad: cutoff, drift; lead: bright, grit; space: echo, reverb,
 chorus), each with its pictogram (cutoff's is a low-pass slope), by two columns
 headed by the CV1 and CV2 jacks. Four rows fit; the page scrolls with the
 cursor, a part's header sits over the first of its rows on screen, and a bar on
 the left edge shows where it is.
 
 ![The CV tab, the focus on the tabs](screens/cv-tab.png)
-![In the CV page, the cursor on CV1 > PAD CUTOFF](screens/cv.png)
+![In the CV page, the cursor on cv1 > pad cutoff](screens/cv.png)
 ![CV page with a cell open](screens/cv-cell.png)
 
 - **A cell** draws where its route puts the target. The cell's center is the
@@ -110,7 +110,7 @@ the left edge shows where it is.
   shows where the CV puts it now; the page redraws as CV moves. An offset
   alone is a block at the offset. An empty cell is a dim dot.
 - **The cursor** is the inverse plate on a cell. Its row's word and its
-  column's jack light up, and the footer names the route (`CV1 > PAD CUTOFF`)
+  column's jack light up, and the footer names the route (`cv1 > pad cutoff`)
   with its amount and offset.
 - **An open cell** shows the route on its title strip, its amount and offset,
   and the same span drawn large, 0 V and 5 V marked.
@@ -122,7 +122,9 @@ last cells. An open cell sits in the modal box: fast turns take bigger steps.
 
 ![Home screen: the scene above, the pad, lead and space rail below](screens/home.png)
 
-One scene on top and a rail of three zones below it.
+One scene on top, 46 px under the header, and a rail of three zones below it,
+70 px. Names and labels on the panel are a lowercase pixel font with ascenders
+and descenders; the header and the big values keep their capitals and digits.
 
 - **The scene:**
   - The pad: dunes that scroll with the tempo (the front layer one period per
@@ -135,20 +137,21 @@ One scene on top and a rail of three zones below it.
   - The space: a dithered haze over the sky, thicker toward the dunes and with
     more reverb (CC 91), and a gray copy of each moon to its left, 1–3 px away
     with more chorus (CC 93).
-- **The rail:** three rows, each a name and its macro tags.
+- **The rail:** three rows, each a name and a slot per macro.
 
-| Row | Name | Tags |
+| Row | Name | Slots |
 |---|---|---|
 | Pad | The playing patch | Cutoff (CC 71), drift (CC 76; length on a chord stab) |
 | Lead | The playing patch | Bright (CC 74), grit (CC 77) |
-| Space | `SPACE` (takes no focus) | Echo (CC 75), reverb (CC 91), chorus (CC 93) |
+| Space | `space` (takes no focus) | Echo (CC 75), reverb (CC 91), chorus (CC 93) |
 
-A tag is a pictogram: a low-pass slope (cutoff), a slow wave (drift), a
+A slot is a pictogram at 2x: a low-pass slope (cutoff), a slow wave (drift), a
 decaying envelope (length), a sun (bright), teeth (grit), taps dying away
 (echo), a thinning wash (reverb), two waves a little apart (chorus). The focus
-is an inverse plate on a name or a tag; a focused tag opens to pictogram and
-word. A thin line under each tag shows the macro's value; cutoff, bright and
-length grow from a center tick.
+is an inverse plate on a name or a slot. While a macro has the focus, its word
+takes the place of its row's name. A meter the width of the slot, under the
+pictogram, shows the macro's value; cutoff, bright and length grow from a
+center tick.
 
 ### Edit modal
 
@@ -164,14 +167,15 @@ inverse title strip. The animation holds still only while it's open.
   echo, reverb and chorus, in the center for cutoff, bright and length (shown
   as -64..+63).
 - **A patch browse:** the strip shows the part, its MIDI channel and the browsed
-  patch's program change (`PAD  CH1 PC3`). Below are the browsed patch, big,
-  between arrows, `NOW <patch>` for what's playing, and a block per bank
+  patch's program change (`pad  ch1 pc3`). Below are the browsed patch, big,
+  between arrows, `now <patch>` for what's playing, and a block per bank
   patch.
 
 ### Header
 
-The tempo, big, with its source: an `EXT` plate while MIDI clock drives it,
-`INT` when the board runs on its own tempo. A MIDI-in light at the right. A
+One line, 10 px: the tempo, `BPM` and its source, an `EXT` plate while MIDI
+clock drives it, `INT` when the board runs on its own tempo. A MIDI-in light
+near the right. A
 warning triangle in the top-right corner means the board is running the last
 good sketch because the pushed one wouldn't load; a successful push clears it.
 

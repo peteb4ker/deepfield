@@ -104,12 +104,32 @@ FONT = {
 
 # ---- Drawing primitives ----
 
+# Two fonts share one baseline (2026-12-11, #43): FONT, 5x7 capitals, digits and signs, and
+# LOWER (below), a proportional lowercase with ascenders and descenders, for names and labels.
+# A string may mix them ('cc71', '2.50v'). A space is SPACE_W columns.
+SPACE_W = 3
+
+
+def char_w(ch):
+    """A character's width in columns at 1x (its gap after it not counted)."""
+    rows = LOWER.get(ch)
+    if rows is not None:
+        return len(rows[0])
+    return SPACE_W if ch == ' ' else 5
+
+
 def text_width(s, scale=1):
-    return len(s) * 6 * scale - scale if s else 0
+    w = 0
+    for ch in s:
+        w += char_w(ch) + 1
+    return (w - 1) * scale if s else 0
 
 
 def _glyph_bits(ch):
-    """A glyph as a 7-row x 5-column grid of 0/1."""
+    """A glyph as a grid of 0/1: 7 rows x 5 columns from FONT, 9 rows from LOWER."""
+    rows = LOWER.get(ch)
+    if rows is not None:
+        return [[1 if c == '#' else 0 for c in row] for row in rows]
     cols = FONT.get(ch, FONT[' '])
     return [[(cols[c] >> r) & 1 for c in range(5)] for r in range(7)]
 
@@ -180,14 +200,15 @@ def _style(col, scale, shadow):
 
 def _new_sprite(s, col, scale, shadow):
     """A sprite with `s` drawn in its top-left corner, blitted with key `0 if col else INK_KEY`."""
-    spr = MAKE_SPRITE(text_width(s, scale) + 2, 7 * scale + 2)
+    spr = MAKE_SPRITE(text_width(s, scale) + 2, 9 * scale + 2)
     spr.fill(0 if col else INK_KEY)
-    _draw_text(spr, s.upper(), 0, 0, col, scale, shadow)
+    _draw_text(spr, s, 0, 0, col, scale, shadow)
     return spr
 
 
 def text(fb, s, x, y, col, scale=1, shadow=-1):
-    """Draw `s` (upper-cased): the 5x7 font at 1x, smoothed at 2x, blocky above that.
+    """Draw `s` (capitals and digits from FONT, lowercase from LOWER): 1x, smoothed at 2x,
+    blocky above that.
 
     `shadow` >= 0 adds a drop shadow in that gray."""
     if MAKE_SPRITE is not None and (col or shadow < 0) and hasattr(fb, 'blit'):
@@ -201,7 +222,7 @@ def text(fb, s, x, y, col, scale=1, shadow=-1):
             return
         _glyph_text(fb, s, x, y, col, scale, shadow, cache)
         return
-    _draw_text(fb, s.upper(), x, y, col, scale, shadow)
+    _draw_text(fb, s, x, y, col, scale, shadow)
 
 
 def _glyph_text(fb, s, x, y, col, scale, shadow, cache):
@@ -212,13 +233,13 @@ def _glyph_text(fb, s, x, y, col, scale, shadow, cache):
             spr = cache.get(ch)
             if spr is None:
                 if _made[0] >= GLYPH_CACHE_SIZE:
-                    _draw_text(fb, ch.upper(), x, y, col, scale, shadow)
-                    x += 6 * scale
+                    _draw_text(fb, ch, x, y, col, scale, shadow)
+                    x += (char_w(ch) + 1) * scale
                     continue
                 spr = cache[ch] = _new_sprite(ch, col, scale, shadow)
                 _made[0] += 1
             fb.blit(spr, x, y, key)
-        x += 6 * scale
+        x += (char_w(ch) + 1) * scale
 
 
 def digit_count(v):
@@ -253,6 +274,13 @@ def _draw_text(fb, s, x, y, col, scale, shadow):
         if scale == 2:
             for gx, gy, full in _smooth_glyph(ch):
                 fb.pixel(x + gx, y + gy, col if full else soft)
+        elif ch in LOWER:
+            rows = LOWER[ch]
+            for r in range(9):
+                row = rows[r]
+                for c in range(len(row)):
+                    if row[c] == '#':
+                        fb.fill_rect(x + c * scale, y + r * scale, scale, scale, col)
         else:
             cols = FONT.get(ch, FONT[' '])
             for cx in range(5):
@@ -266,7 +294,7 @@ def _draw_text(fb, s, x, y, col, scale, shadow):
                             fb.fill_rect(x + cx * scale, y + row * scale, scale, scale, col)
                     bits >>= 1
                     row += 1
-        x += 6 * scale
+        x += (char_w(ch) + 1) * scale
 
 
 def text_right(fb, s, right, y, col, scale=1):
@@ -318,14 +346,14 @@ LED_SPACE_EDIT = (LED_SPACE[0] * LED_EDIT, LED_SPACE[1] * LED_EDIT, LED_SPACE[2]
 # The CV page: the sketch's CV_TARGETS, each a row, by CV1 and CV2; a cell holds an amount and
 # an offset, -CV_MAX_UI..+CV_MAX_UI % in steps of CV_STEP_UI (the sketch's CV_PCT_MAX, CV_PCT_STEP).
 # The rows are grouped by part; CV_VISIBLE of them fit, and the page scrolls with the cursor.
-CV_ROWS = (('cutoff', 'PAD', 'CUTOFF'), ('drift', 'PAD', 'DRIFT'), ('bright', 'LEAD', 'BRIGHT'),
-           ('grit', 'LEAD', 'GRIT'), ('echo', 'SPACE', 'ECHO'), ('reverb', 'SPACE', 'REVERB'),
-           ('chorus', 'SPACE', 'CHORUS'))
+CV_ROWS = (('cutoff', 'pad', 'cutoff'), ('drift', 'pad', 'drift'), ('bright', 'lead', 'bright'),
+           ('grit', 'lead', 'grit'), ('echo', 'space', 'echo'), ('reverb', 'space', 'reverb'),
+           ('chorus', 'space', 'chorus'))
 CV_VISIBLE = 4                 # rows on screen at once: they fit under three part headers
 CV_CELLS = 2 * len(CV_ROWS)    # row-major: a row's CV1 cell, then its CV2 cell
 CV_MAX_UI = 100
 CV_STEP_UI = 5
-CV_FIELDS = ('AMOUNT', 'OFFSET')
+CV_FIELDS = ('amount', 'offset')
 _NO_ROUTE = (0, 0, 0, 0)
 
 
@@ -582,9 +610,9 @@ class Panel:
                 zone = CV_ROWS[self.cv_cell // 2][1]
             else:
                 zone = PART_OF[self.focus]
-            if zone == 'pad' or zone == 'PAD':
+            if zone == 'pad':
                 return LED_PAD_EDIT if self.editing else LED_PAD
-            if zone == 'space' or zone == 'SPACE':
+            if zone == 'space':
                 return LED_SPACE_EDIT if self.editing else LED_SPACE
             return LED_LEAD_EDIT if self.editing else LED_LEAD
         return LED_OFF            # idle: dark (a beat pulse wasn't useful)
@@ -717,20 +745,25 @@ def plate(fb, label, x, y):
     return w
 
 
+HEADER_RULE = 10           # px: the rule under the header's one line
+
+
 def draw_header(fb, state, now):
-    """The tempo, big, and where it comes from (an EXT plate while MIDI clock drives the
-    board, INT when it runs on its own) and the MIDI-in light. No CPU: it was a distraction
-    there, and its changes cost redraws (2026-12-10); it's on the System page."""
-    x = 2 + number(fb, state.get('bpm', 124), 2, 2, HI, 2) + 4
-    text(fb, 'BPM', x, 1, MID)
+    """One line (2026-12-11, #43): the tempo, BPM, and where it comes from (an EXT plate
+    while MIDI clock drives the board, INT when it runs on its own), and the MIDI-in light.
+    No CPU: it was a distraction there, and its changes cost redraws (2026-12-10); it's on
+    the System page."""
+    x = 2 + number(fb, state.get('bpm', 124), 2, 2, HI) + 4
+    text(fb, 'BPM', x, 2, MID)
+    x += text_width('BPM') + 5
     if state.get('clock') == 'ext':
-        plate(fb, 'EXT', x - 2, 8)
+        plate(fb, 'EXT', x - 2, 1)
     else:
-        text(fb, 'INT', x, 9, SOFT)
-    fb.fill_rect(W - 5, 12, 3, 3, HI if state.get('midi_flash') else RULE)
+        text(fb, 'INT', x, 2, SOFT)
+    fb.fill_rect(W - 17, 4, 3, 3, HI if state.get('midi_flash') else RULE)   # left of the fallback icon
     if state.get('fallback'):
         fallback_icon(fb, W - 7, 1)
-    fb.hline(0, 17, W, RULE)
+    fb.hline(0, HEADER_RULE, W, RULE)
 
 
 FALLBACK_ICON_W, FALLBACK_ICON_H = 9, 8   # px: the warning triangle
@@ -745,26 +778,6 @@ def fallback_icon(fb, cx, y):
         fb.hline(cx - half, y + r, 2 * half + 1, HI)
     fb.vline(cx, y + 2, 3, BLACK)
     fb.pixel(cx, y + 6, BLACK)
-
-
-def macro_tag(fb, cc, x, y, state, look):
-    """A macro's tag (its pictogram; focused, a plate with pictogram and word) with its
-    value as a thin line underneath; bipolar macros grow from a center tick (their 0).
-    Returns the x after it."""
-    value = macro_value(state, cc)
-    key = macro_key(cc, state)
-    w = label_tag(fb, key, x, y, look['focus'] == cc)
-    line = y + MACRO_PLATE_H + 1
-    fb.hline(x, line, w, RULE)
-    pos = x + (value * (w - 1) + 63) // 127
-    if cc in BIPOLAR or key == LENGTH:
-        mid = x + w // 2
-        lo, hi = (mid, pos) if pos >= mid else (pos, mid)
-        fb.hline(lo, line, hi - lo + 1, HI if cc in state['ccs'] else MID)
-        fb.pixel(mid, line + 1, SOFT)
-    elif value > 0:
-        fb.hline(x, line, pos - x + 1, HI if cc in state['ccs'] else MID)
-    return x + w + 3
 
 
 # An edit's modal box (2026-12-10): it should be evident that a value is set in a modal
@@ -805,10 +818,10 @@ def modal(fb, cc, state):
     bipolar = cc in BIPOLAR or label == LENGTH
     for key, bits in _label_parts(label, False):
         bitmap(fb, key, bits, x + 6, y + 5, BLACK)
-    text(fb, WORDS_CAPS[label], x + 19, y + 5, BLACK)
+    text(fb, WORDS[label], x + 19, y + 5, BLACK)
     tag = _cc_tags.get(cc)
     if tag is None:
-        tag = _cc_tags[cc] = 'CC%d' % cc
+        tag = _cc_tags[cc] = 'cc%d' % cc
     text_right(fb, tag, x + w - 6, y + 5, BLACK)
     value = macro_value(state, cc)
     shown = value - 64 if bipolar else value
@@ -834,10 +847,10 @@ def modal(fb, cc, state):
 
 
 def slot_tag(part, i):
-    """'CH1 PC3': the part's MIDI channel and the program change that loads bank patch i."""
+    """'ch1 pc3': the part's MIDI channel and the program change that loads bank patch i."""
     tag = _slots.get((part, i))
     if tag is None:
-        tag = _slots[(part, i)] = 'CH%d PC%d' % (MIDI_CHANNEL[part], i + FIRST_PROGRAM_UI)
+        tag = _slots[(part, i)] = 'ch%d pc%d' % (MIDI_CHANNEL[part], i + FIRST_PROGRAM_UI)
     return tag
 
 
@@ -846,17 +859,17 @@ def modal_patch(fb, part, name, playing, bank):
     change on the title strip (2026-12-10), the patch big between arrows, what's still playing, and a block per bank
     patch (the browsed one bright, the playing one gray)."""
     x, y, w, h = modal_box(fb)
-    text(fb, 'PAD' if part == 'pad' else 'LEAD', x + 6, y + 5, BLACK)
+    text(fb, part, x + 6, y + 5, BLACK)
     n = len(bank)
     i = bank.index(name) + 1
     text_right(fb, slot_tag(part, i - 1), x + w - 6, y + 5, BLACK)
     text(fb, '<', x + 5, y + 27, SOFT, 2)
     text(fb, '>', x + w - 16, y + 27, SOFT, 2)
     text_center(fb, name, x + w // 2, y + 26, HI, 2, shadow=RULE)
-    # text_center(fb, 'NOW ' + playing, ...), drawn in two parts: no string to build
-    nx = x + w // 2 - ((4 + len(playing)) * 6 - 1) // 2
-    text(fb, 'NOW', nx, y + 46, MID)
-    text(fb, playing, nx + 24, y + 46, MID)
+    # text_center(fb, 'now ' + playing, ...), drawn in two parts: no string to build
+    nx = x + w // 2 - (text_width('now') + SPACE_W + 2 + text_width(playing)) // 2
+    text(fb, 'now', nx, y + 46, MID)
+    text(fb, playing, nx + text_width('now') + SPACE_W + 2, y + 46, MID)
     bx = x + (w - n * (MODAL_BLOCK_W + 3) + 3) // 2
     for k in range(n):
         p = bank[k]
@@ -870,8 +883,6 @@ def modal_patch(fb, part, name, playing, bank):
 # (warmed at boot) and blitted: a tag costs one or two blits, like a text tag.
 WORDS = {71: 'cutoff', 76: 'drift', LENGTH: 'length', 74: 'bright', 77: 'grit', 75: 'echo',
          91: 'reverb', 93: 'chorus'}
-WORDS_CAPS = {k: w.upper() for k, w in WORDS.items()}   # the modal's title strip
-MACRO_PLATE_H = 11         # px: a macro's plate (the words' descenders need 2 px more than text)
 
 # Lowercase, proportional: 9 rows (0-1 ascender, 2-6 x-height, 7-8 descender), 1 px apart.
 LOWER = {
@@ -891,6 +902,16 @@ LOWER = {
     's': ('....', '....', '.###', '#...', '.##.', '...#', '###.', '....', '....'),
     'u': ('....', '....', '#..#', '#..#', '#..#', '#..#', '.###', '....', '....'),
     'v': ('.....', '.....', '#...#', '#...#', '.#.#.', '.#.#.', '..#..', '.....', '.....'),
+    'a': ('....', '....', '.##.', '...#', '.###', '#..#', '.###', '....', '....'),
+    'k': ('#...', '#...', '#..#', '#.#.', '##..', '#.#.', '#..#', '....', '....'),
+    'm': ('.....', '.....', '##.#.', '#.#.#', '#.#.#', '#.#.#', '#.#.#', '.....', '.....'),
+    'p': ('....', '....', '###.', '#..#', '#..#', '#..#', '###.', '#...', '#...'),
+    'w': ('.....', '.....', '#...#', '#...#', '#.#.#', '#.#.#', '.#.#.', '.....', '.....'),
+    'y': ('....', '....', '#..#', '#..#', '#..#', '#..#', '.###', '...#', '###.'),
+    'x': ('.....', '.....', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '.....', '.....'),
+    'z': ('....', '....', '####', '...#', '..#.', '.#..', '####', '....', '....'),
+    'j': ('..#', '...', '..#', '..#', '..#', '..#', '..#', '..#', '##.'),
+    'q': ('....', '....', '.###', '#..#', '#..#', '#..#', '.###', '...#', '...#'),
 }
 
 # Pictograms, 9 x 7 (the text's cap height).
@@ -1031,42 +1052,49 @@ def _parts_w(parts, scale):
     return w - 2 * scale
 
 
-def label_tag(fb, cc, x, y, focused):
-    """A macro's tag: its pictogram, soft; focused, an inverse plate with pictogram and
-    word. Returns its width."""
-    parts = _label_parts(cc, focused)
-    w = _parts_w(parts, 1) + 4
-    col = SOFT
-    if focused:
-        fb.fill_rect(x, y, w, MACRO_PLATE_H, HI)
-        col = BLACK
-    px = x + 2
-    for key, bits in parts:
-        bitmap(fb, key, bits, px, y + 1, col)
-        px += len(bits[0]) + 2
-    return w
-
-
 def label_warm_jobs():
-    """A job per label sprite: each pictogram soft (at rest) and dark (the modal's title
-    strip), and pictogram and word on a plate (focused)."""
+    """A job per pictogram sprite: dark at 1x (the modal's title strip), and at 2x at rest
+    and on a focused slot's plate (the rail)."""
     jobs = []
     for cc in WORDS:
-        for focused, col, scale in ((False, SOFT, 1), (False, BLACK, 1), (True, BLACK, 1)):
-            for key, bits in _label_parts(cc, focused):
-                jobs.append((WARM_LABEL, key, bits, col, scale))
+        key, bits = _label_parts(cc, False)[0]
+        for col, scale in ((BLACK, 1), (SOFT, 2), (BLACK, 2)):
+            jobs.append((WARM_LABEL, key, bits, col, scale))
     return jobs
 
 
-def rail_name(fb, part, y, name, look):
-    """A rail row's name: the part's patch, its focus target (on the inverse plate when
-    focused, bright while one of its macros is), or the space's label, which takes no focus."""
-    focus = look['focus']
-    if focus == part:
-        fb.fill_rect(1, y, text_width(name) + 4, MACRO_PLATE_H, HI)
-        text(fb, name, 3, y + 2, BLACK)
+def rail_name(fb, y, name, focused, col):
+    """A rail row's name: the part's patch (its focus target, on the inverse plate when
+    focused), the space's label, or the focused macro's word."""
+    if focused:
+        fb.fill_rect(1, y + 4, text_width(name) + 4, 13, HI)
+        text(fb, name, 3, y + 6, BLACK)
     else:
-        text(fb, name, 3, y + 2, HI if PART_OF.get(focus) == part else SOFT)
+        text(fb, name, 3, y + 6, col)
+
+
+def macro_slot(fb, cc, x, y, state, focused):
+    """A macro in its rail slot: its pictogram at 2x (on the inverse plate when focused) and
+    its value as a meter under it; bipolar macros grow from a center tick (their 0)."""
+    w = RAIL_SLOT_W - 2
+    key, bits = _label_parts(macro_key(cc, state), False)[0]
+    col = SOFT
+    if focused:
+        fb.fill_rect(x, y, w, SLOT_PLATE_H, HI)
+        col = BLACK
+    bitmap(fb, key, bits, x + (w - 2 * len(bits[0])) // 2, y + 2, col, 2)
+    value = macro_value(state, cc)
+    line = y + SLOT_METER_Y
+    fb.hline(x, line, w, RULE)
+    ink = HI if cc in state['ccs'] else MID
+    pos = x + (value * (w - 1) + 63) // 127
+    if cc in BIPOLAR or key == '@%d' % LENGTH:
+        mid = x + w // 2
+        lo, hi = (mid, pos) if pos >= mid else (pos, mid)
+        fb.hline(lo, line, hi - lo + 1, ink)
+        fb.pixel(mid, line + 1, SOFT)
+    elif value > 0:
+        fb.hline(x, line, pos - x + 1, ink)
 
 
 # ---- The home screen (#43): one scene on top, a rail of three zones below ----
@@ -1074,20 +1102,24 @@ def rail_name(fb, part, y, name, look):
 # with its echo ghosts, and the space's haze (reverb) and doubled moons (chorus) (2026-12-11).
 # The rail: PAD, LEAD and SPACE rows, each its name and its macros' tags.
 
-SCENE_TOP, SCENE_BOTTOM = 18, 83   # the scene, y (SCENE_BOTTOM: the creature's ground)
-RAIL_TOP = 86                      # the rail's first row, y (a rule just above)
-RAIL_ROW_H = 14                    # px: a rail row (a tag's plate and its value line)
-RAIL_TAGS_X = 42                   # where a row's tags start, clear of the longest name
+# The split (2026-12-11, #43): the scene 46 px, the rail 70 px, under a one-line header.
+SCENE_TOP, SCENE_BOTTOM = HEADER_RULE + 1, 56   # the scene, y (SCENE_BOTTOM: the creature's ground)
+RAIL_TOP = 58                      # the rail's first row, y (a rule just above)
+RAIL_ROW_H = 23                    # px: a rail row (a 2x pictogram, its plate and its meter)
+RAIL_SLOTS_X = 44                  # where a row's macro slots start, clear of the longest word
+RAIL_SLOT_W = (W - 1 - RAIL_SLOTS_X) // 3   # px: a macro's slot, three to a row
+SLOT_PLATE_H = 18                  # px: a focused slot's plate
+SLOT_METER_Y = 19                  # px below a row's top: the slot's value meter
 FRAMES_PER_BAR = 8                 # the dunes move this many times a bar
 DRIFT_BARS_UI = 8                  # bars per drift cycle (the sketch's DRIFT_BARS): drift_phase covers these
-DUNES = ((64, 2, MID, 4, 63, 10, False),    # (period px, height px, gray, bars per period,
-         (48, 3, SOFT, 2, 68, 10, False),   #  top y, strip height, dithered fill below)
-         (32, 3, HI, 1, 73, 11, True))
+DUNES = ((64, 2, MID, 4, 36, 10, False),    # (period px, height px, gray, bars per period,
+         (48, 3, SOFT, 2, 41, 10, False),   #  top y, strip height, dithered fill below)
+         (32, 3, HI, 1, 46, 11, True))
 DRIFT_RISE = 3                     # px the dunes rise and fall at full drift
 STAR_MAX = 24                      # stars with the pad filter wide open
 MOONS = 6                          # moons drawn at most (one per held pad note)
 _SIN = [math.sin(2 * math.pi * i / 64) for i in range(64)]
-_STARS = tuple(((i * 37 + 11) % 124 + 2, SCENE_TOP + 2 + (i * 23 + 5) % 36) for i in range(STAR_MAX))
+_STARS = tuple(((i * 37 + 11) % 124 + 2, SCENE_TOP + 2 + (i * 23 + 5) % 22) for i in range(STAR_MAX))
 _LOG2 = math.log(2)
 _dunes = {}                        # layer index -> its sprite
 _rise = [None, 0]                  # pad_drift_oct, and the dunes' rise in px it gives
@@ -1175,7 +1207,7 @@ HAZE_STEPS = 4                     # haze densities: reverb 0 shows none, THROW_
 THROW_REVERB_UI = 0.8              # reverb level at CC 91 = 127 (the sketch's THROW_REVERB_LEVEL)
 THROW_CHORUS_UI = 1.0              # chorus level at CC 93 = 127 (the sketch's THROW_CHORUS_LEVEL)
 CHORUS_SHIFT_MAX = 3               # px the chorus's copy sits aside at a full chorus
-HAZE_TOP, HAZE_BOTTOM = SCENE_TOP + 1, 66   # the sky the haze fills, y
+HAZE_TOP, HAZE_BOTTOM = SCENE_TOP + 1, 44   # the sky the haze fills, y
 _BAYER = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)   # 4x4 ordered dither
 HAZE_WARM_STEPS = 2                # the haze the warm-up makes: the space as built (reverb 0.35)
 _haze = [None, -1]                 # the haze sprite, and the density it holds
@@ -1397,21 +1429,27 @@ RAIL = (('pad', PAD_MACROS), ('lead', LEAD_MACROS), ('space', SPACE_MACROS))
 
 
 def draw_rail(fb, state, look):
-    """PAD, LEAD and SPACE rows: each its name (a part's playing patch) and its macros' tags."""
-    fb.fill_rect(0, RAIL_TOP - 2, W, H - RAIL_TOP + 2, BLACK)
-    fb.hline(0, RAIL_TOP - 2, W, RULE)
+    """Pad, lead and space rows: each its name (a part's playing patch, or space) and its
+    macros' slots. While one of a row's macros has the focus, its word takes the name's
+    place (2026-12-11, #43)."""
+    focus = look['focus']
+    fb.fill_rect(0, RAIL_TOP - 1, W, H - RAIL_TOP + 1, BLACK)
+    fb.hline(0, RAIL_TOP - 1, W, RULE)
     for i in range(len(RAIL)):
         zone, macros = RAIL[i]
         y = RAIL_TOP + i * RAIL_ROW_H
-        rail_name(fb, zone, y, state[zone] if zone != 'space' else 'SPACE', look)
-        x = RAIL_TAGS_X
-        for cc in macros:
-            x = macro_tag(fb, cc, x, y, state, look)
+        if focus in macros:
+            rail_name(fb, y, WORDS[macro_key(focus, state)], False, HI)
+        else:
+            rail_name(fb, y, state[zone] if zone != 'space' else 'space', focus == zone, SOFT)
+        for k in range(len(macros)):
+            cc = macros[k]
+            macro_slot(fb, cc, RAIL_SLOTS_X + k * RAIL_SLOT_W, y, state, focus == cc)
 
 
 # The menu's pages, in tab order, and their tabs' labels and x (2026-12-12, #39)
 MENU = ('info', 'cv')
-MENU_TABS = (('SYS', 2), ('CV', 26))
+MENU_TABS = (('sys', 2), ('cv', 24))
 MENU_TAB_H = 10            # px: a tab's height, down to the header rule
 
 
@@ -1422,16 +1460,16 @@ def draw_tabs(fb, page, focused):
         label, x = MENU_TABS[i]
         w = text_width(label) + 6
         if MENU[i] != page:
-            text(fb, label, x + 3, 2, MID)
+            text(fb, label, x + 3, 1, MID)
         elif focused:
             fb.fill_rect(x, 0, w, MENU_TAB_H, HI)
-            text(fb, label, x + 3, 2, BLACK)
+            text(fb, label, x + 3, 1, BLACK)
         else:
             fb.hline(x, 0, w, MID)
             fb.vline(x, 0, MENU_TAB_H + 1, MID)
             fb.vline(x + w - 1, 0, MENU_TAB_H + 1, MID)
             fb.hline(x + 1, MENU_TAB_H, w - 2, BLACK)    # open into the page
-            text(fb, label, x + 3, 2, HI)
+            text(fb, label, x + 3, 1, HI)
 
 
 def draw_info(fb, state):
@@ -1439,19 +1477,19 @@ def draw_info(fb, state):
     each CV in by its jack, held notes and the tempo; the version in the footer."""
     fb.hline(0, CV_HEAD_RULE, W, RULE)
     cpu = state.get('cpu', 0)
-    text(fb, 'CPU', 2, 14, MID)
+    text(fb, 'cpu', 2, 14, MID)
     text_right(fb, '%d%%' % int(round(cpu * 100)), W - 2, 14, HI if cpu >= CPU_WARN else SOFT)
     meter(fb, 2, 24, W - 4, 5, cpu, CPU_WARN)
     for i in range(2):
         v = state.get('cv', (0, 0))[i]
         y = 36 + i * 18
         cv_jack(fb, 5, y, i, False)
-        text_right(fb, '%.2fV' % v, W - 2, y, SOFT)
+        text_right(fb, '%.2fv' % v, W - 2, y, SOFT)
         meter(fb, 2, y + 10, W - 4, 3, max(0.0, min(1.0, v / 5.0)), None)
-    text(fb, 'NOTES', 2, 74, MID)
-    text_right(fb, 'PAD %d  LEAD %d' % (state.get('pad_notes', 0), state.get('lead_notes', 0)), W - 2, 74, SOFT)
-    text(fb, 'TEMPO', 2, 86, MID)
-    text_right(fb, '%d BPM %s' % (state.get('bpm', 124), 'EXT' if state.get('clock') == 'ext' else 'INT'),
+    text(fb, 'notes', 2, 74, MID)
+    text_right(fb, 'pad %d  lead %d' % (state.get('pad_notes', 0), state.get('lead_notes', 0)), W - 2, 74, SOFT)
+    text(fb, 'tempo', 2, 86, MID)
+    text_right(fb, '%d bpm %s' % (state.get('bpm', 124), state.get('clock', 'int')),
                W - 2, 86, SOFT)
     fb.hline(0, CV_FOOT_RULE, W, RULE)
     text(fb, state.get('version', ''), 2, CV_FOOT_RULE + 5, MID)
@@ -1577,13 +1615,13 @@ def draw_cv(fb, state, cell, editing, top=0):
     target, part, word = CV_ROWS[cur_row]
     r = cv_route(state, target)
     fy = CV_FOOT_RULE + 5
-    text(fb, 'CV1' if cur_col == 0 else 'CV2', 2, fy, HI)
-    text(fb, '>', 24, fy, MID)
-    text(fb, part, 34, fy, HI)
-    text(fb, word, 34 + text_width(part) + 6, fy, HI)
-    text(fb, 'AMT', 2, fy + 13, MID)
+    text(fb, 'cv1' if cur_col == 0 else 'cv2', 2, fy, HI)
+    text(fb, '>', 22, fy, MID)
+    text(fb, part, 32, fy, HI)
+    text(fb, word, 32 + text_width(part) + 6, fy, HI)
+    text(fb, 'amt', 2, fy + 13, MID)
     signed(fb, r[2 * cur_col], 52, fy + 13, SOFT)
-    text(fb, 'OFS', 66, fy + 13, MID)
+    text(fb, 'ofs', 66, fy + 13, MID)
     signed(fb, r[2 * cur_col + 1], 116, fy + 13, SOFT)
 
 
@@ -1592,8 +1630,8 @@ def cv_modal(fb, row, j, r, field, volts):
     offset (the field the knob sets lit), and the span it sweeps, large, 0 V and 5 V marked."""
     target, part, word = row
     x, y, w, h = modal_box(fb)
-    text(fb, 'CV1' if j == 0 else 'CV2', x + 6, y + 5, BLACK)
-    text(fb, '>', x + 28, y + 5, BLACK)
+    text(fb, 'cv1' if j == 0 else 'cv2', x + 6, y + 5, BLACK)
+    text(fb, '>', x + 26, y + 5, BLACK)
     right = x + w - 6
     text_right(fb, word, right, y + 5, BLACK)
     text_right(fb, part, right - text_width(word) - 6, y + 5, BLACK)
@@ -1616,8 +1654,8 @@ def cv_modal(fb, row, j, r, field, volts):
     fb.vline(cx, sy - 3, 2, MID)              # the MIDI value, above the span
     a, b = cv_span(fb, x0, x1, sy, r[2 * j], r[2 * j + 1], volts, HI, SOFT)
     if r[2 * j]:
-        text(fb, '0V', a - 5, sy + 11, MID)
-        text(fb, '5V', b - 5, sy + 11, MID)
+        text(fb, '0v', a - 5, sy + 11, MID)
+        text(fb, '5v', b - 5, sy + 11, MID)
 
 
 def meter(fb, x, y, w, h, frac, warn):
@@ -1696,34 +1734,35 @@ def warm_jobs(pad_bank, lead_bank, version=''):
         for d in _DIGITS:
             add(d, col, scale)
     # the header: tempo, its source, CPU (plain, high, and the blinking plate)
-    digits(HI, 2)
+    digits(HI)
     add('BPM', MID)
     add('EXT', BLACK)
     add('INT', SOFT)
     for col in (SOFT, HI, BLACK):
         add('CPU', col)
         digits(col)
-    # the rail's names (unfocused, a macro focused, on the focus plate), each patch browsed,
-    # and NOW under a browse
+    # the rail's names (unfocused, on the focus plate), each patch browsed, and now under a
+    # browse
     for bank in (pad_bank, lead_bank):
         for name in bank:
-            for col in (SOFT, HI, BLACK):
+            for col in (SOFT, BLACK):
                 add(name, col)
             add(name, HI, 2, RULE)
             add(name, MID)
-    add('SPACE', SOFT)
-    add('NOW', MID)
+    add('space', SOFT)
+    add('now', MID)
     add('<', SOFT, 2)
     add('>', SOFT, 2)
     digits(HI, 3)                        # a macro edit's value, and bright's sign
     add('+', HI, 3)
     add('-', HI, 3)
-    for s in ('PAD', 'LEAD'):
+    for s in ('pad', 'lead'):
         add(s, BLACK)                    # the modal's title strip
     for cc in PAD_MACROS + LEAD_MACROS + SPACE_MACROS:
-        add('CC%d' % cc, BLACK)
-    for w in WORDS_CAPS.values():
-        add(w, BLACK)
+        add('cc%d' % cc, BLACK)
+    for w in WORDS.values():
+        add(w, BLACK)                    # the modal's title strip
+        add(w, HI)                       # a rail row's name while its macro has the focus
     for part, bank in (('pad', pad_bank), ('lead', lead_bank)):
         for i in range(len(bank)):
             add(slot_tag(part, i), BLACK)
@@ -1732,16 +1771,16 @@ def warm_jobs(pad_bank, lead_bank, version=''):
         for col in (MID, BLACK, HI):
             add(label, col)
     add(version, MID)
-    for s in ('CPU', 'NOTES', 'TEMPO'):
+    for s in ('cpu', 'notes', 'tempo'):
         add(s, MID)
     for col in (HI, SOFT):
         digits(col)
         add('%', col)
     # the CV page (title, jacks, part headers, rows, footer) and an open cell
-    for t, col in (('PAD', MID), ('LEAD', MID), ('>', MID), ('AMT', MID),
-                   ('OFS', MID), ('CV1', HI), ('CV2', HI), ('PAD', HI), ('LEAD', HI), ('0V', MID),
-                   ('5V', MID), ('CV1', BLACK), ('CV2', BLACK), ('>', BLACK), ('PAD', BLACK),
-                   ('LEAD', BLACK), ('SPACE', MID), ('SPACE', HI), ('SPACE', BLACK)):
+    for t, col in (('pad', MID), ('lead', MID), ('>', MID), ('amt', MID),
+                   ('ofs', MID), ('cv1', HI), ('cv2', HI), ('pad', HI), ('lead', HI), ('0v', MID),
+                   ('5v', MID), ('cv1', BLACK), ('cv2', BLACK), ('>', BLACK), ('pad', BLACK),
+                   ('lead', BLACK), ('space', MID), ('space', HI), ('space', BLACK)):
         add(t, col)
     for row in CV_ROWS:
         for col in (SOFT, HI, BLACK):
@@ -1754,12 +1793,12 @@ def warm_jobs(pad_bank, lead_bank, version=''):
         add('%', col)
         for t in CV_FIELDS:
             add(t, col)
-    for ch in '.-VPADLEBMOXINT':
+    for ch in '.-vpadlebmoxint':
         add(ch, SOFT)
     smooth = []
     for job in texts:
         if job[3] == 2:
-            for ch in job[1].upper():
+            for ch in job[1]:
                 if (WARM_SMOOTH, ch) not in smooth:
                     smooth.append((WARM_SMOOTH, ch))
     critters = []

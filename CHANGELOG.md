@@ -3,6 +3,17 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.44 (2026-12-12)
+
+- No sound change. The header is one line: the tempo at 1x, then `BPM` and
+  `INT` or `EXT`. Under it, the rail takes 70 px of the home screen and the
+  scene 46 px.
+- Each rail row is its name and a slot per macro: the pictogram at 2x over a
+  meter of its value. A focused macro's word replaces its row's name.
+- Names and labels are a lowercase pixel font with ascenders and descenders:
+  on the rail, the modal's title strip and the menu. The header and big values
+  keep their capitals and digits.
+
 ## v0.43 (2026-12-12)
 
 - No sound change. The home screen is one scene over a rail of three zones:
