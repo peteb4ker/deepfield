@@ -5,7 +5,7 @@ The bank the board plays and the ideas not yet built. The patch data itself is
 patch book reads both tables below.
 
 Every patch uses the same stereo voice: two saw, pulse, triangle or sine unison
-oscillators panned apart on an interleaved detune grid (`stereo_unison()`),
+oscillators panned apart, detuned unevenly so the copies don't beat in step (`stereo_unison()`),
 each with its own 24 dB low-pass filter. Unison groups add layers (an octave,
 a fifth, or a whole chord) inside each oscillator at little CPU cost. Program
 change numbers follow bank order ([decisions](decisions.md)).

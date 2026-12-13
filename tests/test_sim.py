@@ -506,7 +506,7 @@ def test_a_tempo_change_mid_tail_keeps_the_lead_echo_going_on_the_new_grid():
     new_ms = SK.echo_ms(SK.SPACE_ECHO_DIV, 100) / 1000
 
     def render(tempo_at, early):
-        s = sim(lead='hook')
+        s = sim(lead='soft')   # a near-sine: a 16-saw stack's beating trips the onset finder
         cc(s, 75, 96)       # most of the way to a throw: repeats loud enough to time
         if early:   # the control: the new tempo from the start
             s.sketch.send_all(s.sketch.tempo_messages(100, PLAYING))
