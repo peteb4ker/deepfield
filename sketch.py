@@ -1,4 +1,4 @@
-# AMYboard sketch v0.45: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
+# AMYboard sketch v0.46: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
 # locked to the sequencer's MIDI clock. Two parts, never more.
 #
 # Each voice uses two saw oscillators, one panned left and one right. Each osc
@@ -206,7 +206,11 @@ CV_PCT_STEP = 5               # the panel sets them in steps of this many %
 CV_FULL_SCALE_V = 5.0         # at amount 100 %, this many volts sweep the target's full range
 CV_CUTOFF_RANGE_OCT = 4.0     # pad cutoff's full range in octaves: at 100 %, 0.8 oct/V (0-5 V = 4 octaves up)
 CV_RESEND_CC = 1.0            # drift, grit and the space follow CV in CC steps: resent once they move this far (CV noise is ~0.13)
-CV_ROUTING_FILE = '/user/current/cv_routing.txt'   # the panel's routing, one target a line: name, then CV1 and CV2 amount and offset
+CV_ROUTING_FILE = '/user/current/cv_routing.txt'   # the panel's routing, one target a line: name, then CV1 and CV2 amount and offset; first an 'inputs' line while either input is on
+# Each input is on or off, set from its jack on the CV page (#48). The board can't sense a cable:
+# an empty jack reads about 1.41 V, which routes would add. Turning an input on patches it in;
+# an input that's off reads 0 V for the sketch and AMY alike (tulip.cv_local). Saved with the routing.
+CV_INPUTS_DEFAULT = (False, False)   # CV1, CV2 on, with nothing saved: off, so an empty jack moves nothing
 # The old CV gate/pitch lead trigger also listened to CV1: off by default, as CV1 may be routed.
 # It plays synth 2 only, i.e. just the left side of a 'unison' lead: extend it before turning it on.
 CV_LEAD_GATE = False          # True: CV1 = lead gate, CV2 = lead pitch (1V/oct)
@@ -260,7 +264,7 @@ PANEL_MAX_FAILS = 8       # the panel switches off after this many errors in a r
 REBUILD_AFTER_MS = 1000   # ms after a failsafe before the rebuild: after the warning tones
 PANEL_REDRAW_TICKS = 4    # redraw for meters at most every this many timer calls
 TEMPO_FIT_CALLS = 4       # fit the tempo every this many timer calls (~4 a second)
-VERSION = 'V0.45'
+VERSION = 'V0.46'
 
 ZERO_VOLT_NOTE = 48
 

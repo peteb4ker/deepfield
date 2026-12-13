@@ -19,7 +19,8 @@ PADS, LEADS = list(SK.PAD_BANK), list(SK.LEAD_BANK)
 def state(**kw):
     s = dict(pad='abyss', lead='hook', ccs={}, pad_notes=2, lead_notes=0, cpu=0.5,
              midi_flash=False, pad_cutoff=400.0, pad_q=1.5, lead_cutoff=700.0, lead_q=1.0,
-             cv=(2.5, 1.41), version='V0.9', bpm=124, stab='dub', stab_notes=0)
+             cv=(2.5, 1.41), cv_inputs=(True, True), version='V0.9', bpm=124, stab='dub',
+             stab_notes=0)
     s.update(kw)
     return s
 
@@ -199,10 +200,12 @@ def test_press_goes_in_a_level_and_hold_goes_home():
     assert p.cv_cell == 3                                                # the cursor where it was left
 
 
-def test_the_cv_cursor_stops_at_the_first_and_last_cells():
+def test_the_cv_cursor_runs_from_the_cv1_jack_to_the_last_cell():
     p = cv_page(cell=0)
     p.turn(-1, state(), 0)
-    assert (p.page, p.cv_in, p.cv_cell) == ('cv', True, 0)
+    assert (p.page, p.cv_in, p.cv_cell) == ('cv', True, -1)          # the CV2 jack
+    p.turn(-5, state(), 0)
+    assert (p.cv_cell, p.cv_top) == (-2, 0)                          # the CV1 jack, the list at its top
     p.turn(50, state(), 0)
     assert p.cv_cell == ui.CV_CELLS - 1
 
@@ -378,6 +381,79 @@ def test_the_cv_page_redraws_as_cv_moves(rigged):
     for t in range(100, 100 + sk.PANEL_REDRAW_TICKS):
         read_and_service(sk, t)
     assert disp.shows == first + 1
+
+
+def test_pressing_a_jack_turns_its_input_on_or_off():
+    p = cv_page(cell=-2)
+    assert p.press(state(cv_inputs=(False, True)), 0) == [('cv_input', 0, True)]
+    p.cv_cell = -1
+    assert p.press(state(cv_inputs=(False, True)), 0) == [('cv_input', 1, False)]
+    assert not p.editing
+
+
+def test_an_input_thats_off_is_dimmed_with_its_column():
+    st = state(cv_routing={'cutoff': [100, -50, 100, -50]}, cv=(5.0, 0.0), cv_inputs=(False, True))
+    fb = FakeFrameBuffer()
+    cv_page(cell=7).draw(fb, st, 0)               # the cursor on another row, in CV2's column
+    center = lambda j: fb.px[4, ui.CV_CELL_CX[j] - 3]
+    ring = lambda j: fb.px[1, ui.CV_CELL_CX[j] - 3]
+    assert (ring(0), center(0)) == (ui.MID, ui.BLACK)         # off: an empty circle
+    assert (ring(1), center(1)) == (ui.HI, ui.HI)             # on: a filled one (lit: the cursor's column)
+    off, on = cell_px(fb, 0, 0), cell_px(fb, 0, 1)
+    assert off.max() == ui.RULE                               # the route, dimmed, and no live tick
+    assert on.max() == ui.SOFT and (on[:, :] >= ui.SOFT).all(axis=0).any()   # CV2: the tick
+
+
+def test_a_jack_under_the_cursor_is_a_plate_and_the_footer_says_on_or_off():
+    a, b = FakeFrameBuffer(), FakeFrameBuffer()
+    cv_page(cell=-2).draw(a, state(cv_inputs=(True, False)), 0)
+    cv_page(cell=-2).draw(b, state(cv_inputs=(False, False)), 0)
+    cx = ui.CV_CELL_CX[0] - 3
+    assert (a.px[0:8, cx - 5:cx + 13] != ui.BLACK).mean() > 0.5
+    foot = lambda fb: fb.px[ui.CV_FOOT_RULE + 1:]
+    assert (foot(a) != foot(b)).any()
+    assert foot(b)[:, 90:].max() == ui.BLACK        # off: no voltage
+
+
+def test_the_footer_shows_the_inputs_voltage_and_what_the_route_adds():
+    st = state(cv_routing={'cutoff': [100, -50, 0, 0]}, cv=(1.41, 0.0))
+    fb, off = FakeFrameBuffer(), FakeFrameBuffer()
+    cv_page(cell=0).draw(fb, st, 0)
+    cv_page(cell=0).draw(off, dict(st, cv_inputs=(False, True)), 0)
+    fy = ui.CV_FOOT_RULE + 5
+    want = FakeFrameBuffer()
+    ui.text_right(want, '1.4v', ui.W - 2, fy, ui.SOFT)
+    ui.signed(want, -22, ui.W - 2, fy + 13, ui.HI)               # 100 % x 1.4 V / 5 V - 50 %
+    region = (slice(fy, fy + 22), slice(100, ui.W))
+    assert (fb.px[region] == want.px[region]).all()
+    assert (off.px[fy + 13:fy + 22, ui.CV_FOOT_OFS_R + 2:] == ui.BLACK).all()   # off: nothing added
+
+
+@pytest.mark.parametrize('volts', [0.0, 1.41, 0.04, -0.06, 6.3, -4.32, -10.0, 9.99])
+def test_volts_draw_to_a_tenth_without_building_strings(volts):
+    a, b = FakeFrameBuffer(), FakeFrameBuffer()
+    t = ui.cv_tenths(volts)
+    ui.volts_right(a, t, 120, 5, ui.SOFT)
+    ui.text_right(b, ('%.1fv' % (t / 10)) if abs(t) < 100 else '%dv' % round(t / 10), 120, 5, ui.SOFT)
+    assert (a.px == b.px).all()
+
+
+def test_what_a_route_adds_rounds_to_a_whole_percent():
+    assert ui.cv_adds(100, 0, 14) == 28
+    assert ui.cv_adds(100, -50, 14) == -22
+    assert ui.cv_adds(-35, 20, 43) == -10            # -30.1 + 20
+    assert ui.cv_adds(5, 0, -5) == -1                # -0.5 rounds away from zero
+    assert ui.cv_adds(-100, -100, 100) == -300
+
+
+def test_the_footer_fits_the_widest_values():
+    widest = 4 * 6 - 1                               # '+100', '-300'
+    assert ui.CV_FOOT_AMT_R - widest > 2 + ui.text_width('amt')
+    assert ui.CV_FOOT_OFS_R - widest > ui.CV_FOOT_AMT_R + 5 + ui.text_width('ofs')
+    assert ui.W - 2 - widest > ui.CV_FOOT_OFS_R + 4 + ui.text_width('=')
+    volts = max(ui.text_width(s) for s in ('-9.9v', '-10v'))
+    for target, part, word in ui.CV_ROWS:
+        assert 32 + ui.text_width(part) + 6 + ui.text_width(word) < ui.W - 2 - volts
 
 
 def test_the_led_shows_the_cv_cells_part():
@@ -634,6 +710,7 @@ def rigged(fresh):
     enc, disp = FakeEncoder(), FakeDisplay()
     fresh.rig[0] = fresh.PanelRig(disp, enc, 0)
     fresh.rig[0].splash_until = 0                 # skip the boot screen's hold
+    fresh.cv_inputs[:] = [True, True]             # both inputs patched in (#48)
     fresh.amy.sent.clear()
     return fresh, enc, disp
 

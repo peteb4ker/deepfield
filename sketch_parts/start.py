@@ -4,6 +4,9 @@
 
 def boot():
     routing.update(load_routing())
+    cv_inputs[:] = load_inputs()
+    apply_cv_input(0)
+    apply_cv_input(1)
     send_all(boot_messages(PAD_SOUND, LEAD_SOUND, TEMPO_BPM, routing))
     listen_for_program_changes()
     listen_for_overload()
