@@ -803,7 +803,7 @@ MODAL_TITLE_H = 13         # px: the inverse title strip inside the double frame
 MODAL_SEGS = 14            # the meter's segments (even, so a bipolar 0 sits on a gap)...
 MODAL_SEG = 6              # ...px apart (5 lit, 1 gap)...
 MODAL_SEG_H = 9            # ...and tall
-MODAL_BLOCK_W = 18         # px: a browse's block per bank patch
+MODAL_BLOCK_W = 18         # px: a browse's block per bank patch, narrower when a bank's blocks would not fit the box
 _cc_tags = {}              # cc -> 'CC74', made once
 _slots = {}                # (part, bank index) -> 'CH1 PC3', made once
 MIDI_CHANNEL = {'pad': 1, 'lead': 2}   # the sketch's PAD_CHANNEL and LEAD_CHANNEL
@@ -882,11 +882,17 @@ def modal_patch(fb, part, name, playing, bank):
     nx = x + w // 2 - (text_width('now') + SPACE_W + 2 + text_width(playing)) // 2
     text(fb, 'now', nx, y + 46, MID)
     text(fb, playing, nx + text_width('now') + SPACE_W + 2, y + 46, MID)
-    bx = x + (w - n * (MODAL_BLOCK_W + 3) + 3) // 2
+    bw = block_w(n)
+    bx = x + (w - n * (bw + 3) + 3) // 2
     for k in range(n):
         p = bank[k]
-        fb.fill_rect(bx + k * (MODAL_BLOCK_W + 3), y + h - 18, MODAL_BLOCK_W, 7,
+        fb.fill_rect(bx + k * (bw + 3), y + h - 18, bw, 7,
                      HI if p == name else MID if p == playing else RULE)
+
+
+def block_w(n):
+    """A browse block's width for a bank of `n`: MODAL_BLOCK_W, or less so all `n` fit the box."""
+    return min(MODAL_BLOCK_W, (MODAL_W - 8 + 3) // n - 3)
 
 
 # ---- Macro labels: a pictogram, and a word on focus (option C of four mockups) ----

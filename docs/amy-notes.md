@@ -138,6 +138,10 @@ and 0.91), measured by changing the sound data in memory
   `unison=[4, 0, 0, 1, 4, 3/12, 7/12, 10/12]` plays 220, 261.6, 329.6 and
   392 Hz from note 57. Up to 4 groups, each with its own interval, and at most
   8 copies per oscillator. [sim AMY 9cdf615]
+- **Duty modulation reaches a pulse unison cluster.** A pulse with `unison`
+  and `duty={'const': 0.5, 'mod0': 0.35}`, swept by a 0.35 Hz sine LFO,
+  renders a held Am7 that differs from the same patch at a fixed 0.5 duty by
+  a −22 dB RMS difference signal. This is the Strings pad. [sim AMY 9cdf615]
 - **A chain shares its head's pan and bus.** Oscillators linked by
   `chained_osc` follow the head's `pan`, so a chain is mono. For stereo, use
   separate unchained oscillators per side, each with its own filter and

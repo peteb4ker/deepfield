@@ -22,9 +22,9 @@ approach to AMYboard application and synth design.
   and you can play both at once. Each is a pair of detuned oscillators panned
   hard left and right, each with its own 24 dB low-pass filter.
 - **Patches.** A program change picks the patch.
-  - Pads: Glow and Abyss drift slowly. Dub, Pluck and Organ are chord stabs
-    that play a whole chord from each note.
-  - Leads: Saw, Hook and Sirens.
+  - Pads: Glow, Abyss and Strings drift slowly. Dub, Pluck, Organ and Keys
+    are chord stabs that play a whole chord from each note.
+  - Leads: Saw, Hook, Sirens and Soft.
 - **Effects.** Both voices play through the same chorus, echo and reverb.
 - **Controls.** The pad has cutoff (CC 71) and drift (CC 76, length on a chord
   stab). The lead has cutoff (CC 74) and grit (CC 77). The effects have chorus

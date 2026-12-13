@@ -17,7 +17,7 @@ stab.
 
 | Control | MIDI |
 |---|---|
-| Patch | Program change: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ |
+| Patch | Program change: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ, 6 Keys, 7 Strings |
 | Cutoff | CC 71 |
 | Drift | CC 76. On a chord stab it sets the length |
 
@@ -27,7 +27,7 @@ The lead plays on MIDI channel 2, one note at a time, gliding between notes.
 
 | Control | MIDI |
 |---|---|
-| Patch | Program change: 1 Saw, 2 Hook, 3 Sirens |
+| Patch | Program change: 1 Saw, 2 Hook, 3 Sirens, 4 Soft |
 | Cutoff | CC 74 |
 | Grit | CC 77 |
 
@@ -52,10 +52,10 @@ Every CC works on channel 1 or 2.
 
 | Input | Target | Range / behavior |
 |---|---|---|
-| Notes on channel 1 | The pad | Up to 4 notes at once, and a 5th note replaces the oldest. Velocity changes the level by up to about 12 dB. A chord stab (Dub, Pluck, Organ) plays up to 2 chords at once, and velocity changes its level by up to about 18 dB |
+| Notes on channel 1 | The pad | Up to 4 notes at once, and a 5th note replaces the oldest. Velocity changes the level by up to about 12 dB. A chord stab (Dub, Pluck, Organ, Keys) plays up to 2 chords at once, and velocity changes its level by up to about 18 dB |
 | Notes on channel 2 | The lead | One note at a time, gliding between notes. Velocity changes the level by up to about 15 dB |
-| Program change on channel 1 | The pad's patch: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ | Loads the patch and keeps the CC settings. Held notes stop. 0, or a number past the end of the bank, does nothing. The pad starts on Abyss |
-| Program change on channel 2 | The lead's patch: 1 Saw, 2 Hook, 3 Sirens | Loads the patch and keeps the CC settings. A held note stops. 0, or a number past the end of the bank, does nothing. The lead starts on Hook |
+| Program change on channel 1 | The pad's patch: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ, 6 Keys, 7 Strings | Loads the patch and keeps the CC settings. Held notes stop. 0, or a number past the end of the bank, does nothing. The pad starts on Abyss |
+| Program change on channel 2 | The lead's patch: 1 Saw, 2 Hook, 3 Sirens, 4 Soft | Loads the patch and keeps the CC settings. A held note stops. 0, or a number past the end of the bank, does nothing. The lead starts on Hook |
 | CC 71 | Pad cutoff | 2 octaves below the patch's cutoff at 0, the patch as designed at 64, 2 octaves above at 127 |
 | CC 76 | Pad drift, or a chord stab's length | On Glow and Abyss, how far the filter and pan drift: not at all at 0, as designed at 64, twice as far at 127. Abyss drifts more than Glow. On a chord stab, the length and the filter sweep together: a third of the length and half the sweep at 0, as designed at 64, three times the length and twice the sweep at 127. The attack stays the same |
 | CC 74 | Lead cutoff | 2 octaves below the patch's cutoff at 0, the patch as designed at 64, 2 octaves above at 127 |

@@ -4,7 +4,7 @@ The bank the board plays and the ideas not yet built. The patch data itself is
 `PADS` and `LEADS` in `sketch.py`, and this file says what each patch is for. The
 patch book reads both tables below.
 
-Every patch uses the same stereo voice: two saw, pulse or triangle unison
+Every patch uses the same stereo voice: two saw, pulse, triangle or sine unison
 oscillators panned apart on an interleaved detune grid (`stereo_unison()`),
 each with its own 24 dB low-pass filter. Unison groups add layers (an octave,
 a fifth, or a whole chord) inside each oscillator at little CPU cost. Program
@@ -19,9 +19,12 @@ change numbers follow bank order ([decisions](decisions.md)).
 | Pad | 3 | **Dub** | chord | Each note plays a minor 7th chord with a short resonant filter blip. |
 | Pad | 4 | **Pluck** | chord | Each note plays a minor add9 chord (root, minor 3rd, 5th, 9th): saw on the left, a 35% pulse on the right, a short resonant filter blip, amp decaying to silence in about 260 ms. |
 | Pad | 5 | **Organ** | chord | A drawbar organ: triangles at the root, octave and twelfth, one copy a side ±5 cents apart, an 80 ms filter blip for the key click, a 250 ms decay to a 0.25 sustain. |
+| Pad | 6 | **Keys** | chord | Electric-piano chords: a minor 7th, triangle on the left and sine on the right, a quick bright filter blip, and a 900 ms decay to silence. |
+| Pad | 7 | **Strings** | unison | A string ensemble: 10 pulses (root and octave up) whose duty is swept by a 0.35 Hz LFO, left and right in opposite directions, for the shimmer. 600 ms attack. |
 | Lead | 1 | **Saw** | unison | 4 saws over ±7 cents, 60 ms glide, a 3.5-octave filter envelope, gentle vibrato. |
 | Lead | 2 | **Hook** | unison | A supersaw: 8 copies over ±18 cents plus an octave up, bright, a fast filter envelope, light soft-clip drive, 30 ms glide. |
 | Lead | 3 | **Sirens** | pair | Two saws detuned against each other by a 2.5 Hz LFO (±35 cents each), one filter at 500 Hz on their sum, then a soft-clip whose drive rises from 0.6 to 4.8 with velocity: near-sine when soft, warbling and gritty when hard. Mono at the source. |
+| Lead | 4 | **Soft** | unison | Triangle on the left and sine on the right, lightly detuned, a warm low-pass, a 30 ms attack, slow vibrato and a 120 ms glide. Sits behind a vocal. |
 
 Every patch plays into the one space: a chorus, a dotted-8th echo timed to the clock, and a reverb, fixed at build time (`SPACE_*` in `sketch.py`, [decisions](decisions.md)).
 
@@ -31,15 +34,13 @@ These aren't built yet. Each has a recipe in AMY terms.
 
 | Part | Name | Recipe |
 |---|---|---|
-| Pad | **Strings** | Pulse unison with PWM: each side's duty swept by an LFO in opposite directions, for a string-ensemble shimmer. Brighter, 600 ms attack. |
+| Pad | **Deep 9** | A minor 9th chord stab (root, minor 3rd, minor 7th, 9th): saw on the left, a 40% pulse on the right, a rounded filter blip, a 420 ms decay for the echo to carry. |
+| Pad | **Poly stab** | A pulse chord stab (duty 0.3 both sides), a minor 7th, a snappy filter envelope over 3.5 octaves, a 180 ms decay to a 0.3 sustain. |
 | Pad | **Air** | Triangle unison, wide (±25 cents), with octave and fifth layers. A gentle high-pass keeps it above the mix. |
 | Lead | **Reed** | Narrow pulse (duty about 0.25) into a band-pass or resonant low-pass for a nasal, woody tone. Delayed vibrato that fades in over about 400 ms. 90 ms glide. |
-| Lead | **Soft** | Triangle and sine, lightly detuned, a warm low-pass, 30 ms attack, slow vibrato, 120 ms glide. Sits behind a vocal. |
 
 ## Open checks for the ideas
 
-- **Strings** needs a check that `duty` modulation works on a pulse unison
-  cluster.
 - **Reed** needs a check that an envelope on the vibrato LFO's amp fades the
   vibrato in.
 - **Any new chord stab** replaces the pad and plays on the pad synth. Measure a

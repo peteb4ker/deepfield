@@ -38,6 +38,15 @@ def stereo_unison(synth, copies, cents, width, level, vel_sens, layers=1, layer_
     return messages
 
 
+def set_waves(sides, p):
+    """Give the L and R oscs of a stereo pair the sound's `waves`. A pulse side takes
+    `duty`, swept by mod source 0 when the sound has `pwm`."""
+    for side, wave in zip(sides, p['waves']):
+        side['wave'] = wave
+        if wave == amy.PULSE:
+            side['duty'] = {'const': p['duty'], 'mod0': p['pwm']} if p.get('pwm') else p['duty']
+
+
 # ---- CV routing ----
 # A routing is {target: [CV1 amount, CV1 offset, CV2 amount, CV2 offset]}, in % of the target's
 # full range (CV_TARGETS). Pad cutoff and lead bright are filter cutoffs: CV reaches them inside
@@ -179,7 +188,7 @@ def drift_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
     messages = [
         dict(synth=s, num_voices=0),
         dict(synth=s, num_voices=PAD_VOICES, oscs_per_voice=4, bus=SPACE_BUS),
-        dict(synth=s, osc=OSC_LFO, wave=amy.SINE, freq=drift_hz(tempo_bpm), amp=1),
+        dict(synth=s, osc=OSC_LFO, wave=amy.SINE, freq=p['drift_hz'] or drift_hz(tempo_bpm), amp=1),
         dict(synth=s, osc=OSC_LFO2, wave=amy.SINE, freq=drift_hz(tempo_bpm), amp=1, phase=PAN_DRIFT_PHASE),
     ]
     messages += stereo_unison(
@@ -190,6 +199,7 @@ def drift_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
                                    p['filter_sustain'], p['release_ms']),
         filter_type=amy.FILTER_LPF24, resonance=p['resonance'],
         mod_source=[OSC_LFO, OSC_LFO2])
+    set_waves(messages[-2:], p)
     # Opposite LFO polarity on each side: the filter drift and the pan drift both
     # move the two halves of the cluster against each other.
     for osc, sign in ((OSC_L, 1), (OSC_R, -1)):
@@ -290,6 +300,7 @@ def unison_lead_voice_messages(p, routing=None):
         filter_type=amy.FILTER_LPF24, resonance=p['resonance'],
         filter_freq=lead_filter(p, routing),
         freq={'mod0': p['vibrato_oct']}, mod_source=LEAD_VIBRATO, **drive)
+    set_waves(pair, p)
     for side, m in zip(sides, pair):
         m['synth'], m['osc'] = side, LEAD_SAW
         messages.append(m)
@@ -328,10 +339,7 @@ def chord_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
         bp0=p['amp_env'], bp1=p['filter_env'],
         filter_type=amy.FILTER_LPF24, resonance=p['resonance'],
         filter_freq=pad_filter(p, routing))
-    for side, wave in zip(messages[-2:], p['waves']):
-        side['wave'] = wave
-        if wave == amy.PULSE:
-            side['duty'] = p['duty']
+    set_waves(messages[-2:], p)
     messages.append(dict(synth=s, synth_level=p['level']))
     return messages
 
@@ -356,7 +364,7 @@ def tempo_messages(tempo_bpm, playing):
     messages = [dict(bus=SPACE_BUS, echo=echo_time_wire(SPACE_ECHO, SPACE_ECHO_DIV, tempo_bpm))]
     if PADS[playing['pad']]['voice'] != 'chord':
         messages += [
-            dict(synth=PAD_SYNTH, osc=OSC_LFO, freq=drift_hz(tempo_bpm)),
+            dict(synth=PAD_SYNTH, osc=OSC_LFO, freq=PADS[playing['pad']]['drift_hz'] or drift_hz(tempo_bpm)),
             dict(synth=PAD_SYNTH, osc=OSC_LFO2, freq=drift_hz(tempo_bpm)),
         ]
     return messages

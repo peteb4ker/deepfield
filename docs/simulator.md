@@ -29,8 +29,9 @@ name them, as in `uv run python -m bench audition abyss hook`.
 - Chord stabs play `stabs`: off-beat sixteenths on A3 for two bars, then room
   for the echo. `scores_for(kind, tempo, voice)` picks scores by the sound's
   `voice`.
-- Leads play `phrase`: eighth notes at `TEMPO_BPM` that glide into each other,
-  then a held note and room for the echo.
+- Leads play `phrase`: a two-bar A minor line at `TEMPO_BPM` (`PHRASE` in
+  `bench/scores.py`) of detached notes that glide into each other, with rests,
+  leaps and softer off-beat notes, then a held note and room for the echo.
 - CV1 is routed to the pad cutoff at +100 % with offset −50 % (`CV1_CUTOFF` in
   `bench/sim.py`, the routing the panel would set) and sits at 2.5 V, the
   patch as designed, unless a score moves it.

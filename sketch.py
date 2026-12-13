@@ -1,4 +1,4 @@
-# AMYboard sketch v0.46: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
+# AMYboard sketch v0.47: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
 # locked to the sequencer's MIDI clock. Two parts, never more.
 #
 # Each voice uses two saw oscillators, one panned left and one right. Each osc
@@ -119,7 +119,10 @@ PAD_FILTER_DECAY_MS = 4000  # filter envelope: time from its peak (2x attack) do
 #   filter_env_oct, filter_sustain         how far the slow filter envelope opens, and how much it holds
 #   lfo_oct                                filter drift depth; L and R move in opposite directions
 #   pan_lfo_depth                          stereo drift: the sides lean in toward center and back out
-#   (both drifts run at one cycle per DRIFT_BARS bars of the current tempo)
+#   (the pan drift runs at one cycle per DRIFT_BARS bars of the current tempo)
+#   waves, duty   the left and right sides' waves, and a pulse side's duty cycle
+#   pwm           how far the filter-drift LFO sweeps a pulse side's duty (0.35 = 0.5 +/- 0.35); 0 = none
+#   drift_hz      the filter-drift LFO's rate in Hz; 0 = one cycle per DRIFT_BARS bars (a faster rate shimmers a PWM pad)
 # Keys ('chord'), as for 'unison' where named there:
 #   voice         'chord'
 #   chord         semitones above the played note for the other 3 chord tones (unison groups)
@@ -131,12 +134,20 @@ PADS = {
     'glow': dict(voice='unison', copies=6, layers=2, layer_oct=1.0, cents=14, width=0.7, level=1.0,
                  attack_ms=1400, release_ms=2800,
                  cutoff_hz=900, resonance=1.2, filter_env_oct=2.0, filter_sustain=0.7,
-                 lfo_oct=0.45, pan_lfo_depth=0.3),
+                 lfo_oct=0.45, pan_lfo_depth=0.3,
+                 waves=(amy.SAW_DOWN, amy.SAW_DOWN), duty=0.5, pwm=0, drift_hz=0),
     # Root + octave down for weight, darker and slower.
     'abyss': dict(voice='unison', copies=6, layers=2, layer_oct=-1.0, cents=12, width=0.8, level=1.0,
                   attack_ms=2500, release_ms=5000,
                   cutoff_hz=400, resonance=1.5, filter_env_oct=1.5, filter_sustain=0.6,
-                  lfo_oct=0.4, pan_lfo_depth=0.25),
+                  lfo_oct=0.4, pan_lfo_depth=0.25,
+                  waves=(amy.SAW_DOWN, amy.SAW_DOWN), duty=0.5, pwm=0, drift_hz=0),
+    # A string ensemble: pulse unison with the octave up, each side's duty swept by the
+    # filter-drift LFO at 0.35 Hz (PWM) for the shimmer, a 600 ms attack.
+    'strings': dict(voice='unison', copies=5, layers=2, layer_oct=1.0, cents=10, width=0.8, level=0.83,
+                    attack_ms=600, release_ms=2500, waves=(amy.PULSE, amy.PULSE), duty=0.5, pwm=0.35,
+                    drift_hz=0.35, cutoff_hz=1400, resonance=0.8, filter_env_oct=1.0, filter_sustain=0.8,
+                    lfo_oct=0.1, pan_lfo_depth=0.2),
     # Dub techno: a minor-7th chord and a short resonant filter blip. A chord stab.
     'dub': dict(voice='chord', chord=(3, 7, 10), copies=4, cents=8, width=0.8, level=1.0,
                 cutoff_hz=500, resonance=2.0, filter_env_oct=3.0,
@@ -156,6 +167,13 @@ PADS = {
                   waves=(amy.TRIANGLE, amy.TRIANGLE), duty=0.5,
                   cutoff_hz=2500, resonance=0.7, filter_env_oct=1.0,
                   amp_env='2,1,250,0.25,150,0', filter_env='0,1,80,0,80,0'),
+    # Electric-piano chords: a minor 7th, triangle on the left and sine on the right, a
+    # quick bright filter blip, and a 900 ms decay to silence. Level 1.2: four soft
+    # waves against Dub's saws (level with Dub in the simulator). A chord stab.
+    'keys': dict(voice='chord', chord=(3, 7, 10), copies=2, cents=4, width=0.8, level=1.2,
+                 waves=(amy.TRIANGLE, amy.SINE), duty=0.5,
+                 cutoff_hz=3500, resonance=0.7, filter_env_oct=2.0,
+                 amp_env='2,1,900,0,400,0', filter_env='0,1,120,0,150,0'),
 }
 
 # ---- Leads (synth 2, MIDI ch 2) ----
@@ -174,23 +192,31 @@ LEAD_VEL_SENS = 0.25      # softest note ~15 dB down
 #   filter_env_oct            how far the filter envelope opens
 #   vibrato_hz, vibrato_oct   vibrato rate and depth (0.004 oct is about 5 cents)
 #   drive                     ('unison') the voice's soft-clip drive; 0 = GRIT_CLEAN_DRIVE. CC 77 raises it
+#   waves                     ('unison') the left and right sides' waves
 LEADS = {
     # General-purpose saw lead.
     'saw': dict(voice='unison', copies=4, layers=1, layer_oct=0.0, cents=7, width=0.8, level=1.0,
                 glide_ms=60, cutoff_hz=350, resonance=1.8, filter_env_oct=3.5,
                 amp_env='8,1,400,0.8,300,0', filter_env='0,1,600,0.35,400,0',
-                vibrato_hz=5.2, vibrato_oct=0.004, drive=0),
+                vibrato_hz=5.2, vibrato_oct=0.004, drive=0, waves=(amy.SAW_DOWN, amy.SAW_DOWN)),
     # Big supersaw, 8 copies over +/-18 cents plus an octave up, bright,
     # fast filter envelope, a little soft-clip drive.
     'hook': dict(voice='unison', copies=8, layers=2, layer_oct=1.0, cents=18, width=1.0, level=0.9,
                  glide_ms=30, cutoff_hz=700, resonance=1.0, filter_env_oct=3.0,
                  amp_env='3,1,250,0.85,200,0', filter_env='0,1,250,0.5,250,0',
-                 vibrato_hz=5.5, vibrato_oct=0.003, drive=2.0),
+                 vibrato_hz=5.5, vibrato_oct=0.003, drive=2.0, waves=(amy.SAW_DOWN, amy.SAW_DOWN)),
     # A near-sine whistle that warbles and
     # turns gritty when hit hard. Mono at the source; the space gives the width.
     'sirens': dict(voice='pair', level=1.41, glide_ms=0, cutoff_hz=500, resonance=0.7,
                    filter_env_oct=0.5, amp_env='8,1,220,0.45,150,0', filter_env='0,1,200,0.3,150,0',
                    detune_lfo_hz=2.5, detune_cents=35, drive=0.6, drive_vel=3.0),   # level: makeup for the clean, quiet sum
+    # A warm lead to sit behind a vocal: triangle on the left, sine on the right, lightly
+    # detuned, a 30 ms attack, a gentle low-pass, slow vibrato and a 120 ms glide.
+    'soft': dict(voice='unison', copies=2, layers=1, layer_oct=0.0, cents=6, width=0.7, level=1.3,
+                 waves=(amy.TRIANGLE, amy.SINE),
+                 glide_ms=120, cutoff_hz=1200, resonance=0.7, filter_env_oct=1.0,
+                 amp_env='30,1,400,0.85,350,0', filter_env='0,1,400,0.6,350,0',
+                 vibrato_hz=4.5, vibrato_oct=0.004, drive=0),
 }
 
 # ---- CV in ----
@@ -218,8 +244,8 @@ CV_LEAD_GATE = False          # True: CV1 = lead gate, CV2 = lead pitch (1V/oct)
 # Numbered from 1: PC 1 on ch 1 picks PAD_BANK[0], PC 2 the next; ch 2 picks from LEAD_BANK.
 # PC 0, or a number past the end of a bank, keeps the sound that's playing.
 # The firmware loads one of AMY's own presets on every PC; the sketch rebuilds ours over it.
-PAD_BANK = ('glow', 'abyss', 'dub', 'pluck', 'organ')
-LEAD_BANK = ('saw', 'hook', 'sirens')
+PAD_BANK = ('glow', 'abyss', 'dub', 'pluck', 'organ', 'keys', 'strings')
+LEAD_BANK = ('saw', 'hook', 'sirens', 'soft')
 PAD_CHANNEL, LEAD_CHANNEL = 1, 2
 FIRST_PROGRAM = 1         # the program number that picks a bank's first sound
 
@@ -264,7 +290,7 @@ PANEL_MAX_FAILS = 8       # the panel switches off after this many errors in a r
 REBUILD_AFTER_MS = 1000   # ms after a failsafe before the rebuild: after the warning tones
 PANEL_REDRAW_TICKS = 4    # redraw for meters at most every this many timer calls
 TEMPO_FIT_CALLS = 4       # fit the tempo every this many timer calls (~4 a second)
-VERSION = 'V0.46'
+VERSION = 'V0.47'
 
 ZERO_VOLT_NOTE = 48
 

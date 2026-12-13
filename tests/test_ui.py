@@ -1516,7 +1516,8 @@ def test_the_patch_browse_is_the_same_modal():
     assert (fb.px[y + 1:y + h - 1, x] == ui.HI).all()
     assert (fb.px[y + h:y + h + d, x + d + 2:x + w] == ui.MODAL_SHADOW_COL).all()
     blocks = fb.px[y + h - 15, x + 4:x + w - 4]
-    bw = ui.MODAL_BLOCK_W
+    bw = ui.block_w(len(SK.PAD_BANK))
+    assert bw <= ui.MODAL_BLOCK_W
     assert (blocks == ui.HI).sum() == bw                          # the browsed patch
     assert (blocks == ui.MID).sum() == bw                         # the one playing
     assert (blocks == ui.RULE).sum() == bw * (len(SK.PAD_BANK) - 2)

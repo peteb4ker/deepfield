@@ -160,7 +160,7 @@ def test_sim_holds_cv1_at_the_set_voltage():
 
 def plain_lead(s, glide_ms):
     """The lead builder with one clean copy per side, so its pitch is easy to read."""
-    p = dict(SK.LEADS[SK.LEAD_SOUND], copies=2, cents=1, layers=1, vibrato_oct=0, glide_ms=glide_ms, drive=0)
+    p = dict(s.sketch.LEADS[SK.LEAD_SOUND], copies=2, cents=1, layers=1, vibrato_oct=0, glide_ms=glide_ms, drive=0)
     s.sketch.send_all(s.sketch.lead_messages(p))
 
 
@@ -554,14 +554,13 @@ def drift_phase_difference(phase, secs=34.0, tempo=124):
     """Degrees by which the stereo-width drift lags the filter drift, from sine fits at the drift
     rate. The voice plays dry: the space's chorus and echo move the measured phases."""
     import amy
-    pad = SK.PADS['glow']
     fits = {}
     for kind in ('width', 'filter'):
         s = sim(pad='glow')
         for fx in ('chorus', 'echo', 'reverb'):
             amy.send(bus=SK.SPACE_BUS, **{fx: '0'})
         s.sketch.PAN_DRIFT_PHASE = phase
-        p = dict(pad, **({'lfo_oct': 0} if kind == 'width' else {'pan_lfo_depth': 0}))
+        p = dict(s.sketch.PADS['glow'], **({'lfo_oct': 0} if kind == 'width' else {'pan_lfo_depth': 0}))
         s.sketch.send_all(s.sketch.pad_messages(p, tempo))
         s.note_on(SK.PAD_SYNTH, 57)
         s.note_on(SK.PAD_SYNTH, 64)
@@ -627,6 +626,7 @@ def one_synth_lead_messages(sk, p):
                              filter_type=amy_mod().FILTER_LPF24, resonance=p['resonance'],
                              filter_freq={'const': p['cutoff_hz'], 'note': sk.FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']},
                              freq={'mod0': p['vibrato_oct']}, mod_source=2, **drive)
+    sk.set_waves(msgs[-2:], p)
     return msgs + [dict(synth=2, portamento=p['glide_ms']), dict(synth=2, synth_level=p['level'])]
 
 
@@ -650,8 +650,8 @@ def test_the_split_lead_sounds_like_the_one_synth_lead(lead):
     """Played from MIDI ch 2, the two-synth lead renders sample for sample like v0.11's one synth.
     Glide is off here: with glide, v0.11's shared vibrato LFO glided its rate twice as fast (two
     oscs stepped it each block), which shifts the vibrato's phase a little; nothing else differs."""
-    p = dict(SK.LEADS[lead], glide_ms=0)
     split = sim(lead=lead)             # one engine: render each before starting the next
+    p = dict(split.sketch.LEADS[lead], glide_ms=0)   # the engine's own wave numbers, not SK's stub names
     split.sketch.send_all(split.sketch.lead_messages(p))
     a = midi_phrase(split)
     one = sim(lead=lead)

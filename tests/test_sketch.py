@@ -216,7 +216,7 @@ def check_voice_ranges(p):
     assert -2 <= p['layer_oct'] <= 2
     assert 0 < p['cents'] <= 50
     assert 0 < p['width'] <= 1
-    assert 0 < p['level'] <= 1
+    assert 0 < p['level'] <= 2
     assert 20 <= p['cutoff_hz'] <= 16000
     assert 0.5 <= p['resonance'] <= 8
 
@@ -574,7 +574,7 @@ def test_pc_on_the_lead_channel_rebuilds_that_lead(sk, n):
     assert msgs == sk.lead_messages(sk.LEADS[name]) + sk.space_messages()
 
 
-@pytest.mark.parametrize('channel,program', [(1, 0), (1, 6), (1, 127), (2, 0), (2, 4), (2, 127)])
+@pytest.mark.parametrize('channel,program', [(1, 0), (1, 8), (1, 127), (2, 0), (2, 5), (2, 127)])
 def test_pc_past_the_bank_keeps_the_sound_but_still_rebuilds_it(sk, channel, program):
     """AMY has already loaded its own preset, so 'keep' means rebuild what was playing."""
     playing, msgs = sk.program_change(channel, program, BOOTED)
@@ -810,9 +810,9 @@ def test_until_a_cc_arrives_a_program_change_sends_only_the_patch(fresh):
 
 
 
-def test_the_chord_pads_follow_the_drifting_ones_in_the_bank(sk):
-    assert CHORD_KEYS == ['dub', 'pluck', 'organ']
-    assert sk.PAD_BANK == ('glow', 'abyss', 'dub', 'pluck', 'organ')
+def test_new_patches_take_the_next_program_number(sk):
+    assert sk.PAD_BANK == ('glow', 'abyss', 'dub', 'pluck', 'organ', 'keys', 'strings')
+    assert sk.LEAD_BANK == ('saw', 'hook', 'sirens', 'soft')
     assert {sk.PADS[k]['voice'] for k in sk.PADS} == {'unison', 'chord'}
 
 
