@@ -2,10 +2,9 @@
 
 deepfield turns the [AMYboard](https://github.com/shorepine/tulipcc/tree/main/docs/amyboard)
 Eurorack module into a stereo polyphonic voice for melodic techno and deep
-house. It plays wide, slowly moving pads, leads and deep-house chord stabs from
-a small bank of patches and a handful of controls. It runs on the board's
-MicroPython and the [AMY](https://github.com/shorepine/amy) synth engine, and
-you play it over MIDI from any sequencer, with two CV inputs for expression.
+house. It plays pads, leads and chord stabs from a small bank of patches. You
+control it with its rotary knob, two CV inputs and MIDI. It runs on the board's
+MicroPython and the [AMY](https://github.com/shorepine/amy) synth engine.
 
 You can hear every patch on the [project page](https://peteb4ker.github.io/deepfield/).
 
@@ -19,31 +18,26 @@ approach to AMYboard application and synth design.
 
 ## What it does
 
-- **Two parts.** A pad plays on MIDI channel 1 and a lead on channel 2. Each
-  voice is a pair of detuned unison oscillators panned hard left and right,
-  each with its own 24 dB low-pass filter, so the stereo width comes from the
-  sound itself.
-- **A bank you pick by program change.**
-  - Pads: Glow and Abyss are drifting unison pads; Dub, Pluck and Organ are
-    chord stabs that play a whole chord from each note.
+- **Two voices.** The pad plays on MIDI channel 1 and the lead on channel 2,
+  and you can play both at once. Each is a pair of detuned oscillators panned
+  hard left and right, each with its own 24 dB low-pass filter.
+- **Patches.** A program change picks the patch.
+  - Pads: Glow and Abyss drift slowly. Dub, Pluck and Organ are chord stabs
+    that play a whole chord from each note.
   - Leads: Saw, Hook and Sirens.
-- **One shared space.** Both parts play through the same chorus, echo and
-  reverb, set when the sketch is built.
-- **Expression.** Each part has its own CCs. The pad has CC 71 for cutoff and
-  CC 76 for movement (length on a chord stab). The lead has CC 74 for cutoff
-  and CC 77 for grit. The space has CC 93 for chorus, CC 75 for echo and CC 91
-  for reverb. CV1 and CV2 can add to any of them, each through an amount and an
-  offset you set on the panel's CV page.
-- **MIDI clock.** The echo time and the pad's drift follow the sequencer's
-  tempo.
-- **A front panel.** A 128×128 OLED and a push encoder show the
-  parts and the shared space as a small animated scene, above a row of
-  controls for every live macro. The knob browses patches and sets the macros.
-  A star screensaver protects the OLED.
+- **Effects.** Both voices play through the same chorus, echo and reverb.
+- **Controls.** The pad has cutoff (CC 71) and drift (CC 76, length on a chord
+  stab). The lead has cutoff (CC 74) and grit (CC 77). The effects have chorus
+  (CC 93), echo (CC 75) and reverb (CC 91). The knob sets all of them, and CV1
+  and CV2 can move any of them by an amount and offset you set on the panel.
+- **Tempo.** The echo and the pad's drift follow MIDI clock.
+- **Front panel.** A 128×128 OLED shows the voices and effects as a small
+  animated scene, with their controls below it. The rotary knob picks patches
+  and sets the controls. A screensaver protects the OLED.
 - **Recovery.** The board rebuilds its sounds after a CPU overload, and goes
   back to the last good sketch if a new one fails to load.
 
-The full control map is in [docs/control-map.md](docs/control-map.md).
+Every control and its range is in [docs/control-map.md](docs/control-map.md).
 
 ## Hardware
 
@@ -53,10 +47,7 @@ The full control map is in [docs/control-map.md](docs/control-map.md).
 - An SSD1327 128×128 OLED and an Adafruit I2C rotary encoder on the
   board's Grove I2C port. Parts and wiring are in [docs/hardware.md](docs/hardware.md).
 
-The panel code supports this one screen and this one encoder. It draws for a
-128×128 screen with 16 grays, sends to the SSD1327 through the firmware's
-driver, and reads the knob, its button and its RGB LED through the firmware's
-encoder support.
+The panel code works with this screen and this encoder only.
 
 ## Getting started
 
