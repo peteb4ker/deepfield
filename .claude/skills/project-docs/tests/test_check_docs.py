@@ -139,7 +139,7 @@ def test_patch_book_tables_keep_their_shape(root, rel, old, new):
 @pytest.mark.parametrize('sentence, what', [
     ('No menus, no lists, just two knobs.', "what it isn't"),
     ('A near-limitless module.', 'dramatic'),
-    ('An opinionated bank.', 'dramatic'),
+    ('A stunning bank.', 'dramatic'),
     ('It would be a disaster on stage.', 'dramatic'),
     ('This file is the source of truth.', 'dramatic'),
     ('The bank has **pads** and leads.', 'bold in the middle'),

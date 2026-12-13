@@ -130,11 +130,16 @@ def readme_intro(root=ROOT):
     return scope_line_paragraph((Path(root) / 'README.md').read_text())
 
 
+def readme_section(title, root=ROOT):
+    """The paragraphs of a README section, each joined onto one line."""
+    text = (Path(root) / 'README.md').read_text()
+    section = text.split('\n## %s\n' % title, 1)[1].split('\n## ', 1)[0]
+    return [' '.join(p.split()) for p in section.strip().split('\n\n')]
+
+
 def readme_contributing(root=ROOT):
     """The first paragraph of the README's "Contributing" section."""
-    text = (Path(root) / 'README.md').read_text()
-    section = text.split('## Contributing', 1)[1].split('\n## ', 1)[0]
-    return scope_line_paragraph(section)
+    return readme_section('Contributing', root)[0]
 
 
 def scope_line_paragraph(text):
@@ -349,6 +354,11 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 </header>
 
 <main>
+  <section id="why" class="wrap">
+    <h2 class="section-title">Why it exists</h2>
+    {why}
+  </section>
+
   <section id="listen" class="wrap">
     <h2 class="section-title">Listen</h2>
     <p class="section-note">Every patch in the bank, rendered from the current <code>sketch.py</code> by the desktop AMY engine at the same commit the board runs. Nothing is mixed or mastered. Tap a waveform to play it.</p>
@@ -408,7 +418,8 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 </html>
 '''.format(desc=html.escape(info['description']), version=html.escape(info['version']),
            intro=md_inline(info['intro'], base=''),
-           contributing=md_inline(info['contributing'], base=''), book=book, repo=REPO, hero=hero,
+           contributing=md_inline(info['contributing'], base=''),
+           why=''.join('<p class="section-note">%s</p>' % md_inline(p, base='') for p in info['why']), book=book, repo=REPO, hero=hero,
            groups=_tracks_html(tracks, entries), screens=screens, table=table, steps=steps,
            docs=doc_list, sha=info['sha'], short=info['sha'][:7])
 
@@ -420,7 +431,8 @@ def project_info(root=ROOT):
                          text=True).stdout.strip() or 'main'
     return dict(description=re.search(r'^description = "(.+)"$', pyproject, re.M).group(1),
                 version=sources.sketch_version(sketch), intro=readme_intro(root),
-                contributing=readme_contributing(root), sha=sha)
+                contributing=readme_contributing(root),
+                why=readme_section('Why it exists', root), sha=sha)
 
 
 def build(out):
