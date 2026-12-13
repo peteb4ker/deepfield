@@ -92,3 +92,14 @@ def test_the_header_links_the_issues_and_welcomes_contributions(tmp_path):
     assert '<a class="button" href="%s/issues">Ideas and issues</a>' % build_site.REPO in header
     assert '<p class="contribute">Contributions are welcome.' in header
     assert header.index('Ideas and issues') < header.index('class="contribute"')
+
+
+def test_the_page_says_why_deepfield_exists_from_the_readme(tmp_path):
+    why = build_site.readme_section('Why it exists')
+    assert len(why) == 2 and why[0].startswith('Eurorack is infinitely configurable')
+    shots = build_site.render_screens(tmp_path)
+    html = build_site.page(build_site.project_info(), [], build_site.bank(), shots, build_site.playing(),
+                           build_site.docs_index(), build_site.getting_started(), 'book.pdf', tmp_path)
+    section = html.split('<section id="why"', 1)[1].split('</section>', 1)[0]
+    assert all(p in section for p in why)
+    assert html.index('id="why"') < html.index('id="listen"')
