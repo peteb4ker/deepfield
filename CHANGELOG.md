@@ -13,6 +13,10 @@ is `VERSION` in `sketch.py`.
   shimmer, with a 600 ms attack.
 - Soft, a new lead on PC 4: triangle and sine, a warm low-pass, a 30 ms
   attack, slow vibrato and a 120 ms glide.
+- Saw, Hook and Soft no longer glide, so each note starts on its own pitch.
+- Saw and Hook run at flat resonance (0.7, down from 1.8 and 1.0). Saw's cutoff
+  rises from 350 Hz to 700 Hz to keep its brightness and its CC 74 range, and
+  both levels are raised to match the bank.
 - The patch browse narrows its blocks so all seven pads fit the box.
 
 ## v0.46 (2026-12-12)

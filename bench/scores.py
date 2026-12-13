@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 
 PAD_SYNTH, LEAD_SYNTH = 1, 2
 AM7 = (57, 60, 64, 67)          # A minor 7th around middle C
-# The lead preview as (note, beats); None is a rest: A4 for two beats, then a glide up a
-# fifth to E5, held for the vibrato.
+# The lead preview as (note, beats); None is a rest: A4 for two beats, then up a fifth
+# to E5, held for the vibrato.
 PHRASE = ((69, 2.0), (76, 4.0))
 
 

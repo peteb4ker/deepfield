@@ -42,7 +42,7 @@ KIND_TITLE = {'pad': 'Pads', 'stab': 'Chord stabs', 'lead': 'Leads'}
 KIND_NOTE = {
     'pad': 'MIDI channel 1. A held Am7 chord with its slow attack and drift, then the tail.',
     'stab': 'MIDI channel 1. Each note plays a whole chord, here in off-beat sixteenths, then the echo.',
-    'lead': 'MIDI channel 2. Two notes, A4 gliding up to a held E5, then the echo.',
+    'lead': 'MIDI channel 2. Two notes, A4 then a held E5, then the echo.',
 }
 
 

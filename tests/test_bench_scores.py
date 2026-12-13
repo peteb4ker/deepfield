@@ -57,7 +57,7 @@ def test_lead_phrase_plays_the_phrase_detached_at_tempo():
     assert s.duration == pytest.approx(last_off + 4.0)
 
 
-def test_phrase_glides_between_two_notes():
+def test_phrase_plays_two_notes():
     assert len({n for n, _b in scores.PHRASE if n is not None}) == 2
 
 

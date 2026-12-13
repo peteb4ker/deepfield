@@ -195,14 +195,14 @@ LEAD_VEL_SENS = 0.25      # softest note ~15 dB down
 #   waves                     ('unison') the left and right sides' waves
 LEADS = {
     # General-purpose saw lead.
-    'saw': dict(voice='unison', copies=4, layers=1, layer_oct=0.0, cents=7, width=0.8, level=1.0,
-                glide_ms=60, cutoff_hz=350, resonance=1.8, filter_env_oct=3.5,
+    'saw': dict(voice='unison', copies=4, layers=1, layer_oct=0.0, cents=7, width=0.8, level=1.8,
+                glide_ms=0, cutoff_hz=700, resonance=0.7, filter_env_oct=3.5,
                 amp_env='8,1,400,0.8,300,0', filter_env='0,1,600,0.35,400,0',
                 vibrato_hz=5.2, vibrato_oct=0.004, drive=0, waves=(amy.SAW_DOWN, amy.SAW_DOWN)),
     # Big supersaw, 8 copies over +/-18 cents plus an octave up, bright,
     # fast filter envelope, a little soft-clip drive.
-    'hook': dict(voice='unison', copies=8, layers=2, layer_oct=1.0, cents=18, width=1.0, level=0.9,
-                 glide_ms=30, cutoff_hz=700, resonance=1.0, filter_env_oct=3.0,
+    'hook': dict(voice='unison', copies=8, layers=2, layer_oct=1.0, cents=18, width=1.0, level=1.1,
+                 glide_ms=0, cutoff_hz=700, resonance=0.7, filter_env_oct=3.0,
                  amp_env='3,1,250,0.85,200,0', filter_env='0,1,250,0.5,250,0',
                  vibrato_hz=5.5, vibrato_oct=0.003, drive=2.0, waves=(amy.SAW_DOWN, amy.SAW_DOWN)),
     # A near-sine whistle that warbles and
@@ -214,7 +214,7 @@ LEADS = {
     # detuned, a 30 ms attack, a gentle low-pass, slow vibrato and a 120 ms glide.
     'soft': dict(voice='unison', copies=2, layers=1, layer_oct=0.0, cents=6, width=0.7, level=1.3,
                  waves=(amy.TRIANGLE, amy.SINE),
-                 glide_ms=120, cutoff_hz=1200, resonance=0.7, filter_env_oct=1.0,
+                 glide_ms=0, cutoff_hz=1200, resonance=0.7, filter_env_oct=1.0,
                  amp_env='30,1,400,0.85,350,0', filter_env='0,1,400,0.6,350,0',
                  vibrato_hz=4.5, vibrato_oct=0.004, drive=0),
 }

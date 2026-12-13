@@ -21,10 +21,10 @@ change numbers follow bank order ([decisions](decisions.md)).
 | Pad | 5 | **Organ** | chord | A drawbar organ: triangles at the root, octave and twelfth, one copy a side ±5 cents apart, an 80 ms filter blip for the key click, a 250 ms decay to a 0.25 sustain. |
 | Pad | 6 | **Keys** | chord | Electric-piano chords: a minor 7th, triangle on the left and sine on the right, a quick bright filter blip, and a 900 ms decay to silence. |
 | Pad | 7 | **Strings** | unison | A string ensemble: 10 pulses (root and octave up) whose duty is swept by a 0.35 Hz LFO, left and right in opposite directions, for the shimmer. 600 ms attack. |
-| Lead | 1 | **Saw** | unison | 4 saws over ±7 cents, 60 ms glide, a 3.5-octave filter envelope, gentle vibrato. |
-| Lead | 2 | **Hook** | unison | A supersaw: 8 copies over ±18 cents plus an octave up, bright, a fast filter envelope, light soft-clip drive, 30 ms glide. |
+| Lead | 1 | **Saw** | unison | 4 saws over ±7 cents into a 700 Hz filter at flat resonance, a 3.5-octave filter envelope, gentle vibrato. |
+| Lead | 2 | **Hook** | unison | A supersaw: 8 copies over ±18 cents plus an octave up, bright, a fast filter envelope at flat resonance, light soft-clip drive. |
 | Lead | 3 | **Sirens** | pair | Two saws detuned against each other by a 2.5 Hz LFO (±35 cents each), one filter at 500 Hz on their sum, then a soft-clip whose drive rises from 0.6 to 4.8 with velocity: near-sine when soft, warbling and gritty when hard. Mono at the source. |
-| Lead | 4 | **Soft** | unison | Triangle on the left and sine on the right, lightly detuned, a warm low-pass, a 30 ms attack, slow vibrato and a 120 ms glide. Sits behind a vocal. |
+| Lead | 4 | **Soft** | unison | Triangle on the left and sine on the right, lightly detuned, a warm low-pass, a 30 ms attack and slow vibrato. Sits behind a vocal. |
 
 Every patch plays into the one space: a chorus, a dotted-8th echo timed to the clock, and a reverb, fixed at build time (`SPACE_*` in `sketch.py`, [decisions](decisions.md)).
 
@@ -37,7 +37,7 @@ These aren't built yet. Each has a recipe in AMY terms.
 | Pad | **Deep 9** | A minor 9th chord stab (root, minor 3rd, minor 7th, 9th): saw on the left, a 40% pulse on the right, a rounded filter blip, a 420 ms decay for the echo to carry. |
 | Pad | **Poly stab** | A pulse chord stab (duty 0.3 both sides), a minor 7th, a snappy filter envelope over 3.5 octaves, a 180 ms decay to a 0.3 sustain. |
 | Pad | **Air** | Triangle unison, wide (±25 cents), with octave and fifth layers. A gentle high-pass keeps it above the mix. |
-| Lead | **Reed** | Narrow pulse (duty about 0.25) into a band-pass or resonant low-pass for a nasal, woody tone. Delayed vibrato that fades in over about 400 ms. 90 ms glide. |
+| Lead | **Reed** | Narrow pulse (duty about 0.25) into a band-pass or resonant low-pass for a nasal, woody tone. Delayed vibrato that fades in over about 400 ms. |
 
 ## Open checks for the ideas
 

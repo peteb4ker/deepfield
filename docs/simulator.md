@@ -30,7 +30,7 @@ name them, as in `uv run python -m bench audition abyss hook`.
   for the echo. `scores_for(kind, tempo, voice)` picks scores by the sound's
   `voice`.
 - Leads play `phrase`: two notes at `TEMPO_BPM` (`PHRASE` in
-  `bench/scores.py`), A4 for two beats, then a glide up to E5 held for four,
+  `bench/scores.py`), A4 for two beats, then E5 held for four,
   then room for the echo.
 - CV1 is routed to the pad cutoff at +100 % with offset −50 % (`CV1_CUTOFF` in
   `bench/sim.py`, the routing the panel would set) and sits at 2.5 V, the
