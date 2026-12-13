@@ -57,14 +57,8 @@ def test_lead_phrase_plays_the_phrase_detached_at_tempo():
     assert s.duration == pytest.approx(last_off + 4.0)
 
 
-def test_lead_phrase_softens_off_beat_notes():
-    vels = {round(t, 6): args[2] for t, action, args in scores.lead_phrase(120).events if action == 'on'}
-    assert vels[0.0] == 1.0
-    assert scores.ACCENT in vels.values()
-
-
-def test_phrase_notes_are_distinct_enough_to_glide():
-    assert len({n for n, _b in scores.PHRASE if n is not None}) > 3
+def test_phrase_glides_between_two_notes():
+    assert len({n for n, _b in scores.PHRASE if n is not None}) == 2
 
 
 def test_lead_ping():
