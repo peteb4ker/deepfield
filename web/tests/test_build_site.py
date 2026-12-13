@@ -76,3 +76,17 @@ def test_the_hero_is_the_panel_loop_at_the_screens_size(tmp_path):
     with Image.open(tmp_path / movie) as im:
         assert im.format == 'WEBP' and im.is_animated and im.n_frames > 50
         assert im.size == build_site.png_size(tmp_path / shots[0][0])
+
+
+def test_the_readme_says_contributions_are_welcome():
+    assert build_site.readme_contributing().startswith('Contributions are welcome.')
+
+
+def test_the_header_links_the_issues_and_welcomes_contributions(tmp_path):
+    shots = build_site.render_screens(tmp_path)
+    html = build_site.page(build_site.project_info(), [], build_site.bank(), shots, build_site.controls(),
+                           build_site.docs_index(), build_site.getting_started(), 'book.pdf', tmp_path)
+    header = html.split('<header', 1)[1].split('</header>', 1)[0]
+    assert '<a class="button" href="%s/issues">Ideas and issues</a>' % build_site.REPO in header
+    assert '<p class="contribute">Contributions are welcome.' in header
+    assert header.index('Ideas and issues') < header.index('class="contribute"')

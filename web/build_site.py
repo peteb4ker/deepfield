@@ -130,6 +130,13 @@ def readme_intro(root=ROOT):
     return scope_line_paragraph((Path(root) / 'README.md').read_text())
 
 
+def readme_contributing(root=ROOT):
+    """The first paragraph of the README's "Contributing" section."""
+    text = (Path(root) / 'README.md').read_text()
+    section = text.split('## Contributing', 1)[1].split('\n## ', 1)[0]
+    return scope_line_paragraph(section)
+
+
 def scope_line_paragraph(text):
     para = []
     for line in text.splitlines()[1:]:
@@ -333,7 +340,9 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
         <a class="button primary" href="#listen">Listen</a>
         <a class="button" href="{book}">Patch book (PDF)</a>
         <a class="button" href="{repo}">Source on GitHub</a>
+        <a class="button" href="{repo}/issues">Ideas and issues</a>
       </nav>
+      <p class="contribute">{contributing}</p>
     </div>
     <div class="bezel">{hero}</div>
   </div>
@@ -398,7 +407,8 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 </body>
 </html>
 '''.format(desc=html.escape(info['description']), version=html.escape(info['version']),
-           intro=md_inline(info['intro'], base=''), book=book, repo=REPO, hero=hero,
+           intro=md_inline(info['intro'], base=''),
+           contributing=md_inline(info['contributing'], base=''), book=book, repo=REPO, hero=hero,
            groups=_tracks_html(tracks, entries), screens=screens, table=table, steps=steps,
            docs=doc_list, sha=info['sha'], short=info['sha'][:7])
 
@@ -409,7 +419,8 @@ def project_info(root=ROOT):
     sha = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True,
                          text=True).stdout.strip() or 'main'
     return dict(description=re.search(r'^description = "(.+)"$', pyproject, re.M).group(1),
-                version=sources.sketch_version(sketch), intro=readme_intro(root), sha=sha)
+                version=sources.sketch_version(sketch), intro=readme_intro(root),
+                contributing=readme_contributing(root), sha=sha)
 
 
 def build(out):
