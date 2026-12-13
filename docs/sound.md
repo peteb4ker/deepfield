@@ -12,7 +12,7 @@ rack where other modules cover bass and mono plucks.
 | Role | Aim |
 |---|---|
 | Pad | Deep, wide and evolving. Sits under the track and moves slowly. |
-| Lead | Stereo and singing, with glide. |
+| Lead | Stereo and singing. Each note starts on its own pitch, with no glide. |
 | Chord stab | Deep-house chord hits, short and with a strong attack, set in a wide space. |
 
 ## Design rules

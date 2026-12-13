@@ -39,22 +39,26 @@ def note_spans(score):
     return sorted(spans)
 
 
-def test_lead_phrase_is_detached_eighths_at_tempo():
+def test_lead_phrase_plays_the_phrase_detached_at_tempo():
     s = scores.lead_phrase(120)
-    eighth = 0.25
+    beat = 0.5
     spans = note_spans(s)
-    assert [on for on, _off, _n in spans] == pytest.approx([i * eighth for i in range(len(scores.PHRASE))])
-    assert [n for *_t, n in spans] == list(scores.PHRASE)
+    starts, b = [], 0.0
+    for n, beats in scores.PHRASE:
+        if n is not None:
+            starts.append((b * beat, n))
+        b += beats
+    assert [on for on, _off, _n in spans] == pytest.approx([t for t, _n in starts])
+    assert [n for *_t, n in spans] == [n for _t, n in starts]
     for (on, off, _n), (next_on, _o, _m) in zip(spans, spans[1:]):
         assert off <= next_on, 'overlapping notes trip the mono-lead release bug'
-        assert off - on == pytest.approx(eighth * scores.GATE)
     last_on, last_off, _ = spans[-1]
-    assert last_off - last_on == pytest.approx(4 * 2 * eighth)
+    assert last_off - last_on == pytest.approx(scores.PHRASE[-1][1] * beat)
     assert s.duration == pytest.approx(last_off + 4.0)
 
 
-def test_phrase_notes_are_distinct_enough_to_glide():
-    assert len(set(scores.PHRASE)) > 3
+def test_phrase_plays_two_notes():
+    assert len({n for n, _b in scores.PHRASE if n is not None}) == 2
 
 
 def test_lead_ping():

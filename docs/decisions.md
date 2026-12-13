@@ -25,6 +25,7 @@ How each decision works in detail lives in the linked docs.
 | 2026-11-28 | **Partial velocity sensitivity:** pad 0.2, lead 0.25, chord stabs 0.3. |
 | 2026-12-02 | **Patches in a bank play at the same loudness** (K-weighted, measured in the simulator). Trims go in each patch's `level`. |
 | 2026-12-10 | **The pad's LFOs are to be decorrelated** across voices, so chord notes don't drift in lockstep. Not built: blocked on AMY ([#7](https://github.com/peteb4ker/deepfield/issues/7)). |
+| 2026-12-13 | **The leads don't glide, and Saw and Hook run at flat resonance (0.7).** The two together gave a whooping attack on each new note. ([#8](https://github.com/peteb4ker/deepfield/issues/8)) |
 
 ## Bank
 
@@ -33,6 +34,7 @@ How each decision works in detail lives in the linked docs.
 | 2026-11-28 | **A small bank of switchable pads and leads**, chosen by program change. The contents are in [patches](patches.md). |
 | 2026-12-07 | **Program changes load the sketch's own patches in bank order, numbered from 1.** A new patch takes the next number. PC 0, or a number with no patch, keeps the sound that's playing. AMY's built-in presets never stay loaded. |
 | 2026-12-06 | **The board boots on Abyss (pad) and Hook (lead).** |
+| 2026-12-13 | **Keys and Strings join the pad bank as PC 6 and 7, and Soft joins the leads as PC 4**, picked by ear from simulator renders. ([#8](https://github.com/peteb4ker/deepfield/issues/8)) |
 | 2026-12-10 | **Legato is to be a per-lead option in the patch data**, set at build time, not a live control. Not built: blocked on AMY ([#6](https://github.com/peteb4ker/deepfield/issues/6)). |
 
 ## Control

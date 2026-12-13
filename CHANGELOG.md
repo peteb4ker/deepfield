@@ -3,6 +3,22 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.47 (2026-12-13)
+
+- Keys, a new chord stab on pad PC 6: electric-piano minor 7th chords, triangle
+  on the left and sine on the right, with a quick bright attack and a 900 ms
+  decay.
+- Strings, a new drifting pad on PC 7: a pulse string ensemble with the octave
+  up, its duty swept left and right against each other at 0.35 Hz for a
+  shimmer, with a 600 ms attack.
+- Soft, a new lead on PC 4: triangle and sine, a warm low-pass, a 30 ms
+  attack, slow vibrato and a 120 ms glide.
+- Saw, Hook and Soft no longer glide, so each note starts on its own pitch.
+- Saw and Hook run at flat resonance (0.7, down from 1.8 and 1.0). Saw's cutoff
+  rises from 350 Hz to 700 Hz to keep its brightness and its CC 74 range, and
+  both levels are raised to match the bank.
+- The patch browse narrows its blocks so all seven pads fit the box.
+
 ## v0.46 (2026-12-12)
 
 - No sound change for a patched input that's on. Each CV input is now on or off,

@@ -7,7 +7,9 @@ from dataclasses import dataclass, field
 
 PAD_SYNTH, LEAD_SYNTH = 1, 2
 AM7 = (57, 60, 64, 67)          # A minor 7th around middle C
-PHRASE = (69, 72, 76, 74, 72, 74, 76, 79)   # an A minor hook
+# The lead preview as (note, beats); None is a rest: A4 for two beats, then up a fifth
+# to E5, held for the vibrato.
+PHRASE = ((69, 2.0), (76, 4.0))
 
 
 @dataclass
@@ -45,17 +47,18 @@ GATE = 0.9   # note length as a share of the step. Not legato: on the one-voice 
              # the voice glides between detached notes anyway.
 
 
-def lead_phrase(tempo_bpm, notes=PHRASE, vel=1.0, last_hold_beats=4, tail=4.0):
-    """8th notes that glide into each other, a held last note for vibrato, then room
-    for the echo to repeat."""
-    eighth = 60.0 / tempo_bpm / 2
-    events, t = [], 0.0
-    for i, n in enumerate(notes):
-        last = i == len(notes) - 1
-        length = last_hold_beats * 2 * eighth if last else eighth * GATE
-        events.append((t, 'on', (LEAD_SYNTH, n, vel)))
-        events.append((t + length, 'off', (LEAD_SYNTH, n)))
-        t += eighth
+def lead_phrase(tempo_bpm, notes=PHRASE, vel=1.0, tail=4.0):
+    """The PHRASE at tempo: detached notes that glide into each other, the last note
+    held for vibrato, then room for the echo to repeat."""
+    beat = 60.0 / tempo_bpm
+    events, b = [], 0.0
+    for i, (n, beats) in enumerate(notes):
+        if n is not None:
+            last = i == len(notes) - 1
+            length = beats * beat if last else beats * beat * GATE
+            events.append((b * beat, 'on', (LEAD_SYNTH, n, vel)))
+            events.append((b * beat + length, 'off', (LEAD_SYNTH, n)))
+        b += beats
     end = max(e[0] for e in events)
     return Score('phrase', end + tail, events)
 
