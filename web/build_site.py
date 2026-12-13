@@ -145,6 +145,13 @@ def readme_intro(root=ROOT):
     return scope_line_paragraph((Path(root) / 'README.md').read_text())
 
 
+def readme_contributing(root=ROOT):
+    """The first paragraph of the README's "Contributing" section."""
+    text = (Path(root) / 'README.md').read_text()
+    section = text.split('## Contributing', 1)[1].split('\n## ', 1)[0]
+    return scope_line_paragraph(section)
+
+
 def scope_line_paragraph(text):
     para = []
     for line in text.splitlines()[1:]:
@@ -211,6 +218,7 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py', scale=SCREEN_SCALE):
     sk.ccs.update({sk.CC_BRIGHTNESS: 88, sk.CC_ECHO_THROW: 40, sk.CC_MOVEMENT: 64})
     sk.routing.update(SCREEN_ROUTING)
     sk.cv_now[0], sk.cv_now[1] = 2.5, 1.41
+    sk.cv_inputs[:] = [True, False]       # CV1 patched in, CV2 off
     sk.panel_read(SCREEN_MS)
     sk.panel_read_screen(SCREEN_MS)
     state = dict(sk.panel_values, pad_notes=3, lead_notes=1, cpu=0.42, cv=(2.5, 1.41))
@@ -239,8 +247,10 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py', scale=SCREEN_SCALE):
     p.turn(1, state, SCREEN_MS)
     shot('cv-tab', 'The CV tab, showing every route before you go in', p)
     p.press(state, SCREEN_MS)
-    shot('cv', 'Inside the CV page, each part\'s targets against CV1 and CV2, each cell drawn where its route puts the target', p)
-    p.turn(7, state, SCREEN_MS)
+    shot('cv', 'Inside the CV page, each part\'s targets against CV1 and CV2, each cell drawn where its route puts the target, with CV1\'s voltage and what the route adds at it', p)
+    p.turn(-1, state, SCREEN_MS)
+    shot('cv-jack', 'The CV2 jack under the cursor. CV2 is off, so its column is dimmed and a press turns it on', p)
+    p.turn(8, state, SCREEN_MS)
     p.press(state, SCREEN_MS)
     shot('cv-cell', 'Setting a CV route\'s amount and offset, and the sweep they make', p)
     shot('saver', 'The screensaver after a minute untouched, with two bands of drifting stars',
@@ -350,7 +360,9 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
         <a class="button primary" href="#listen">Listen</a>
         <a class="button" href="{book}">Patch book (PDF)</a>
         <a class="button" href="{repo}">Source on GitHub</a>
+        <a class="button" href="{repo}/issues">Ideas and issues</a>
       </nav>
+      <p class="contribute">{contributing}</p>
     </div>
     <div class="bezel">{hero}</div>
   </div>
@@ -416,8 +428,10 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
 </body>
 </html>
 '''.format(desc=html.escape(info['description']), version=html.escape(info['version']),
-           intro=md_inline(info['intro'], base=''), book=book, repo=REPO, hero=hero,
-           groups=_tracks_html(tracks, entries), screens=screens, table=table, play_note=md_inline(play_note), play_after=md_inline(play_after), steps=steps,
+           intro=md_inline(info['intro'], base=''),
+           contributing=md_inline(info['contributing'], base=''), book=book, repo=REPO, hero=hero,
+           groups=_tracks_html(tracks, entries), screens=screens, table=table, play_note=md_inline(play_note),
+           play_after=md_inline(play_after), steps=steps,
            docs=doc_list, sha=info['sha'], short=info['sha'][:7])
 
 
@@ -427,7 +441,8 @@ def project_info(root=ROOT):
     sha = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True,
                          text=True).stdout.strip() or 'main'
     return dict(description=re.search(r'^description = "(.+)"$', pyproject, re.M).group(1),
-                version=sources.sketch_version(sketch), intro=readme_intro(root), sha=sha)
+                version=sources.sketch_version(sketch), intro=readme_intro(root),
+                contributing=readme_contributing(root), sha=sha)
 
 
 def build(out):

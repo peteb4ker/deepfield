@@ -65,7 +65,7 @@ control in these tables, and CV1 and CV2 reach them through the
 | CC 123, ch 1 or 2 | All notes off | Releases every note of the part, both sides of the lead |
 | MIDI ch 3–16 | Nothing | Ignored, because no synth listens on them |
 | MIDI clock (F8, FA, FC) | Tempo | The space's echo keeps a dotted 8th at the clock's tempo; the drifting pads' filter and pan drift run one cycle per 8 bars. The board picks up a new tempo within about 1–2 s. With no clock, the tempo is 124 BPM |
-| CV1, CV2 | Whatever the CV page routes them to | Nothing until routed. See [CV routing](#cv-routing) |
+| CV1, CV2 | Whatever the CV page routes them to | Nothing until the input is turned on and routed. See [CV routing](#cv-routing) |
 
 ## CV routing
 
@@ -73,8 +73,22 @@ Each target takes an attenuverter from each CV input. It has an amount and an
 offset, each −100 to +100 % of the target's full range in 5 % steps. The target
 is its MIDI value plus, for each input, amount × volts / 5 V + offset, clamped to
 its range. 0 V adds nothing, so at +100 % a 0–5 V source sweeps the whole range
-upward. An unpatched CV2 reads about 1.41 V ([hardware](hardware.md#cv-inputs)),
-so an amount on an unpatched input moves its target.
+upward.
+
+### Turning an input on
+
+Each CV input is on or off, and turning it on is how you patch it into the
+instrument. This works around a hardware limit: the board can't sense whether
+a cable is plugged in, and an empty jack reads about 1.41 V rather than 0 V
+([hardware](hardware.md#cv-inputs)). An input that's on adds what it reads to
+its routes, 1.41 V included, so turn an input on when a cable is in it and off
+when it isn't.
+
+- An input that's off reads 0 V for every route, the cutoffs included.
+- You turn an input on or off from its jack on the CV page. The setting is
+  saved with the routing, so the board starts with its inputs as you left them,
+  with or without the panel.
+- With nothing saved, both inputs start off.
 
 | Target | Full range | How CV reaches it |
 |---|---|---|
@@ -88,8 +102,9 @@ so an amount on an unpatched input moves its target.
 
 - The routing belongs to the part, so a program change keeps it.
 - You set it on the panel's CV page. It's saved on the board in
-  `/user/current/cv_routing.txt` when a cell closes. `sketch.py` has no routing
-  of its own, so with no saved file, CV does nothing. If the file can't be
+  `/user/current/cv_routing.txt` when a cell closes or an input is turned on or
+  off. `sketch.py` has no routing of its own, so with no saved file, CV does
+  nothing. If the file can't be
   read, the board ignores it and boots with no routing.
 - Pad cutoff at CV1 +100 %, offset −50 % gives 2 octaves below to 2 above the
   patch's cutoff over 0–5 V, centered at 2.5 V.
@@ -124,7 +139,8 @@ where it was left.
 ### System page
 
 The System page shows CPU with its warning mark, CV1 and CV2 by their jacks
-with their volts, the held notes per part and the tempo. The version is in the
+with their volts, the held notes per part and the tempo. An input that's off
+has an empty jack and reads `off`. The version is in the
 footer.
 
 ![The System tab](screens/system.png)
@@ -140,7 +156,15 @@ edge shows where you are in the list.
 
 ![The CV tab, the focus on the tabs](screens/cv-tab.png)
 ![In the CV page, the cursor on cv1 > pad cutoff](screens/cv.png)
+![The CV2 jack under the cursor, CV2 off](screens/cv-jack.png)
 ![CV page with a cell open](screens/cv-cell.png)
+
+- **A jack** is its input's switch. Press on it to turn the input on or off.
+  The jack is a filled circle while its input is on and an empty circle while
+  it's off. An input that's off also draws its column dimmed, with no live
+  tick.
+  With a jack under the cursor, the footer says `on` or `off`, and the input's
+  voltage while it's on.
 
 - **A cell** draws where its route puts the target. The cell's center is the
   target's MIDI value and its edges ±100 % of its range. A thin line runs from
@@ -149,12 +173,15 @@ edge shows where you are in the list.
   alone is a block at the offset. An empty cell is a dim dot.
 - **The cursor** is the inverse plate on a cell. Its row's word and its
   column's jack light up, and the footer names the route, such as
-  `cv1 > pad cutoff`, with its amount and offset.
+  `cv1 > pad cutoff`, with its amount and offset. While the input is on, the
+  footer also shows its voltage to 0.1 V and, after `=`, what the route adds at
+  that voltage in % of the target's range. An empty jack shows about `1.4v`.
+  While the input is off, the footer shows `off`.
 - **An open cell** shows the route on its title strip, its amount and offset,
   and the same span drawn large with 0 V and 5 V marked.
 
-In the cells, turn moves row by row, CV1 then CV2, and stops at the first and
-last cells. An open cell sits in the modal box, where fast turns take bigger
+In the page, turn moves from the CV1 jack to the CV2 jack, then through the
+cells row by row, CV1 then CV2, and stops at the CV1 jack and the last cell. An open cell sits in the modal box, where fast turns take bigger
 steps.
 
 ### Home screen

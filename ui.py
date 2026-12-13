@@ -352,15 +352,22 @@ CV_ROWS = (('cutoff', 'pad', 'cutoff'), ('drift', 'pad', 'drift'), ('bright', 'l
            ('reverb', 'space', 'reverb'))
 CV_VISIBLE = 4                 # rows on screen at once: they fit under three part headers
 CV_CELLS = 2 * len(CV_ROWS)    # row-major: a row's CV1 cell, then its CV2 cell
+CV_JACK_CELLS = 2              # before the cells, the cursor's stops on the CV1 and CV2 jacks (cells -2, -1)
 CV_MAX_UI = 100
 CV_STEP_UI = 5
 CV_FIELDS = ('amount', 'offset')
 _NO_ROUTE = (0, 0, 0, 0)
+_NO_INPUTS = (False, False)
 
 
 def cv_route(state, target):
     """The target's [CV1 amount, CV1 offset, CV2 amount, CV2 offset] in %."""
     return state.get('cv_routing', {}).get(target) or _NO_ROUTE
+
+
+def cv_inputs(state):
+    """CV1 and CV2 on (patched in) or off."""
+    return state.get('cv_inputs', _NO_INPUTS)
 
 
 def focus_ring(state):
@@ -393,7 +400,7 @@ class Panel:
         self.live = [None] * len(STILL_KEYS)   # the state's own values, put back after a still redraw
         self.flash_until = 0      # the "loaded" flash after a patch change
         self.cv_in = False        # the menu's focus is in the CV page's cells (else on the tabs)
-        self.cv_cell = 0          # the CV page's cell (0..CV_CELLS-1)
+        self.cv_cell = 0          # the CV page's cell (0..CV_CELLS-1), or a jack (-2: CV1, -1: CV2)
         self.cv_top = 0           # the CV page's first row on screen
         self.cv_field = 0         # an open cell's field: 0 amount, 1 offset
         self.cv_undo = None       # an open cell's (amount, offset) when it opened: hold puts them back
@@ -451,8 +458,9 @@ class Panel:
     def _turn_cv(self, delta, state, now):
         if not self.editing:
             cell = self.cv_cell + delta
-            self.cv_cell = 0 if cell < 0 else cell if cell < CV_CELLS else CV_CELLS - 1
-            row = self.cv_cell // 2
+            self.cv_cell = (-CV_JACK_CELLS if cell < -CV_JACK_CELLS else cell if cell < CV_CELLS
+                            else CV_CELLS - 1)
+            row = self.cv_cell // 2 if self.cv_cell >= 0 else 0
             if row < self.cv_top:
                 self.cv_top = row
             elif row >= self.cv_top + CV_VISIBLE:
@@ -498,6 +506,9 @@ class Panel:
             self.cv_in = True           # into the cells, the cursor where it was left
             return []
         if self.page == 'cv':
+            if self.cv_cell < 0:        # a jack: turn its input on or off (#48)
+                j = self.cv_cell + CV_JACK_CELLS
+                return [('cv_input', j, not cv_inputs(state)[j])]
             if not self.editing:
                 r = cv_route(state, CV_ROWS[self.cv_cell // 2][0])
                 k = 2 * (self.cv_cell % 2)
@@ -608,7 +619,7 @@ class Panel:
             return LED_WARN if (now // BLINK_MS) % 2 == 0 else LED_OFF
         if self.editing or now - self.last_input < LED_PART_MS:
             if self.page == 'cv' and self.cv_in:
-                zone = CV_ROWS[self.cv_cell // 2][1]
+                zone = CV_ROWS[self.cv_cell // 2][1] if self.cv_cell >= 0 else 'cv'   # a jack: the lead's color
             else:
                 zone = PART_OF[self.focus]
             if zone == 'pad':
@@ -629,7 +640,7 @@ class Panel:
             draw_info(fb, state)
             draw_tabs(fb, 'info', True)
         elif self.page == 'cv':
-            draw_cv(fb, state, self.cv_cell if self.cv_in else -1, self.editing, self.cv_top)
+            draw_cv(fb, state, self.cv_cell if self.cv_in else None, self.editing, self.cv_top)
             draw_tabs(fb, 'cv', not self.cv_in)
             if self.editing:
                 row = CV_ROWS[self.cv_cell // 2]
@@ -1468,7 +1479,8 @@ def draw_tabs(fb, page, focused):
 
 def draw_info(fb, state):
     """The System page, in the CV page's grammar: under the tabs, CPU with its warning mark,
-    each CV in by its jack, held notes and the tempo; the version in the footer."""
+    each CV in by its jack (filled while on, empty and reading `off` while off), held notes
+    and the tempo; the version in the footer."""
     fb.hline(0, CV_HEAD_RULE, W, RULE)
     cpu = state.get('cpu', 0)
     text(fb, 'cpu', 2, 14, MID)
@@ -1476,10 +1488,14 @@ def draw_info(fb, state):
     meter(fb, 2, 24, W - 4, 5, cpu, CPU_WARN)
     for i in range(2):
         v = state.get('cv', (0, 0))[i]
+        on = cv_inputs(state)[i]
         y = 36 + i * 18
-        cv_jack(fb, 5, y, i, False)
-        text_right(fb, '%.2fv' % v, W - 2, y, SOFT)
-        meter(fb, 2, y + 10, W - 4, 3, max(0.0, min(1.0, v / 5.0)), None)
+        cv_jack(fb, 5, y, i, False, on)
+        if on:
+            text_right(fb, '%.2fv' % v, W - 2, y, SOFT)
+        else:
+            text_right(fb, 'off', W - 2, y, MID)
+        meter(fb, 2, y + 10, W - 4, 3, max(0.0, min(1.0, v / 5.0)) if on else 0.0, None)
     text(fb, 'notes', 2, 74, MID)
     text_right(fb, 'pad %d  lead %d' % (state.get('pad_notes', 0), state.get('lead_notes', 0)), W - 2, 74, SOFT)
     text(fb, 'tempo', 2, 86, MID)
@@ -1498,6 +1514,8 @@ CV_CELL_HALF = 14          # px either side of a cell's center: +/-100 % of the 
 CV_ROW_H = 12              # px: a target's row
 CV_PART_H = 10             # px: a part's header row
 CV_FOOT_RULE = 97          # px: the rule over the footer
+CV_FOOT_AMT_R = 44         # px: the footer's amount, right-aligned here (after 'amt')
+CV_FOOT_OFS_R = 89         # px: its offset (after 'ofs'); then '=' and what the route adds, at the right
 ICONS[74] = ICONS[71]      # the lead's cutoff: the same low-pass slope as the pad's (2026-12-11)
 CV_ICON = {'cutoff': ('@71', ICONS[71]), 'drift': ('@76', ICONS[76]), 'bright': ('@74', ICONS[74]),
            'echo': ('@75', ICONS[75]), 'grit': ('@77', ICONS[77]), 'reverb': ('@91', ICONS[91]),
@@ -1519,20 +1537,65 @@ def signed(fb, v, right, y, col, scale=1):
     return w
 
 
-def cv_jack(fb, cx, y, j, lit):
-    """An input's jack in the column head: a square ring and its number."""
-    col = HI if lit else MID
-    fb.rect(cx - 3, y, 7, 7, col)
-    for dx, dy in ((-3, 0), (3, 0), (-3, 6), (3, 6)):
-        fb.pixel(cx + dx, y + dy, BLACK)
-    fb.fill_rect(cx - 1, y + 2, 3, 3, col)
+def cv_jack(fb, cx, y, j, lit, on=True, cursor=False):
+    """An input's jack in the column head and its number: a filled circle while the input is
+    on, an empty one while it's off (#48). On the inverse plate under the cursor (the jack is
+    its input's switch)."""
+    if cursor:
+        fb.fill_rect(cx - 5, y - 1, 18, 9, HI)
+        col = BLACK
+    else:
+        col = HI if lit else MID
+    fb.hline(cx - 1, y, 3, col)               # a 7 px circle
+    fb.hline(cx - 1, y + 6, 3, col)
+    fb.vline(cx - 3, y + 2, 3, col)
+    fb.vline(cx + 3, y + 2, 3, col)
+    for dx, dy in ((-2, 1), (2, 1), (-2, 5), (2, 5)):
+        fb.pixel(cx + dx, y + dy, col)
+    if on:
+        fb.fill_rect(cx - 2, y + 2, 5, 3, col)
+        fb.hline(cx - 1, y + 1, 3, col)
+        fb.hline(cx - 1, y + 5, 3, col)
     text(fb, _DIGITS[j + 1], cx + 6, y, col)
+
+
+def volts_right(fb, tenths, right, y, col):
+    """A voltage in tenths of a volt (14: 1.4v, -43: -4.3v; from 10 V whole volts, -100: -10v),
+    right-aligned at `right`, drawn a character at a time (no string per value)."""
+    mag = -tenths if tenths < 0 else tenths
+    x = right - text_width('v')
+    text(fb, 'v', x, y, col)
+    if mag >= 100:
+        whole = (mag + 5) // 10
+    else:
+        x -= 6
+        text(fb, _DIGITS[mag % 10], x, y, col)
+        x -= text_width('.') + 1
+        text(fb, '.', x, y, col)
+        whole = mag // 10
+    x -= digit_count(whole) * 6
+    number(fb, whole, x, y, col)
+    if tenths < 0:
+        text(fb, '-', x - 6, y, col)
+
+
+def cv_tenths(v):
+    """Volts to the tenths the CV page shows."""
+    return int(v * 10 + (0.5 if v >= 0 else -0.5))
+
+
+def cv_adds(amount, offset, tenths):
+    """What a route adds to its target, in % of its range, at the shown voltage: amount x
+    volts / 5 V + offset (the sketch's CV_FULL_SCALE_V)."""
+    v = offset * 50 + amount * tenths     # in 1/50 %
+    return (v + 25) // 50 if v >= 0 else -((25 - v) // 50)
 
 
 def cv_span(fb, x0, x1, y, amount, offset, volts, ink, thin):
     """Where a route puts its target, over x0..x1 (+/-100 % of its range, the MIDI value in the
     middle): a thin line from the middle to the offset, a thick span over what 0-5 V adds,
-    and a tick where `volts` puts it now. An offset alone is a block at the offset."""
+    and a tick where `volts` puts it now (none with `volts` None: the input is off). An offset
+    alone is a block at the offset."""
     cx = (x0 + x1) // 2
     half = (x1 - x0) // 2
     a = cx + offset * half // CV_MAX_UI
@@ -1544,8 +1607,9 @@ def cv_span(fb, x0, x1, y, amount, offset, volts, ink, thin):
     if amount:
         lo, hi = (a, b) if a < b else (b, a)
         fb.fill_rect(lo, y + 2, hi - lo + 1, 3, ink)
-        n = cx + int((offset + amount * volts / 5.0) * half / CV_MAX_UI)
-        fb.vline(x0 if n < x0 else x1 if n > x1 else n, y, 7, ink)
+        if volts is not None:
+            n = cx + int((offset + amount * volts / 5.0) * half / CV_MAX_UI)
+            fb.vline(x0 if n < x0 else x1 if n > x1 else n, y, 7, ink)
     else:
         fb.fill_rect(a - 1, y + 1, 3, 5, ink)
     return a, b
@@ -1556,12 +1620,16 @@ def draw_cv(fb, state, cell, editing, top=0):
     word), by CV1 and CV2. CV_VISIBLE rows from row `top` show, a part's header over the
     first of its rows on screen, with a scroll bar on the left edge. The cursor's cell is the
     inverse plate; its row's word and its column's jack light up; the footer names the route
-    with its amount and offset. Under an open cell only the jacks show. With `cell` -1 (the
-    menu's focus on the tabs) no cell has the cursor and the footer is empty. The menu's tabs
+    with its amount and offset, and while its input is on, the input's voltage and what the
+    route adds at it. The jacks are their inputs' switches (cells -2 and -1): an input that's
+    off is dimmed, its column too. Under an open cell only the jacks show. With `cell` None (the
+    menu's focus on the tabs) nothing has the cursor and the footer is empty. The menu's tabs
     go over the header's left (draw_tabs)."""
-    cur_row, cur_col = (cell // 2, cell % 2) if cell >= 0 else (-1, -1)
+    on_in = cv_inputs(state)
+    jack = cell + CV_JACK_CELLS if cell is not None and cell < 0 else -1
+    cur_row, cur_col = (cell // 2, cell % 2) if cell is not None and cell >= 0 else (-1, -1)
     for j in range(2):
-        cv_jack(fb, CV_CELL_CX[j] - 3, 1, j, j == cur_col)
+        cv_jack(fb, CV_CELL_CX[j] - 3, 1, j, j == cur_col, on_in[j], j == jack)
     fb.hline(0, CV_HEAD_RULE, W, RULE)
     if editing:
         return                 # under an open cell's box: the title and the jacks only
@@ -1598,26 +1666,43 @@ def draw_cv(fb, state, cell, editing, top=0):
                 fb.fill_rect(x0 - 1, y - 2, x1 - x0 + 3, 11, HI)
             amount, offset = r[2 * j], r[2 * j + 1]
             if amount or offset:
-                fb.pixel(cx, y + 6, BLACK if on else MID)
-                cv_span(fb, x0, x1, y, amount, offset, cv[j],
-                        BLACK if on else SOFT, BLACK if on else MID)
+                fb.pixel(cx, y + 6, BLACK if on else MID if on_in[j] else RULE)
+                if on:
+                    ink, thin = BLACK, BLACK
+                else:
+                    ink, thin = (SOFT, MID) if on_in[j] else (RULE, RULE)
+                cv_span(fb, x0, x1, y, amount, offset, cv[j] if on_in[j] else None, ink, thin)
             else:
                 fb.pixel(cx, y + 3, BLACK if on else RULE)
         y += CV_ROW_H
     fb.hline(0, CV_FOOT_RULE, W, RULE)
+    fy = CV_FOOT_RULE + 5
+    if jack >= 0:              # a jack: its input, on or off, and its voltage while on
+        text(fb, 'cv1' if jack == 0 else 'cv2', 2, fy, HI)
+        text(fb, 'on' if on_in[jack] else 'off', 22, fy, HI if on_in[jack] else MID)
+        if on_in[jack]:
+            volts_right(fb, cv_tenths(cv[jack]), W - 2, fy, SOFT)
+        return
     if cur_row < 0:
         return
     target, part, word = CV_ROWS[cur_row]
     r = cv_route(state, target)
-    fy = CV_FOOT_RULE + 5
     text(fb, 'cv1' if cur_col == 0 else 'cv2', 2, fy, HI)
     text(fb, '>', 22, fy, MID)
     text(fb, part, 32, fy, HI)
     text(fb, word, 32 + text_width(part) + 6, fy, HI)
+    amount, offset = r[2 * cur_col], r[2 * cur_col + 1]
     text(fb, 'amt', 2, fy + 13, MID)
-    signed(fb, r[2 * cur_col], 52, fy + 13, SOFT)
-    text(fb, 'ofs', 66, fy + 13, MID)
-    signed(fb, r[2 * cur_col + 1], 116, fy + 13, SOFT)
+    signed(fb, amount, CV_FOOT_AMT_R, fy + 13, SOFT)
+    text(fb, 'ofs', CV_FOOT_AMT_R + 5, fy + 13, MID)
+    signed(fb, offset, CV_FOOT_OFS_R, fy + 13, SOFT)
+    if on_in[cur_col]:         # the input's voltage, and what the route adds at it
+        tenths = cv_tenths(cv[cur_col])
+        volts_right(fb, tenths, W - 2, fy, SOFT)
+        text(fb, '=', CV_FOOT_OFS_R + 4, fy + 13, MID)
+        signed(fb, cv_adds(amount, offset, tenths), W - 2, fy + 13, HI)
+    else:
+        text_right(fb, 'off', W - 2, fy, MID)
 
 
 def cv_modal(fb, row, j, r, field, volts):
@@ -1776,6 +1861,9 @@ def warm_jobs(pad_bank, lead_bank, version=''):
                    ('ofs', MID), ('cv1', HI), ('cv2', HI), ('pad', HI), ('lead', HI), ('0v', MID),
                    ('5v', MID), ('cv1', BLACK), ('cv2', BLACK), ('>', BLACK), ('pad', BLACK),
                    ('lead', BLACK), ('space', MID), ('space', HI), ('space', BLACK)):
+        add(t, col)
+    for t, col in (('on', HI), ('off', MID), ('=', MID), ('1', RULE), ('2', RULE), ('1', BLACK),
+                   ('2', BLACK)):     # the jacks' switches (#48)
         add(t, col)
     for row in CV_ROWS:
         for col in (SOFT, HI, BLACK):

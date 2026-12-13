@@ -37,13 +37,24 @@ The encoder's LED shows through a hole drilled in the panel.
 ## CV inputs
 
 - Two inputs on an ADS1015, 12-bit. The jacks tolerate ±10 V, but readings clip
-  at about +6.3 V. The step is about 5 mV (about 6 cents at 1 V/oct).
+  at about +6.3 V. The step is about 8 mV (about 10 cents at 1 V/oct): an
+  empty input steps between 1.406 and 1.414 V.
 - Refreshed in the background about every 5.8 ms (one audio block).
 - `amyboard.cv_in(channel=0)` reads CV1 in volts, and `channel=1` reads CV2.
 - In AMY `CtrlCoefs`, CV1 is `ext0` and CV2 is `ext1`, in volts. On `freq` and
   `filter_freq` they act in octaves per volt, as in
   `freq = const * 2^(ext0 * volts)`.
-- An unpatched input reads above 0 V. CV2 reads a steady 1.41 V unpatched.
+- An empty input reads about +1.41 V. Each input's ADC pin sits on a divider
+  biased from the 3.3 V supply, so that negative voltages land inside the
+  ADC's range. The jack's switch pad is in no net, so an empty jack isn't held at
+  0 V, and the pin settles at the bias. The board reads 1.406–1.414 V on both
+  inputs, steady over 10 s, and software can't tell that apart from a source
+  held at 1.41 V. The CV page's on/off switch covers it
+  ([control map](control-map.md#turning-an-input-on)).
+- A driving source needs a low output impedance, below about 1 kΩ, for the bias
+  to work as designed.
+- An input that's off on the CV page is held at 0 V through the firmware's
+  override ([board notes](board-notes.md#cv-inputs)).
 
 ## CV outputs
 

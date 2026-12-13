@@ -106,7 +106,11 @@ because it rewrites `sketch.py`.
 | `CHANGELOG.md` | What changed in each version |
 | `.claude/` | Agent tooling: a skill that renders a printable patch book, and one that keeps the docs consistent |
 
-Open work is tracked in [issues](https://github.com/peteb4ker/deepfield/issues).
+
+## Contributing
+
+Contributions are welcome. Open an [issue](https://github.com/peteb4ker/deepfield/issues)
+to report a problem or suggest an idea, or send a pull request.
 
 ## Credits
 

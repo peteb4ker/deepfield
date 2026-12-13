@@ -117,9 +117,12 @@ def route_messages(target, playing, routing, ccs):
     return []
 
 
-def routing_text(routing):
-    """The routing file's text: a line per routed target, its name then its four values."""
+def routing_text(routing, inputs=CV_INPUTS_DEFAULT):
+    """The routing file's text: an 'inputs' line while either input is on (1 on, 0 off), then a
+    line per routed target, its name then its four values."""
     lines = []
+    if inputs[0] or inputs[1]:
+        lines.append('inputs %d %d\n' % (1 if inputs[0] else 0, 1 if inputs[1] else 0))
     for target in CV_TARGETS:
         r = route(routing, target)
         if r:
@@ -132,7 +135,7 @@ def parse_routing(text):
     routing = {}
     for line in text.split('\n'):
         words = line.split()
-        if not words:
+        if not words or words[0] == 'inputs':
             continue
         if len(words) != 5 or words[0] not in CV_TARGETS or words[0] in routing:
             raise ValueError('bad CV routing line: %r' % line)
@@ -142,6 +145,19 @@ def parse_routing(text):
                 raise ValueError('bad CV routing value: %r' % line)
         routing[words[0]] = values
     return routing
+
+
+def parse_inputs(text):
+    """The routing file's CV1 and CV2 on/off: its 'inputs' line, else CV_INPUTS_DEFAULT. Raises
+    ValueError on a bad line."""
+    inputs = list(CV_INPUTS_DEFAULT)
+    for line in text.split('\n'):
+        words = line.split()
+        if words and words[0] == 'inputs':
+            if len(words) != 3 or words[1] not in ('0', '1') or words[2] not in ('0', '1'):
+                raise ValueError('bad CV inputs line: %r' % line)
+            inputs = [words[1] == '1', words[2] == '1']
+    return inputs
 
 
 def drift_hz(tempo_bpm):

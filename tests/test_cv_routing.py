@@ -116,6 +116,25 @@ def test_a_bad_routing_file_is_refused(sk, text):
         sk.parse_routing(text)
 
 
+def test_the_inputs_save_on_their_own_line_only_while_one_is_on(sk):
+    assert sk.routing_text(ROUTED, [False, False]) == sk.routing_text(ROUTED)
+    text = sk.routing_text(ROUTED, [True, False])
+    assert text.startswith('inputs 1 0\n')
+    assert sk.parse_inputs(text) == [True, False]
+    assert sk.parse_routing(text) == ROUTED
+    assert sk.parse_inputs(sk.routing_text(ROUTED)) == [False, False]
+
+
+@pytest.mark.parametrize('text', ['inputs 1', 'inputs 1 2', 'inputs on off'])
+def test_a_bad_inputs_line_is_refused(sk, text):
+    with pytest.raises(ValueError):
+        sk.parse_inputs(text)
+
+
+def test_both_inputs_start_off(sk):
+    assert sk.CV_INPUTS_DEFAULT == (False, False)
+
+
 @pytest.fixture
 def board(tmp_path):
     """The sketch with its routing file in a temporary folder."""
@@ -152,6 +171,42 @@ def test_boot_plays_the_saved_routing(board, tmp_path, monkeypatch):
     assert osc_filters(board.amy.sent, board.PAD_SYNTH, board.OSC_L)['ext0'] == pytest.approx(0.8)
 
 
+class CvLocal:
+    """A stand-in for the firmware's tulip.cv_local, recording each call."""
+    def __init__(self):
+        self.calls = []
+
+    def cv_local(self, *args):
+        self.calls.append(args)
+
+    def __getattr__(self, name):          # the rest of tulip: does nothing
+        return lambda *args, **kw: None
+
+
+def test_boot_turns_the_saved_inputs_on_and_the_rest_off(board, tmp_path, monkeypatch):
+    tulip = CvLocal()
+    monkeypatch.setitem(sys.modules, 'tulip', tulip)
+    (tmp_path / 'cv_routing.txt').write_text('inputs 0 1\ncutoff 100 0 0 0\n')
+    board.boot()
+    assert board.cv_inputs == [False, True]
+    assert tulip.calls[:2] == [(0, 0.0), (1,)]
+
+
+def test_with_no_saved_inputs_boot_turns_both_off(board, monkeypatch):
+    tulip = CvLocal()
+    monkeypatch.setitem(sys.modules, 'tulip', tulip)
+    board.boot()
+    assert board.cv_inputs == [False, False]
+    assert tulip.calls[:2] == [(0, 0.0), (1, 0.0)]
+
+
+def test_a_bad_inputs_line_keeps_both_off_and_the_routing(board, tmp_path, capsys):
+    (tmp_path / 'cv_routing.txt').write_text('inputs 1 x\ncutoff 100 0 0 0\n')
+    assert board.load_inputs() == [False, False]
+    assert board.load_routing() == {'cutoff': [100, 0, 0, 0]}
+    assert 'CV inputs ignored' in capsys.readouterr().out
+
+
 def test_a_failed_save_keeps_playing(board, capsys):
     board.CV_ROUTING_FILE = '/no/such/folder/cv_routing.txt'
     board.routing.update(ROUTED)
@@ -172,6 +227,7 @@ def test_setting_a_filter_route_updates_the_filter_in_place(fresh):
 def test_cv_moves_echo_from_the_timer_once_it_moves_a_cc_step(fresh):
     volts = [0.0, 0.0]
     fresh.amyboard.cv_in = lambda channel=0: volts[channel]
+    fresh.cv_inputs[0] = True
     fresh.set_route('echo', 0, 100)
     fresh.amy.sent.clear()
     fresh.read_cv()
@@ -190,6 +246,7 @@ def test_cv_moves_echo_from_the_timer_once_it_moves_a_cc_step(fresh):
 
 def test_a_cc_from_midi_adds_to_the_cv(fresh):
     fresh.amyboard.cv_in = lambda channel=0: 1.0 if channel == 1 else 0.0
+    fresh.cv_inputs[1] = True
     fresh.set_route('grit', 2, 100)
     fresh.read_cv()
     fresh.amy.sent.clear()
@@ -205,6 +262,27 @@ def test_unrouting_puts_the_cc_back(fresh):
     fresh.amy.sent.clear()
     fresh.set_route('drift', 0, 0)
     assert fresh.amy.sent == fresh.cc_messages(fresh.CC_MOVEMENT, 30, fresh.playing)
+
+
+def test_an_input_thats_off_moves_nothing(fresh, monkeypatch):
+    tulip = CvLocal()
+    monkeypatch.setitem(sys.modules, 'tulip', tulip)
+    fresh.amyboard.cv_in = lambda channel=0: 1.41        # an empty jack
+    fresh.on_midi(bytes([0xB0, fresh.CC_MOVEMENT, 30]))
+    fresh.set_route('drift', 0, 100)
+    fresh.read_cv()
+    fresh.amy.sent.clear()
+    fresh.follow_cv()
+    assert fresh.cv_now == [0.0, 0.0]
+    assert fresh.amy.sent == fresh.cc_messages(fresh.CC_MOVEMENT, 30, fresh.playing)
+    fresh.set_cv_input(0, True)                          # patched in: the 1.41 V adds 28 %
+    assert tulip.calls == [(0,)] and fresh.routing_dirty[0]
+    fresh.read_cv()
+    fresh.amy.sent.clear()
+    fresh.follow_cv()
+    assert fresh.amy.sent == fresh.cc_messages(fresh.CC_MOVEMENT, 66, fresh.playing)
+    fresh.set_cv_input(0, False)
+    assert tulip.calls[-1] == (0, 0.0)
 
 
 def test_a_program_change_keeps_the_routing(fresh):
@@ -235,3 +313,21 @@ def test_the_panel_routes_and_saves_when_the_cell_closes(fresh, tmp_path):
     enc.events.append((0, 'press'))
     fresh.service()
     assert (tmp_path / 'cv_routing.txt').read_text() == 'cutoff 10 0 0 0\n'
+
+
+def test_the_panels_jack_turns_its_input_on_and_saves_it(fresh, tmp_path, monkeypatch):
+    from bench.oled import FakeDisplay, FakeEncoder
+    tulip = CvLocal()
+    monkeypatch.setitem(sys.modules, 'tulip', tulip)
+    fresh.CV_ROUTING_FILE = str(tmp_path / 'cv_routing.txt')
+    fresh.amyboard.PRESS, fresh.amyboard.HELD = 'press', 'held'
+    enc = FakeEncoder()
+    fresh.rig[0] = fresh.PanelRig(FakeDisplay(), enc, 0)
+    fresh.rig[0].splash_until = 0
+    panel = fresh.rig[0].panel
+    panel.page, panel.cv_in, panel.cv_cell = 'cv', True, -1      # the CV2 jack
+    panel.last_input = fresh.now_ms()
+    enc.events.append((0, 'press'))
+    fresh.service()
+    assert fresh.cv_inputs == [False, True] and tulip.calls == [(1,)]
+    assert (tmp_path / 'cv_routing.txt').read_text() == 'inputs 0 1\n'
