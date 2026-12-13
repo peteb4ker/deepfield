@@ -5,7 +5,7 @@ The bank the board plays and the ideas not yet built. The patch data itself is
 patch book reads both tables below.
 
 Every patch uses the same stereo voice: two saw, pulse, triangle or sine unison
-oscillators panned apart on an interleaved detune grid (`stereo_unison()`),
+oscillators panned apart, detuned unevenly so the copies don't beat in step (`stereo_unison()`),
 each with its own 24 dB low-pass filter. Unison groups add layers (an octave,
 a fifth, or a whole chord) inside each oscillator at little CPU cost. Program
 change numbers follow bank order ([decisions](decisions.md)).
@@ -36,6 +36,7 @@ These aren't built yet. Each has a recipe in AMY terms.
 |---|---|---|
 | Pad | **Deep 9** | A minor 9th chord stab (root, minor 3rd, minor 7th, 9th): saw on the left, a 40% pulse on the right, a rounded filter blip, a 420 ms decay for the echo to carry. |
 | Pad | **Poly stab** | A pulse chord stab (duty 0.3 both sides), a minor 7th, a snappy filter envelope over 3.5 octaves, a 180 ms decay to a 0.3 sustain. |
+| Pad | **String pluck** | A plucked string per side (AMY `KS`), plucked at different points left and right for width, through a 24 dB low-pass. Three tunings: bright (feedback 0.997, 3 kHz), muted (0.990, 1.2 kHz, 150 ms release) and long (0.999, 4 kHz, 1.5 s release). |
 | Pad | **Air** | Triangle unison, wide (±25 cents), with octave and fifth layers. A gentle high-pass keeps it above the mix. |
 | Lead | **Reed** | Narrow pulse (duty about 0.25) into a band-pass or resonant low-pass for a nasal, woody tone. Delayed vibrato that fades in over about 400 ms. |
 

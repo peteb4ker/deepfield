@@ -252,25 +252,34 @@ def test_lead_values_in_range(sk, key):
 
 # ---- unison_grid / stereo_unison ----
 
-@pytest.mark.parametrize('copies', range(2, 13))
-@pytest.mark.parametrize('cents', [5, 12, 18])
-def test_unison_grid_interleaves_an_even_spread(sk, copies, cents):
-    n_left, n_right, spacing, left_off, right_off = sk.unison_grid(copies, cents)
-    assert n_left + n_right == copies
-    assert n_left - n_right in (0, 1)
-    left = [left_off + i * spacing for i in range(n_left)]
-    right = [right_off + i * spacing for i in range(n_right)]
-    detunes = sorted(left + right)
+def side_detunes(sk, copies, cents):
+    n_left, n_right, l_sp, r_sp, l_off, r_off = sk.unison_grid(copies, cents)
+    return [l_off + i * l_sp for i in range(n_left)], [r_off + i * r_sp for i in range(n_right)]
+
+
+@pytest.mark.parametrize('copies', range(2, 17))
+@pytest.mark.parametrize('cents', [5, 12, 18, 25])
+def test_unison_grid_spreads_unevenly_within_the_detune(sk, copies, cents):
+    n_left, n_right, *_ = sk.unison_grid(copies, cents)
+    assert n_left + n_right == copies and n_left - n_right in (0, 1)
+    left, right = side_detunes(sk, copies, cents)
     d = cents / 1200
-    expected = [-d + i * 2 * d / (copies - 1) for i in range(copies)]
-    assert detunes == pytest.approx(expected)
-    # sides alternate across the spread
-    sides = ['L' if any(math.isclose(x, l) for l in left) else 'R' for x in detunes]
-    assert sides == ['L', 'R'] * (copies // 2) + ['L'] * (copies % 2)
+    assert min(left) == pytest.approx(-d) and max(left + right) <= d + 1e-12
+    assert all(abs(x) <= d + 1e-12 for x in left + right)
+    detunes = sorted(left + right)
+    assert all(b - a > 1e-6 for a, b in zip(detunes, detunes[1:])), 'no two copies line up'
+    if n_right > 1:
+        steps = {round(b - a, 9) for a, b in zip(detunes, detunes[1:])}
+        assert len(steps) > 1, 'uneven: the gaps between copies differ'
 
 
 def test_unison_grid_single_copy_has_no_spacing(sk):
-    assert sk.unison_grid(1, 10) == (1, 0, 0, -10 / 1200, -10 / 1200)
+    assert sk.unison_grid(1, 10) == (1, 0, 0, 0, -10 / 1200, 10 / 1200)
+
+
+def test_two_copies_sit_at_the_spread_edges(sk):
+    left, right = side_detunes(sk, 2, 6)
+    assert left == pytest.approx([-6 / 1200]) and right == pytest.approx([6 / 1200])
 
 
 def test_stereo_unison_builds_a_panned_pair(sk):
@@ -278,9 +287,9 @@ def test_stereo_unison_builds_a_panned_pair(sk):
     left, right = msgs
     assert (left['osc'], right['osc']) == (sk.OSC_L, sk.OSC_R)
     assert left['pan'] == pytest.approx(0.1) and right['pan'] == pytest.approx(0.9)
-    n_left, n_right, spacing, left_off, right_off = sk.unison_grid(6, 12)
-    assert left['unison'] == [n_left * 2, spacing, left_off, 1, 2, -1.0]
-    assert right['unison'] == [n_right * 2, spacing, right_off, 1, 2, -1.0]
+    n_left, n_right, l_sp, r_sp, left_off, right_off = sk.unison_grid(6, 12)
+    assert left['unison'] == [n_left * 2, l_sp, left_off, 1, 2, -1.0]
+    assert right['unison'] == [n_right * 2, r_sp, right_off, 1, 2, -1.0]
     for m in msgs:
         assert m['synth'] == 5
         assert m['wave'] == 'SAW_DOWN'

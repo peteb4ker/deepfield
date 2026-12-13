@@ -1,9 +1,9 @@
-# AMYboard sketch v0.47: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
+# AMYboard sketch v0.48: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
 # locked to the sequencer's MIDI clock. Two parts, never more.
 #
 # Each voice uses two saw oscillators, one panned left and one right. Each osc
-# carries half of a unison cluster on an interleaved detune grid, so both
-# channels hold copies from across the whole spread (AMY synth.md, "Unison").
+# carries half of a unison cluster, the right side's spread narrower and shifted, so
+# no two copies line up and they don't beat in step (AMY synth.md, "Unison").
 # Unison groups add layers (octave up or down) inside each osc.
 # The pad has two more silent oscs per voice as LFOs (filter drift, pan drift).
 # A unison lead is two one-osc synths, one per stereo side, each with its own
@@ -92,6 +92,9 @@ SOURCE_MIN_SAMPLES = 10   # a fit needs this many samples to judge the source
 
 # ---- Shared voice settings ----
 OSC_AMP = 0.7             # gain of each hard-panned unison osc: it lands ~3 dB over a centered one
+UNISON_R_SPAN = 0.73      # the right side's detune spread as a share of the left's: uneven, so the
+                          # copies' beat rates never line up into a periodic, flanging sweep
+UNISON_R_SHIFT = 0.155    # the right side's cluster sits this share of the spread above the left's
 FILTER_KEY_TRACK = 0.5    # filter cutoff follows the note at 0.5 oct per oct (brighter up high)
 
 # ---- Pads (synth 1, MIDI ch 1) ----
@@ -195,13 +198,13 @@ LEAD_VEL_SENS = 0.25      # softest note ~15 dB down
 #   waves                     ('unison') the left and right sides' waves
 LEADS = {
     # General-purpose saw lead.
-    'saw': dict(voice='unison', copies=4, layers=1, layer_oct=0.0, cents=7, width=0.8, level=1.8,
+    'saw': dict(voice='unison', copies=4, layers=1, layer_oct=0.0, cents=7, width=0.8, level=1.98,
                 glide_ms=0, cutoff_hz=700, resonance=0.7, filter_env_oct=3.5,
                 amp_env='8,1,400,0.8,300,0', filter_env='0,1,600,0.35,400,0',
                 vibrato_hz=5.2, vibrato_oct=0.004, drive=0, waves=(amy.SAW_DOWN, amy.SAW_DOWN)),
     # Big supersaw, 8 copies over +/-18 cents plus an octave up, bright,
     # fast filter envelope, a little soft-clip drive.
-    'hook': dict(voice='unison', copies=8, layers=2, layer_oct=1.0, cents=18, width=1.0, level=1.1,
+    'hook': dict(voice='unison', copies=8, layers=2, layer_oct=1.0, cents=18, width=1.0, level=1.17,
                  glide_ms=0, cutoff_hz=700, resonance=0.7, filter_env_oct=3.0,
                  amp_env='3,1,250,0.85,200,0', filter_env='0,1,250,0.5,250,0',
                  vibrato_hz=5.5, vibrato_oct=0.003, drive=2.0, waves=(amy.SAW_DOWN, amy.SAW_DOWN)),
@@ -290,7 +293,7 @@ PANEL_MAX_FAILS = 8       # the panel switches off after this many errors in a r
 REBUILD_AFTER_MS = 1000   # ms after a failsafe before the rebuild: after the warning tones
 PANEL_REDRAW_TICKS = 4    # redraw for meters at most every this many timer calls
 TEMPO_FIT_CALLS = 4       # fit the tempo every this many timer calls (~4 a second)
-VERSION = 'V0.47'
+VERSION = 'V0.48'
 
 ZERO_VOLT_NOTE = 48
 

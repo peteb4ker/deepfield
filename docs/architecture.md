@@ -26,7 +26,7 @@ in [control-map](control-map.md).
    `LEAD_SOUND` pick what boots.
 2. **Builders** (`sketch_parts/builders.py`). Pure functions that return lists of `amy.send()` keyword
    dicts and send nothing:
-   - `unison_grid()` and `stereo_unison()` build the interleaved stereo pair,
+   - `unison_grid()` and `stereo_unison()` build the unevenly detuned stereo pair,
      with unison groups for layers and chords.
    - `pad_messages(p)` dispatches on the pad's `voice`, to
      `drift_pad_messages()` for `'unison'` and `chord_pad_messages()` for
