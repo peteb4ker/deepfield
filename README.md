@@ -2,14 +2,20 @@
 
 deepfield turns the [AMYboard](https://github.com/shorepine/tulipcc/tree/main/docs/amyboard)
 Eurorack module into a stereo polyphonic voice for melodic techno and deep
-house. It plays wide, slowly moving pads, leads and deep-house chord stabs.
-The AMYboard can be set up in almost any way, so deepfield makes those choices
-ahead of time in its code. What's left to play with is a small bank of patches
-and a handful of controls. It runs on the board's MicroPython and the
-[AMY](https://github.com/shorepine/amy) synth engine, and you play it over
-MIDI from any sequencer, with two CV inputs for expression.
+house. It plays wide, slowly moving pads, leads and deep-house chord stabs from
+a small bank of patches and a handful of controls. It runs on the board's
+MicroPython and the [AMY](https://github.com/shorepine/amy) synth engine, and
+you play it over MIDI from any sequencer, with two CV inputs for expression.
 
 You can hear every patch on the [project page](https://peteb4ker.github.io/deepfield/).
+
+## Why it exists
+
+Eurorack is infinitely configurable, but sometimes in a rack it pays to
+simplify, especially when it comes to adding sounds like warm stereo pads.
+
+deepfield on the AMYboard does specifically this. It takes an opinionated
+approach to AMYboard application and synth design.
 
 ## What it does
 

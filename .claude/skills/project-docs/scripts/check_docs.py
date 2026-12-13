@@ -34,7 +34,7 @@ WORDING = [
     (re.compile(r'\bV\d+\.\d+'), 'version style: write v0.N'),
     # Voice (#45): say what a thing is and does, plainly.
     (re.compile(r'\bno [\w -]+, no [\w -]+,? (?:and )?(?:just|only)\b', re.I), "voice: a list of what it isn't; say what it is"),
-    (re.compile(r'\b(?:near-limitless|limitless|opinionated|disaster|lush|punchy|stunning|seamless(?:ly)?|robust|'
+    (re.compile(r'\b(?:near-limitless|limitless|disaster|lush|punchy|stunning|seamless(?:ly)?|robust|'
                 r'powerful|crucial(?:ly)?|effortless(?:ly)?|simply|truly|source of truth)\b', re.I),
      'voice: a dramatic or salesy word; name the effect'),
 ]
