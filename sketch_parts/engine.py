@@ -13,6 +13,7 @@ playing = {'pad': PAD_SOUND, 'lead': LEAD_SOUND}
 ccs = {}   # expression CC -> last value received
 routing = {}              # the CV routing: target -> [CV1 amount, CV1 offset, CV2 amount, CV2 offset] (%)
 routing_dirty = [False]   # changed on the panel since it was last saved
+cv_inputs = list(CV_INPUTS_DEFAULT)   # CV1, CV2 on (patched in on the CV page) or off
 cv_now = [0.0, 0.0]       # CV1, CV2 in volts, read every timer call
 cv_sent = {}              # CV-moved CC -> the value (with CV) it was last sent at
 
@@ -77,8 +78,8 @@ def set_cc(cc, value):
 
 def read_cv():
     try:
-        cv_now[0] = float(amyboard.cv_in(0))
-        cv_now[1] = float(amyboard.cv_in(1))
+        cv_now[0] = float(amyboard.cv_in(0)) if cv_inputs[0] else 0.0     # off: 0 V (the firmware's
+        cv_now[1] = float(amyboard.cv_in(1)) if cv_inputs[1] else 0.0     # override reads 0 V too)
     except Exception:
         cv_now[0] = cv_now[1] = 0.0
 
@@ -114,19 +115,49 @@ def set_route(target, slot, value):
         send_all(route_messages(target, playing, routing, ccs))
 
 
+def set_cv_input(j, on):
+    """The panel turned input j (0: CV1, 1: CV2) on or off. Applied at once; saved with the
+    routing."""
+    cv_inputs[j] = on
+    routing_dirty[0] = True
+    apply_cv_input(j)
+
+
+def apply_cv_input(j):
+    """Input j as cv_inputs says: on, the jack's reading; off, 0 V for the sketch and for AMY
+    (whose filters read the input themselves), through the firmware's override."""
+    import tulip
+    if cv_inputs[j]:
+        tulip.cv_local(j)
+    else:
+        tulip.cv_local(j, 0.0)
+
+
+def read_routing_file():
+    try:
+        with open(CV_ROUTING_FILE) as f:
+            return f.read()
+    except OSError:
+        return ''
+
+
 def load_routing():
     """The saved routing, or none if there's no file. A file that can't be read is reported
     and ignored: the board boots and plays with no CV routing."""
     try:
-        with open(CV_ROUTING_FILE) as f:
-            text = f.read()
-    except OSError:
-        return {}
-    try:
-        return parse_routing(text)
+        return parse_routing(read_routing_file())
     except Exception as e:
         print('CV routing file ignored:', e)
         return {}
+
+
+def load_inputs():
+    """The saved CV1 and CV2 on/off, or CV_INPUTS_DEFAULT if there's none or it can't be read."""
+    try:
+        return parse_inputs(read_routing_file())
+    except Exception as e:
+        print('CV inputs ignored:', e)
+        return list(CV_INPUTS_DEFAULT)
 
 
 def save_routing():
@@ -136,7 +167,7 @@ def save_routing():
     tmp = CV_ROUTING_FILE + '.new'
     try:
         with open(tmp, 'w') as f:
-            f.write(routing_text(routing))
+            f.write(routing_text(routing, cv_inputs))
         os.rename(tmp, CV_ROUTING_FILE)
     except Exception as e:     # the routing still plays; it's lost at the next boot
         print('CV routing not saved:', e)

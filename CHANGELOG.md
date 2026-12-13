@@ -3,6 +3,17 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.46 (2026-12-12)
+
+- No sound change for a patched input that's on. Each CV input is now on or off,
+  set from its jack on the CV page. An input that's off reads 0 V for every
+  route, the cutoffs included. With nothing saved, both inputs start off, so a
+  routing saved before v0.46 does nothing until its input is turned on.
+- The jacks on the CV and System pages show each input's state: a filled
+  circle while it's on, an empty one while it's off.
+- While an input is on, the CV page shows its voltage to 0.1 V and what the
+  route under the cursor adds at it.
+
 ## v0.45 (2026-12-12)
 
 - No sound change. CC 74 is the lead's filter cutoff, so the panel now names it

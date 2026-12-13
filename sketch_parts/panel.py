@@ -181,6 +181,8 @@ def do_panel_action(action):
         set_cc(action[1], action[2])
     elif action[0] == 'cv':
         set_route(action[1], action[2], action[3])
+    elif action[0] == 'cv_input':
+        set_cv_input(action[1], action[2])
 
 
 # Loaded as sketch_good: the loader's fallback, because the pushed sketch wouldn't load. The
@@ -241,6 +243,7 @@ def panel_read(now):
     s['lead_note_ms'] = lead_note_ms[0]
     s['cpu'], s['cv'] = cpu, cv_now
     s['cv_routing'] = routing
+    s['cv_inputs'] = cv_inputs
     s['clock'] = clock_source[0]
     s['midi_flash'] = now - last_midi_ms[0] < MIDI_FLASH_MS
     return s
@@ -267,18 +270,23 @@ def screen_look(state, out, page):
     out[13], out[14] = ccs_.get(CC_PAD_CUTOFF, -1), ccs_.get(CC_REVERB, -1)
     out[15] = ccs_.get(CC_CHORUS, -1)
     out[9] = int(state['cpu'] * 100) if page == 'info' else None   # CPU: the System page only
-    if page == 'info' or page == 'cv':    # volts (home shows CV only as stars)
+    if page == 'info':                    # volts (home shows CV only as stars)
         cv = state['cv']
         out[11], out[12] = int(cv[0] * 50), int(cv[1] * 50)
+    elif page == 'cv':                    # the CV page shows them to 0.1 V (#48)
+        cv = state['cv']
+        out[11], out[12] = round(cv[0] * 10), round(cv[1] * 10)
     else:
         out[11] = out[12] = None
+    ins = state['cv_inputs']
+    out[16], out[17] = ins[0], ins[1]
 
 
 MIDI_FLASH_MS = 300     # the header's MIDI light stays lit this long after a message (long enough to be drawn)
 TICKS_PER_32ND = 6   # AMY sequencer ticks per loop() call (48 PPQ / 8); amyboard.TICKS_PER_STEP on the board
 DRIFT_TICKS = DRIFT_BARS * 32 * TICKS_PER_32ND   # sequencer ticks in one drift cycle (the panel's dunes)
 DRIFT_TICKS_F = float(DRIFT_TICKS)
-SCREEN_LOOK_SIZE = 16   # values screen_look() writes
+SCREEN_LOOK_SIZE = 18   # values screen_look() writes
 LOOK_SIZE = SCREEN_LOOK_SIZE + ui.SIGNATURE_SIZE if ui is not None else 0
 PANEL_WARM_MS = 20      # warm-up work per timer call at most, in ms (a redraw takes 20-60)
 

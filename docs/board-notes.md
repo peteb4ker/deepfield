@@ -63,6 +63,22 @@ tagged with where it was checked. AMY engine facts are in
   callback times was up to 9–20 BPM off. A fit of polled pairs stayed within
   0.6 BPM, because a late poll still reads a true pair. [board 2026-12-10]
 
+## CV inputs
+
+- `amyboard.cv_in(channel)` returns the reading the firmware's `cv_read_task`
+  publishes once per audio block, without touching I2C. The firmware converts
+  the ADC's raw value with a fixed calibration, `raw = 20080 + 2003 × volts`.
+  [source tulipcc f80b9c8d]
+- `tulip.cv_local(channel, volts)` makes an input read `volts` for Python and
+  for AMY's `ext0`/`ext1`, and `tulip.cv_local(channel)` gives it back its
+  jack. CV1 read 0.000 V under the override and 1.406 V after release, with
+  CV2 untouched. With both inputs overridden, the task stops reading the ADC.
+  [source tulipcc f80b9c8d] [board 2026-12-11]
+- `amyboard.ads1015_raw()` drives the ADC from Python alongside `cv_read_task`.
+  While it ran, `cv_in(1)` once returned −4.305 V with nothing plugged in, and
+  `tulip.cv_stats()` counted 7 read errors. The sketch never calls it.
+  [board 2026-12-11]
+
 ## Timers and memory
 
 - `machine.Timer(0)` runs a 66 ms periodic soft callback 15 times a second.
@@ -123,3 +139,18 @@ render load was 0.21 throughout. [board 2026-12-11]
 | v0.43, the first minute or so after a push (4 runs) | 18.6–22.8 ms, 0.3–3.4 KB | 20.6–29.5 ms, 4.1–6.0 KB |
 | v0.44 (the one-line header and the slotted rail), a minute after a push (3 runs) | 11.0–11.5 ms, 1.7–1.8 KB | 12.5–12.8 ms, 2.8–2.9 KB |
 | v0.44, the first minutes after a push (7 runs) | 14.4–20.9 ms, 2.8–4.2 KB | 22.0–26.0 ms, 4.5–5.3 KB |
+
+This table gives the CV page's cost in v0.46, with the cursor in the cells and the
+sequencer stopped. It was measured with `bench/panel_board.py`'s `measure()` at 75
+calls a run, with the screensaver held off. The render load was 0.20 throughout.
+[board 2026-12-12]
+
+| Cursor | As is, per call | A redraw every call |
+|---|---|---|
+| A cell, its input off | 10.4 ms, 0.9 KB, 21 redraws | 15.5 ms, 1.8 KB |
+| A cell, its input on (voltage and value shown) | 11.7 ms, 0.9 KB, 19 redraws | 16.3 ms, 1.9 KB |
+| The CV1 jack, on | 11.9 ms, 1.0 KB, 20 redraws | 15.4 ms, 1.8 KB |
+
+Saving the CV routing file (`save_routing()`, a line or empty) took 29–680 ms in
+four saves. The timer call that saves after an input is switched took 144–154 ms.
+[board 2026-12-12]
