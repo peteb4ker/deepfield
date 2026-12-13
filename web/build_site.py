@@ -238,27 +238,27 @@ def render_screens(out, sketch_path=ROOT / 'sketch.py', scale=SCREEN_SCALE):
 
     p = ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0)
     p.tick(SCREEN_MS)
-    shot('home', 'The home screen, with the scene of dunes, moons, the creature and its echo ghosts above the pad, lead and space controls', p)
+    shot('home', 'The home screen: an animated scene above the pad, lead and effects controls', p)
     p.press(state, SCREEN_MS)
     p.turn(1, state, SCREEN_MS)
-    shot('browse', 'Browsing the pad bank, with the channel and program change in the title strip', p)
+    shot('browse', 'Browsing the pad patches', p)
     p.hold(state, SCREEN_MS)
     p.turn(3, state, SCREEN_MS)
     p.press(state, SCREEN_MS)
-    shot('macro', 'Setting a macro, with its value and a meter that marks 0', p)
+    shot('macro', 'Setting a control', p)
     p.hold(state, SCREEN_MS)
     p.hold(state, SCREEN_MS)
-    shot('system', 'The System tab, showing CPU, both CV inputs, held notes and the tempo', p)
+    shot('system', 'The System page: CPU load, both CV inputs, held notes and tempo', p)
     p.turn(1, state, SCREEN_MS)
-    shot('cv-tab', 'The CV tab, showing every route before you go in', p)
+    shot('cv-tab', 'The CV page, showing every CV route', p)
     p.press(state, SCREEN_MS)
-    shot('cv', 'Inside the CV page, each part\'s targets against CV1 and CV2, each cell drawn where its route puts the target, with CV1\'s voltage and what the route adds at it', p)
+    shot('cv', 'Choosing a CV route: CV1 to the pad cutoff', p)
     p.turn(-1, state, SCREEN_MS)
-    shot('cv-jack', 'The CV2 jack under the cursor. CV2 is off, so its column is dimmed and a press turns it on', p)
+    shot('cv-jack', 'CV2 is off. Press its jack to turn it on', p)
     p.turn(8, state, SCREEN_MS)
     p.press(state, SCREEN_MS)
-    shot('cv-cell', 'Setting a CV route\'s amount and offset, and the sweep they make', p)
-    shot('saver', 'The screensaver after a minute untouched, with two bands of drifting stars',
+    shot('cv-cell', 'Setting a CV route\'s amount and offset', p)
+    shot('saver', 'The screensaver',
          ui.Panel(sk.PAD_BANK, sk.LEAD_BANK, now=0), ui.SAVER_MS * 3)
     return shots
 
@@ -388,7 +388,7 @@ def page(info, tracks, entries, shots, rows, docs, commands, book, out, movie=No
   <section id="panel" class="band">
     <div class="wrap">
       <h2 class="section-title">The panel</h2>
-      <p class="section-note">A 128×128 OLED and a rotary knob. Turn the knob to move the focus, press to edit, and hold to go back. The panel's own code drew these screens.</p>
+      <p class="section-note">A 128×128 OLED and a rotary knob. Turn the knob to move the highlight, press to open the highlighted item, and hold to go back. These screens are drawn by the panel's own code.</p>
       <div class="screens">{screens}
       </div>
     </div>
