@@ -25,6 +25,7 @@ How each decision works in detail lives in the linked docs.
 | 2026-11-28 | **Partial velocity sensitivity:** pad 0.2, lead 0.25, chord stabs 0.3. |
 | 2026-12-02 | **Patches in a bank play at the same loudness** (K-weighted, measured in the simulator). Trims go in each patch's `level`. |
 | 2026-12-10 | **The pad's LFOs are to be decorrelated** across voices, so chord notes don't drift in lockstep. Not built: blocked on AMY ([#7](https://github.com/peteb4ker/deepfield/issues/7)). |
+| 2026-12-13 | **Every sound is synthesized: deepfield plays no samples.** AMY's PCM playback isn't used, so nothing needs loading or memory for audio. |
 | 2026-12-13 | **The leads don't glide, and Saw and Hook run at flat resonance (0.7).** The two together gave a whooping attack on each new note. ([#8](https://github.com/peteb4ker/deepfield/issues/8)) |
 
 ## Bank
