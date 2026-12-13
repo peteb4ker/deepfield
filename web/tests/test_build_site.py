@@ -30,10 +30,12 @@ def test_the_bank_lists_every_patch_the_sketch_plays_in_order():
     assert all(e['pc'] != '-' and e['recipe'] for e in build_site.bank())
 
 
-def test_the_controls_come_from_the_control_map():
-    rows = build_site.controls()
-    assert rows and all(len(r) == 3 for r in rows)
-    assert any(r[0].startswith('CV1') for r in rows)
+def test_playing_it_comes_from_the_control_map():
+    note, groups, after = build_site.playing()
+    assert note.startswith('Deepfield is controlled with its rotary knob')
+    assert [g[0] for g in groups] == ['Pad', 'Lead', 'Space']
+    assert all(rows and all(len(r) == 2 for r in rows) for _, _, rows in groups)
+    assert ['Cutoff', 'CC 71'] in groups[0][2] and 'CV page' in after
 
 
 def test_the_docs_index_covers_the_doc_set_but_the_readme_and_agent_brief():
@@ -84,7 +86,7 @@ def test_the_readme_says_contributions_are_welcome():
 
 def test_the_header_links_the_issues_and_welcomes_contributions(tmp_path):
     shots = build_site.render_screens(tmp_path)
-    html = build_site.page(build_site.project_info(), [], build_site.bank(), shots, build_site.controls(),
+    html = build_site.page(build_site.project_info(), [], build_site.bank(), shots, build_site.playing(),
                            build_site.docs_index(), build_site.getting_started(), 'book.pdf', tmp_path)
     header = html.split('<header', 1)[1].split('</header>', 1)[0]
     assert '<a class="button" href="%s/issues">Ideas and issues</a>' % build_site.REPO in header
@@ -96,7 +98,7 @@ def test_the_page_says_why_deepfield_exists_from_the_readme(tmp_path):
     why = build_site.readme_section('Why it exists')
     assert len(why) == 2 and why[0].startswith('Eurorack is infinitely configurable')
     shots = build_site.render_screens(tmp_path)
-    html = build_site.page(build_site.project_info(), [], build_site.bank(), shots, build_site.controls(),
+    html = build_site.page(build_site.project_info(), [], build_site.bank(), shots, build_site.playing(),
                            build_site.docs_index(), build_site.getting_started(), 'book.pdf', tmp_path)
     section = html.split('<section id="why"', 1)[1].split('</section>', 1)[0]
     assert all(p in section for p in why)
