@@ -222,12 +222,11 @@ def panel_read(now):
         key[7] = ccs.get(CC_PAD_CUTOFF, -1)
         key[8], key[9] = ccs.get(CC_REVERB, -1), ccs.get(CC_CHORUS, -1)
         pad, lead = PADS[pad_name], LEADS[lead_name]
-        brightness = centered(ccs[CC_BRIGHTNESS]) if CC_BRIGHTNESS in ccs else 0.0
         echo_now = throw_echo(ccs.get(CC_ECHO_THROW, 0))
         panel_pad_base[0] = pad['cutoff_hz'] * 2 ** (PAD_CUTOFF_OCT * centered(ccs.get(CC_PAD_CUTOFF, 64)))
         s['pad'], s['lead'] = pad_name, lead_name
         s['pad_q'] = pad['resonance']
-        s['lead_cutoff'] = lead['cutoff_hz'] * 2 ** (BRIGHTNESS_OCT * brightness)
+        s['lead_cutoff'] = lead['cutoff_hz'] * 2 ** bright_oct(lead, ccs.get(CC_BRIGHTNESS, 64))
         s['lead_q'] = lead['resonance']
         s['pad_voice'] = pad['voice']
         s['pad_voices'] = CHORD_VOICES if pad['voice'] == 'chord' else PAD_VOICES

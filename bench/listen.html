@@ -28,6 +28,7 @@ button:disabled{opacity:.45;cursor:default}
 .mix{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .mix button,.mix label{border:1px solid #52667A;border-radius:10px;min-height:44px;padding:8px 14px;font-weight:600;font-size:16px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
 .mix button[aria-pressed=true]{background:var(--cream);color:var(--night);border-color:var(--cream)}
+.mix span{display:inline-flex;gap:6px}.mix span[hidden]{display:none}
 .mix input{width:18px;height:18px;accent-color:var(--gold)}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:36px 44px;max-width:calc(1200px + 8vw);margin-inline:auto}
 section{--c:var(--pad);margin:0}
@@ -64,6 +65,7 @@ kbd{font:600 14px ui-monospace,monospace;border:1px solid var(--rule);border-rad
   <div class="mix">
     <button id="mute-drums" aria-pressed="true">Drums</button>
     <button id="mute-bass" aria-pressed="true">Bass</button>
+    <span id="versions" role="group" aria-label="Version" hidden></span>
     <label><input type="checkbox" id="board"> Patch levels as on the board</label>
   </div>
 </header>
@@ -71,8 +73,8 @@ kbd{font:600 14px ui-monospace,monospace;border:1px solid var(--rule);border-rad
   <section class="pad" id="pad"></section>
   <section class="lead" id="lead"></section>
   <footer>
-    <p><kbd>Space</kbd> plays and stops, <kbd>P</kbd> swaps the two pads, <kbd>L</kbd> swaps the two leads.</p>
-    <p>In the roll, brighter notes are played harder. Outlined lead notes overlap the next one, which on these leads cuts the next note short. Drifting pads hold chords and chord stabs play off-beat hits, so the pad part changes with the patch.</p>
+    <p><kbd>Space</kbd> plays and stops, <kbd>P</kbd> swaps the two pads, <kbd>L</kbd> swaps the two leads<span id="vkey" hidden>, <kbd>V</kbd> switches the version</span>.</p>
+    <p>In the roll, brighter notes are played harder. Outlined lead notes overlap the next one. Drifting pads hold chords and chord stabs play off-beat hits, so the pad part changes with the patch.</p>
     <p>These are simulator renders, <span id="version"></span>. Each part is rendered on its own, so the shared clipper on the board, which squeezes pad and lead together, isn't heard here. The drums and bass are only for this page.</p>
   </footer>
 </main>
@@ -80,19 +82,19 @@ kbd{font:600 14px ui-monospace,monospace;border:1px solid var(--rule);border-rad
 {
 const $=i=>document.getElementById(i), cap=s=>s[0].toUpperCase()+s.slice(1), KEY='deepfield-listen';
 const KINDS=['pad','lead'];
-const st={pad:{a:'glow',b:'strings',on:'a',mute:false},lead:{a:'saw',b:'hook',on:'a',mute:false},solo:'',drums:true,bass:true,board:false};
+const st={pad:{a:'glow',b:'strings',on:'a',mute:false},lead:{a:'saw',b:'hook',on:'a',mute:false},solo:'',drums:true,bass:true,board:false,version:''};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)for(const k in st)if(k in s)st[k]=typeof st[k]==='object'?{...st[k],...s[k]}:s[k]}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
 const quiz={pad:null,lead:null};           // {key, said, right, total} while a blind test runs
 let M,ctx,master,gains={},buffers={},sources=[],playing=false,t0=0,at=0;
-const stem=(kind,key)=>M.stems.find(s=>s.kind===kind&&s.key===key);
-const bank=kind=>M.stems.filter(s=>s.kind===kind);
+const bank=kind=>M.stems.filter(s=>s.kind===kind&&s.version===M.version);
+const stem=(kind,key)=>M.stems.find(s=>s.kind===kind&&s.key===key&&s.version===st.version)||bank(kind).find(s=>s.key===key);   // a patch new in this version plays as it is
 const heard=kind=>quiz[kind]?quiz[kind].key:st[kind][st[kind].on];
 
 function level(s){
   if(st.solo&&st.solo!==s.kind)return 0;
   if(!KINDS.includes(s.kind))return st[s.kind]?1:0;
-  if(st[s.kind].mute&&st.solo!==s.kind||heard(s.kind)!==s.key)return 0;
+  if(st[s.kind].mute&&st.solo!==s.kind||stem(s.kind,heard(s.kind))!==s)return 0;
   return st.board&&!quiz[s.kind]?10**((s.board_db-Math.max(...bank(s.kind).map(x=>x.board_db)))/20):1;
 }
 function mix(){                             // every stem always runs; switching only moves gains
@@ -115,6 +117,7 @@ async function toggle(){
   await ctx.resume();start(at);
 }
 function swap(kind){if(quiz[kind])return;st[kind].on=st[kind].on==='a'?'b':'a';change()}
+function other(){const v=M.versions;if(v.length>1){st.version=v[(v.indexOf(st.version)+1)%v.length];change()}}
 function change(){save();mix();ui()}
 
 function ask(kind){
@@ -152,6 +155,7 @@ function ui(){
   $('play').textContent=playing?'Stop':'Play';
   for(const k of ['drums','bass'])$('mute-'+k).setAttribute('aria-pressed',st[k]);
   $('board').checked=st.board;
+  for(const v of M.versions)$('version-'+v)?.setAttribute('aria-pressed',st.version===v);
   draw();
 }
 
@@ -190,7 +194,7 @@ $('board').onchange=e=>{st.board=e.target.checked;change()};
 addEventListener('keydown',e=>{
   if(!ctx||$('play').disabled||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key.toLowerCase();
-  if(k===' '){e.preventDefault();if(!e.repeat)toggle()}else if(k==='p')swap('pad');else if(k==='l')swap('lead');
+  if(k===' '){e.preventDefault();if(!e.repeat)toggle()}else if(k==='p')swap('pad');else if(k==='l')swap('lead');else if(k==='v')other();
 });
 addEventListener('keyup',e=>{if(e.key===' ')e.preventDefault()});   // Space is play, whatever has focus
 
@@ -198,7 +202,12 @@ addEventListener('keyup',e=>{if(e.key===' ')e.preventDefault()});   // Space is 
   try{
     M=await(await fetch('stems.json')).json();
     for(const k of KINDS)for(const d of ['a','b'])if(!stem(k,st[k][d]))st[k][d]=bank(k)[d==='a'?0:1].key;
-    $('version').textContent=M.version;ui();
+    if(!M.versions.includes(st.version))st.version=M.version;
+    if(M.versions.length>1){
+      $('versions').innerHTML=M.versions.map(v=>`<button id="version-${v}">${v}</button>`).join('');$('versions').hidden=false;$('vkey').hidden=false;
+      for(const v of M.versions)$('version-'+v).onclick=()=>{st.version=v;change()};
+    }
+    $('version').textContent=M.versions.join(' and ');ui();
     ctx=new(window.AudioContext||webkitAudioContext)({sampleRate:44100});
     master=ctx.createGain();master.gain.value=M.headroom;master.connect(ctx.destination);
     let done=0;

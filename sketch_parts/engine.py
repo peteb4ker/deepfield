@@ -19,6 +19,7 @@ cv_sent = {}              # CV-moved CC -> the value (with CV) it was last sent 
 
 
 held = {PAD_CHANNEL: set(), LEAD_CHANNEL: set()}   # notes down on each part, for the panel
+pedal_down = {PAD_CHANNEL: False, LEAD_CHANNEL: False}   # the sustain pedal on each part
 tempo = [TEMPO_BPM]       # the tempo the sounds are timed to now
 clock_source = ['int']    # 'ext' while MIDI clock drives the sequencer, 'int' on its own
 clock_ticks = array.array('i', bytes(4 * TEMPO_RING))   # the samples: tick count...
@@ -50,8 +51,11 @@ def track_notes(kind, channel, message):
             lead_note_ms[0] = now_ms()    # the panel's creature hops
     elif kind in (0x80, 0x90):
         notes.discard(message[1])
-    elif kind == 0xB0 and message[1] in (120, 123):
-        notes.clear()
+    elif kind == 0xB0 and message[1] == MIDI_PEDAL:
+        pedal_down[channel] = message[2] > 0
+    elif kind == 0xB0 and message[1] in (MIDI_ALL_SOUND_OFF, MIDI_ALL_NOTES_OFF):
+        if notes or pedal_down[channel]:
+            cut_part(channel)
 
 
 def switch_part(channel, program):
@@ -60,9 +64,16 @@ def switch_part(channel, program):
     playing, messages = program_change(channel, program, playing, tempo[0], routing)
     if messages:
         messages += expression_messages(ccs, playing, routing, cv_now)
-        held[channel].clear()     # a rebuild cuts the notes that were sounding
+        held[channel].clear()     # a rebuild cuts the notes that were sounding, and lifts the pedal
+        pedal_down[channel] = False
         cv_sent.clear()           # follow_cv() sends the CV-moved CCs afresh
     send_all(messages)
+
+
+def cut_part(channel):
+    """Silence a part by rebuilding it. On CC 123 AMY marks a synth's voices free without releasing
+    them, so with two voices or more they'd sound on, and their note-offs no longer reach them."""
+    switch_part(channel, FIRST_PROGRAM - 1)     # no such program: the sound that's playing
 
 
 def set_cc(cc, value):

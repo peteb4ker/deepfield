@@ -92,6 +92,8 @@ and 0.91), measured by changing the sound data in memory
 - `amy.send(synth=N, num_voices=0)` frees a synth and clears its MIDI maps.
   Changing `num_voices` rebuilds the synth; send `num_voices=0` before
   rebuilding with a new structure. [source AMY 9cdf615] [sim AMY 9cdf615] [board 2026-12-09]
+- **A resize resets `synth_level`** and takes the lowest free voice numbers after
+  freeing the synth's own. Send the level again after it. [sim AMY 9cdf615]
 - In a command with `synth=`, oscillator numbers, `mod_source` and
   `chained_osc` are voice-relative. [board 2026-11-28]
 - A note-on to `synth=N` with no `osc` triggers every oscillator in the voice.
@@ -104,7 +106,8 @@ and 0.91), measured by changing the sound data in memory
 - **Synths have no legato or note stack.** A one-voice synth sends every note-off to its
   voice (`instrument_voice_for_note_event` returns voice 0), so an overlapping
   note's note-off releases the next note, about 18 dB down into its release.
-  Detached notes still glide. AMY's CV note output (`note_output.c`) has a
+  Detached notes still glide. With two voices or more, a note-off releases its own
+  note. AMY's CV note output (`note_output.c`) has a
   note stack; synth voices don't. [source AMY 9cdf615] [sim AMY 9cdf615]
 - **A note map plays one MIDI note on several synths.**
   `amy.send(synth=2, midi_note_cmd='-1,0,0,1,0,i2n%nl%vZi18n%nl%v')` runs both
@@ -129,6 +132,8 @@ and 0.91), measured by changing the sound data in memory
   12 dB down. `'const'` on `amp` is an overall gain, and 0 mutes the
   oscillator.
   [board 2026-11-28]
+- **Velocity on `filter_freq` counts octaves.** `{'const': f, 'vel': x}` puts the
+  cutoff at f × 2^(x × velocity). [source AMY 9cdf615] [sim AMY 9cdf615]
 - **Velocity on `dist_drive` counts doublings.** `dist_drive={'const': 0.6, 'vel': 3}`
   gives 0.6 at velocity 0 and 0.6 × 2³ = 4.8 at velocity 1. Drive is capped at
   16. [source AMY 9cdf615] [sim AMY 9cdf615]
@@ -236,9 +241,14 @@ and 0.91), measured by changing the sound data in memory
   ch 1 and 2 change nothing. [board 2026-12-07] [sim AMY 9cdf615]
 - **AMY acts on three CCs itself**, for the synth with the channel's number
   only: CC 64 is a sustain pedal, CC 123 all notes off, and CC 0 picks the
-  bank the next program change loads from. A CC map passes the first two to
-  another synth: `'123,0,0,1,0,i18n0l0'` and `'64,0,0,127,0,i18ip%V'`.
-  [board 2026-12-09]
+  bank the next program change loads from. A CC map passes the pedal to another
+  synth: `'64,0,0,127,0,i18ip%V'`. [board 2026-12-09]
+- **CC 123 leaves notes sounding on a synth with two voices or more.** AMY sends
+  the synth note 0 at velocity 0, and `instrument_voice_for_note_event` marks
+  every voice free without releasing it. The notes sound until their voices are
+  reused, and their own note-offs no longer reach them. A one-voice synth
+  releases normally, and so does `synth=N, vel=0` with no note.
+  [source AMY 9cdf615] [sim AMY 9cdf615]
 - With no synth on a channel, AMY ignores it. [sim AMY 9cdf615] [board 2026-12-09]
 - `amy.inject_midi_bytes` fails on the board (it calls a `_amy` module the
   firmware lacks). `amy.process_single_midi_byte(b)` works, one byte at a time,

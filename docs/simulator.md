@@ -49,6 +49,8 @@ the folder to open it, because the page fetches its MP3s:
 
 - Drifting pads hold chords, chord stabs play off-beat hits, and the leads play a
   line with soft, hard and overlapping notes (`bench/groove.py`).
+- `--before path/to/sketch.py` adds an earlier version's patches, and a button (or
+  V) switches the whole page between the two.
 - Each stem is matched in loudness over the loop. A checkbox puts back the
   patches' own level differences.
 - Each part is rendered on its own, so the shared bus clipper's effect on the

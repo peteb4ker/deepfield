@@ -42,13 +42,12 @@ def pad_sweep(notes=AM7, vel=1.0, hold=10.0, tail=6.0, top_volts=5.0, step=0.1):
     return score
 
 
-GATE = 0.9   # note length as a share of the step. Not legato: on the one-voice lead an
-             # overlapping note's release cuts the next note (tests/test_sim.py), and
-             # the voice glides between detached notes anyway.
+GATE = 0.9   # note length as a share of the step. Not legato: one note at a time
+             # shows a patch's own attack and release.
 
 
 def lead_phrase(tempo_bpm, notes=PHRASE, vel=1.0, tail=4.0):
-    """The PHRASE at tempo: detached notes that glide into each other, the last note
+    """The PHRASE at tempo: detached notes, the last note
     held for vibrato, then room for the echo to repeat."""
     beat = 60.0 / tempo_bpm
     events, b = [], 0.0

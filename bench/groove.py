@@ -141,29 +141,37 @@ def characters(patches_md):
     return {name.lower(): text for name, text in rows}
 
 
-def build(sketch_path, out_dir, patches_md=Path(__file__).resolve().parents[1] / 'docs' / 'patches.md'):
-    """Render every stem and write the page. Returns the manifest the page reads."""
+def build(sketch_path, out_dir, before=None, patches_md=Path(__file__).resolve().parents[1] / 'docs' / 'patches.md'):
+    """Render every stem and write the page. `before` is another version's sketch, for hearing the
+    same patches in both. Returns the manifest the page reads."""
     import soundfile
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     sk = load(sketch_path)
     tempo, text = sk.TEMPO_BPM, characters(patches_md)
-    stems = [('drums', 'drums', drum_loop(tempo), []), ('bass', 'bass', bass_loop(tempo), [])]
-    for kind, bank in (('pad', sk.PAD_BANK), ('lead', sk.LEAD_BANK)):
-        stems += [(kind, key) + patch_loop(sketch_path, kind, key) for key in bank]
-    loud = {(kind, key): loop_lufs(x) for kind, key, x, _ in stems}
-    manifest = dict(version=sk.VERSION.lower(), tempo=tempo, beats=BEATS, loop=loop_samples(tempo) / SR, edge=EDGE_S, stems=[])
+    stems = [('drums', 'drums', '', drum_loop(tempo), []), ('bass', 'bass', '', bass_loop(tempo), [])]
+    versions = {}
+    for path in (sketch_path, before) if before else (sketch_path,):
+        other = load(path)
+        version = other.VERSION.lower()
+        if version in versions:
+            raise ValueError('both sketches are %s' % version)
+        versions[version] = other
+        for kind, bank, theirs in (('pad', sk.PAD_BANK, other.PAD_BANK), ('lead', sk.LEAD_BANK, other.LEAD_BANK)):
+            stems += [(kind, key, version) + patch_loop(path, kind, key) for key in bank if key in theirs]
+    loud = {(kind, key, version): loop_lufs(x) for kind, key, version, x, _ in stems}
+    manifest = dict(version=sk.VERSION.lower(), versions=sorted(versions, key=lambda v: v == sk.VERSION.lower()), tempo=tempo, beats=BEATS, loop=loop_samples(tempo) / SR, edge=EDGE_S, stems=[])
     peaks = {}
-    for kind, key, x, notes in stems:
-        middle = float(np.median([v for (k, _), v in loud.items() if k == kind]))
-        x = x * 10 ** ((TARGET_LUFS[kind] - loud[kind, key]) / 20)     # files are loudness-matched
+    for kind, key, version, x, notes in stems:
+        middle = float(np.median([v for (k, _, of), v in loud.items() if (k, of) == (kind, version)]))
+        x = x * 10 ** ((TARGET_LUFS[kind] - loud[kind, key, version]) / 20)     # files are loudness-matched
         peaks[kind] = max(peaks.get(kind, 0), float(np.abs(x).max()))
-        name = '%s-%s.mp3' % (kind, key)
+        name = '-'.join([kind, key] + ([version] if version not in ('', manifest['version']) else [])) + '.mp3'
         soundfile.write(str(out / name), with_edges(x), SR, format='MP3', compression_level=MP3_QUALITY)
         bank = {'pad': sk.PAD_BANK, 'lead': sk.LEAD_BANK}.get(kind, ())
         manifest['stems'].append(dict(
-            kind=kind, key=key, file=name, pc=bank.index(key) + 1 if key in bank else 0,
-            board_db=round(loud[kind, key] - middle, 1),               # added back for "as on the board"
+            kind=kind, key=key, version=version, file=name, pc=bank.index(key) + 1 if key in bank else 0,
+            board_db=round(loud[kind, key, version] - middle, 1),               # added back for "as on the board"
             stab=kind == 'pad' and sk.PADS[key]['voice'] == 'chord',
             text=text.get(key, ''), notes=[list(n) for n in notes]))
     manifest['headroom'] = round(min(1.0, 0.9 / sum(peaks.values())), 3)   # a gain that can't clip, whatever is playing

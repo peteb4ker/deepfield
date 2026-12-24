@@ -27,7 +27,7 @@ def test_with_nothing_routed_cv_does_nothing(sk):
             sk.LEADS[sk.LEAD_SOUND]):
         ff = osc_filters(msgs, synth, osc)
         assert ff['ext0'] == ff['ext1'] == 0
-    assert osc_filters(msgs, sk.PAD_SYNTH, sk.OSC_L)['const'] == sk.PADS[sk.PAD_SOUND]['cutoff_hz']
+    assert osc_filters(msgs, sk.PAD_SYNTH, sk.OSC_L)['const'] == sk.designed_cutoff(sk.PADS[sk.PAD_SOUND])
 
 
 def test_zero_volts_adds_nothing(sk):
@@ -51,15 +51,15 @@ def test_pad_cutoff_at_100_percent_is_0_8_octaves_a_volt(sk):
     p = sk.PADS['glow']
     ff = osc_filters(sk.pad_messages(p, routing={'cutoff': [100, 0, 0, 0]}), sk.PAD_SYNTH, sk.OSC_L)
     assert ff['ext0'] == pytest.approx(0.8) and ff['ext1'] == 0
-    assert ff['const'] == p['cutoff_hz']
+    assert ff['const'] == sk.designed_cutoff(p)
 
 
 def test_the_old_cv1_sweep_is_cutoff_at_100_with_offset_minus_50(sk):
     """Before routing, CV1 swept the pad cutoff at 0.8 oct/V, centered at 2.5 V."""
     p = sk.PADS['abyss']
     ff = osc_filters(sk.pad_messages(p, routing={'cutoff': [100, -50, 0, 0]}), sk.PAD_SYNTH, sk.OSC_R)
-    assert ff['const'] * 2 ** (ff['ext0'] * 2.5) == pytest.approx(p['cutoff_hz'])
-    assert ff['const'] * 2 ** (ff['ext0'] * 5) == pytest.approx(p['cutoff_hz'] * 4)
+    assert ff['const'] * 2 ** (ff['ext0'] * 2.5) == pytest.approx(sk.designed_cutoff(p))
+    assert ff['const'] * 2 ** (ff['ext0'] * 5) == pytest.approx(sk.designed_cutoff(p) * 4)
 
 
 @pytest.mark.parametrize('lead', ['saw', 'hook', 'sirens'])
@@ -70,7 +70,7 @@ def test_bright_takes_cv_on_every_lead_filter(sk, lead):
     for synth, osc in sk.lead_filter_oscs(p):
         ff = osc_filters(msgs, synth, osc)
         assert (ff['ext0'], ff['ext1']) == (0, pytest.approx(k))
-        assert ff['const'] == pytest.approx(p['cutoff_hz'] * 2 ** (0.25 * 2 * sk.BRIGHTNESS_OCT))
+        assert ff['const'] == pytest.approx(sk.designed_cutoff(p) * 2 ** (0.25 * 2 * sk.BRIGHTNESS_OCT))
 
 
 def test_bright_cc_keeps_the_offset(sk):
@@ -78,7 +78,7 @@ def test_bright_cc_keeps_the_offset(sk):
     (m, _) = sk.cc_messages(sk.CC_BRIGHTNESS, 127, playing, {'bright': [0, -50, 0, 0]})
     lead = sk.LEADS['hook']
     assert m['filter_freq']['const'] == pytest.approx(
-        lead['cutoff_hz'] * 2 ** (sk.BRIGHTNESS_OCT * 1.0 - sk.BRIGHTNESS_OCT))
+        sk.designed_cutoff(lead) * 2 ** (sk.BRIGHTNESS_OCT * 1.0 - sk.BRIGHTNESS_OCT))
 
 
 def test_a_cc_moved_by_cv_clamps_to_the_cc_range(sk):

@@ -3,6 +3,18 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.49 (2026-12-24)
+
+- A harder note is brighter. Velocity opens the filter by up to 1.5 octaves over
+  its range on every patch but Sirens, and a note at velocity 100 sounds as it did.
+- Leads hold two notes, so a note that overlaps the next no longer cuts it about
+  18 dB down.
+- The sustain pedal holds the leads.
+- CC 74 at 0 closes Soft by 1 octave and Sirens by half an octave, so they get
+  darker and stay audible. Saw and Hook still close by 2.
+- CC 123 and CC 120 silence a held pad. Before, its notes sounded on until they
+  were replaced.
+
 ## v0.48 (2026-12-13)
 
 - Every unison patch is detuned unevenly. The right side's copies spread over

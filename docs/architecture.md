@@ -60,9 +60,17 @@ draws its pages from `boot_messages()`.
 |---|---|---|---|---|---|
 | 1 | 1 | 0 | 4 | 4: left unison, right unison (saw or pulse, set by the patch's `waves`), filter LFO (also the PWM source), pan LFO | Drifting pads (`voice='unison'`: Glow, Abyss, Strings) |
 | 1 | 1 | 0 | 2 | 2: left and right unison, each carrying the whole chord as unison groups | Chord stabs (`voice='chord'`: Dub, Pluck, Organ, Keys) |
-| 2 and 18 | 2 | 0 | 1 each | 2 each: that side's unison (with its own soft-clip, driven by grit) and its vibrato LFO | Unison leads (Saw, Hook, Soft). Synth 2 is left, 18 right, so the two render on different cores. Synth 2's note map plays every ch 2 note on both; its CC maps pass on the pedal and all-notes-off |
-| 2 | 2 | 0 | 1 | 4: a silent head (amp envelope, velocity soft-clip), saw A (a filter on the sum), saw B, the detune LFO | The pair lead (Sirens), mono at the source |
+| 2 and 18 | 2 | 0 | 2 each | 2 each: that side's unison (with its own soft-clip, driven by grit) and its vibrato LFO | Unison leads (Saw, Hook, Soft). Synth 2 is left, 18 right, so the two render on different cores. Synth 2's note map plays every ch 2 note on both; its CC map passes on the pedal |
+| 2 | 2 | 0 | 2 | 4: a silent head (amp envelope, velocity soft-clip), saw A (a filter on the sum), saw B, the detune LFO | The pair lead (Sirens), mono at the source |
 
+- **Each side of a unison lead is built with one voice, then resized to two**
+  (`lead_messages()`). AMY takes the lowest free voice numbers, and a voice's
+  number picks its core, so this gives the left side even voices and the right
+  side odd ones. Its level is sent last, because a resize resets it.
+- **A lead with `glide_ms` holds one voice**, so each note glides from the last.
+- **CC 120 and 123 rebuild the part** (`cut_part()`) when its notes or pedal are
+  down, because AMY's own all-notes-off leaves them sounding
+  ([AMY notes](amy-notes.md)).
 - **Bus 0 is the space** (`SPACE_BUS`), and both parts play into it. Its
   chorus, tempo-timed echo, reverb and EQ are the `SPACE_*` constants, set at
   boot and again after every program change, because the preset AMY loads

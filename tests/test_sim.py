@@ -143,7 +143,7 @@ def test_patches_in_a_bank_match_in_loudness(kind, bank):
 def test_cv1_brightens_the_pad():
     centroids = []
     for volts in (0.0, 2.5, 5.0):
-        x = sim(pad='abyss', cv_volts=volts).play(scores.pad_chord(notes=(57,), hold=3, tail=0))
+        x = sim(pad='abyss', cv_volts=volts).play(scores.pad_chord(notes=(57,), vel=SK.VEL_DESIGNED, hold=3, tail=0))
         centroids.append(analysis.spectral_centroid(x[SR:], SR))
     assert centroids[0] < centroids[1] < centroids[2]
 
@@ -197,12 +197,12 @@ def test_midi_channels_reach_pad_and_lead():
         assert analysis.rms_dbfs(s.render(0.5)) > -40
 
 
-def test_overlapping_note_off_cuts_the_mono_lead():
-    """KNOWN ISSUE, kept as a characterization test. Played legato (the next note
-    before the last one's release), the one-voice lead gets released by the old
-    note's note-off. When the sketch gets a note stack, flip this assertion."""
+@pytest.mark.parametrize('lead', LEADS)
+def test_an_overlapping_lead_note_keeps_sounding(lead):
+    """#6: played legato (the next note before the last one's release), the old note's note-off
+    releases the old note alone."""
     def level(overlap):
-        s = sim(lead='saw')
+        s = sim(lead=lead)
         s.midi([0x91, 69, 100])
         s.render(0.2)
         if overlap:
@@ -213,7 +213,7 @@ def test_overlapping_note_off_cuts_the_mono_lead():
             s.midi([0x81, 69, 0])
             s.midi([0x91, 72, 100])
         return analysis.rms_dbfs(s.render(0.6)[int(0.3 * SR):])
-    assert level(overlap=True) < level(overlap=False) - 10
+    assert level(overlap=True) == pytest.approx(level(overlap=False), abs=1.5)
 
 
 def test_amy_answers_a_program_change_with_its_own_preset():
@@ -288,16 +288,34 @@ def test_grit_adds_dirt_not_loudness(lead):
     assert abs(lufs(127) - lufs(0)) < 3
 
 
-@pytest.mark.parametrize('lead', [pytest.param(k, marks=pytest.mark.xfail(
-    strict=True, reason='#33: brightness 0 puts the cutoff under the fundamental, so a near-sine lead '
-                        '(Sirens, Soft) only gets quieter'))
-    if k in ('sirens', 'soft') else k for k in SK.LEADS])
+@pytest.mark.parametrize('lead', LEADS)
 def test_brightness_opens_and_closes_every_lead(lead):
     def brightness(value):
         s = sim(lead=lead)
         cc(s, 74, value)
         return analysis.spectral_centroid(s.play(scores.lead_phrase(SK.TEMPO_BPM)), SR)
     assert brightness(0) < brightness(64) < brightness(127)
+
+
+@pytest.mark.parametrize('lead', LEADS)
+def test_brightness_at_0_keeps_the_lead_audible(lead):
+    """#33: a near-sine lead closes less far, so it gets darker rather than fading out."""
+    def level(value):
+        s = sim(lead=lead)
+        cc(s, 74, value)
+        return analysis.rms_dbfs(s.play(scores.lead_phrase(SK.TEMPO_BPM)))
+    assert level(0) > level(64) - 8
+
+
+@pytest.mark.parametrize('kind,key', [('pad', 'glow'), ('pad', 'abyss'), ('pad', 'pluck'), ('lead', 'saw'), ('lead', 'hook')])
+def test_a_harder_note_is_brighter(kind, key):
+    """Above 1 kHz, against the whole sound: a harder note has a bigger share, not just more level."""
+    def share(vel):
+        synth, note = (SK.PAD_SYNTH, 57) if kind == 'pad' else (SK.LEAD_SYNTH, 69)
+        x = sim(**{kind: key}).play(scores.Score('note', 3, [(0, 'on', (synth, note, vel))]))
+        power = np.abs(np.fft.rfft(analysis.mono(x))) ** 2
+        return power[np.fft.rfftfreq(len(x), 1 / SR) > 1000].sum() / power.sum()
+    assert share(0.3) * 1.5 < share(1.0)
 
 
 def test_echo_throw_lengthens_the_tail_and_dies_away():
@@ -619,13 +637,13 @@ def test_dub_plus_each_lead_stays_under_full_scale(lead, cv):
 def one_synth_lead_messages(sk, p):
     """The v0.11 unison lead (both sides in one synth), rebuilt here as the reference sound."""
     msgs = [dict(synth=sk.LEAD_R_SYNTH, num_voices=0), dict(synth=2, num_voices=0),
-            dict(synth=2, num_voices=1, oscs_per_voice=3, bus=sk.SPACE_BUS),
+            dict(synth=2, num_voices=sk.LEAD_VOICES, oscs_per_voice=3, bus=sk.SPACE_BUS),
             dict(synth=2, osc=2, wave=amy_mod().SINE, freq=p['vibrato_hz'], amp=1)]
     drive = dict(dist_clip=1, dist_drive=sk.lead_drive(p))
     msgs += sk.stereo_unison(2, p['copies'], p['cents'], p['width'], sk.OSC_AMP, sk.LEAD_VEL_SENS,
                              layers=p['layers'], layer_oct=p['layer_oct'], bp0=p['amp_env'], bp1=p['filter_env'],
                              filter_type=amy_mod().FILTER_LPF24, resonance=p['resonance'],
-                             filter_freq={'const': p['cutoff_hz'], 'note': sk.FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']},
+                             filter_freq=sk.lead_filter(p, None),
                              freq={'mod0': p['vibrato_oct']}, mod_source=2, **drive)
     sk.set_waves(msgs[-2:], p)
     return msgs + [dict(synth=2, portamento=p['glide_ms']), dict(synth=2, synth_level=p['level'])]
@@ -649,10 +667,10 @@ def midi_phrase(s, notes=(69, 72, 76, 74, 81), vel=110):
 @pytest.mark.parametrize('lead', [k for k in LEADS if SK.LEADS[k]['voice'] == 'unison'])
 def test_the_split_lead_sounds_like_the_one_synth_lead(lead):
     """Played from MIDI ch 2, the two-synth lead renders sample for sample like v0.11's one synth.
-    Glide is off here: with glide, v0.11's shared vibrato LFO glided its rate twice as fast (two
-    oscs stepped it each block), which shifts the vibrato's phase a little; nothing else differs."""
+    Glide and vibrato are off here: v0.11's two oscs stepped one vibrato LFO, which shifts the
+    vibrato's phase a little with glide or when a voice restarts; nothing else differs."""
     split = sim(lead=lead)             # one engine: render each before starting the next
-    p = dict(split.sketch.LEADS[lead], glide_ms=0)   # the engine's own wave numbers, not SK's stub names
+    p = dict(split.sketch.LEADS[lead], glide_ms=0, vibrato_oct=0)   # the engine's own wave numbers, not SK's stub names
     split.sketch.send_all(split.sketch.lead_messages(p))
     a = midi_phrase(split)
     one = sim(lead=lead)
@@ -669,40 +687,59 @@ def test_ch_2_plays_both_sides_of_the_lead():
     assert abs(analysis.rms_dbfs(x[:, 0]) - analysis.rms_dbfs(x[:, 1])) < 1
 
 
+def midi_and_sketch(s, data):
+    """MIDI as the board sees it: AMY acts on it first, then the sketch's callback."""
+    s.midi(data)
+    s.sketch.on_midi(bytes(data))
+
+
 def lead_after(ending, pedal=0):
     """Hook (hard-panned: left side left, right side right) 0.6 s after `ending` a held note."""
     s = sim(lead='hook')
     s.midi([0xB1, 64, pedal])
-    s.midi([0x91, 69, 110])
+    midi_and_sketch(s, [0x91, 69, 110])
     s.render(0.3)
     if ending == 'note off':
         s.midi([0x81, 69, 0])
     elif ending == 'all notes off':
-        s.midi([0xB1, 123, 0])
+        midi_and_sketch(s, [0xB1, 123, 0])
     s.render(0.6)                         # Hook's release is 200 ms; its echo keeps ringing
     x = s.render(0.3)
     return [analysis.rms_dbfs(x[:, ch]) for ch in (0, 1)]
 
 
-def balance(levels):
-    return levels[0] - levels[1]
-
-
 def test_all_notes_off_on_ch_2_releases_both_sides():
-    """AMY acts on CC 123 for synth 2 itself; synth 2's CC map passes it to the right side."""
+    """AMY frees the voices on CC 123 without releasing them; the sketch rebuilds the part."""
     held, off, all_off = lead_after('hold'), lead_after('note off'), lead_after('all notes off')
     for ch in (0, 1):
         assert all_off[ch] < held[ch] - 6
-    # 0.6 s on, both are echo tails near -40 dB whose L/R balance wanders by ~2 dB with the
-    # patch; a side left sounding would sit ~20 dB apart.
-    assert balance(all_off) == pytest.approx(balance(off), abs=2.0), 'both sides released alike'
+        # 0.6 s on, both are echo tails near -40 dB; a side left sounding would sit ~20 dB up
+        assert all_off[ch] < off[ch] + 2
 
 
-def test_the_sustain_pedal_on_ch_2_reaches_both_sides_alike():
-    """The pedal doesn't hold the one-voice lead (v0.11 behaved the same); whatever it does,
-    both sides must do it together."""
-    down, up = lead_after('note off', pedal=127), lead_after('note off', pedal=0)
-    assert balance(down) == pytest.approx(balance(up), abs=0.5)
+@pytest.mark.parametrize('pad', ['glow', 'strings'])
+@pytest.mark.parametrize('cc_number', [120, 123])
+@pytest.mark.parametrize('pedal', [0, 127])
+def test_all_notes_off_on_ch_1_silences_a_held_pad(pad, cc_number, pedal):
+    def level(cut):
+        s = sim(pad=pad)
+        midi_and_sketch(s, [0xB0, 64, pedal])
+        midi_and_sketch(s, [0x90, 57, 100])
+        s.render(0.5)
+        if pedal:
+            midi_and_sketch(s, [0x80, 57, 0])      # the pedal alone holds it now
+        if cut:
+            midi_and_sketch(s, [0xB0, cc_number, 0])
+        s.render(1.0)
+        return analysis.rms_dbfs(s.render(0.3))
+    assert level(cut=True) < level(cut=False) - 15
+
+
+def test_the_sustain_pedal_holds_both_sides_of_the_lead():
+    held, down, up = lead_after('hold'), lead_after('note off', pedal=127), lead_after('note off')
+    for ch in (0, 1):
+        assert down[ch] == pytest.approx(held[ch], abs=0.5)
+        assert up[ch] < held[ch] - 6
 
 
 def test_sirens_after_hook_plays_on_synth_2_alone():

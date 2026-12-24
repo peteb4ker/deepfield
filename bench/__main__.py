@@ -13,6 +13,7 @@ def parse_args(argv=None):
     a.add_argument('--out', help='WAV folder (default: printouts/sim/<version>/)')
     ls = sub.add_parser('listen', help='build a page that plays every patch in one groove, to compare by ear')
     ls.add_argument('--out', default='printouts/listen', help='folder for the page and its MP3s (default: printouts/listen)')
+    ls.add_argument('--before', metavar='SKETCH', help="an earlier version's sketch.py: the page switches between the two")
     lv = sub.add_parser('live', help='play through the speakers, from MIDI or a score')
     lv.add_argument('--pad')
     lv.add_argument('--lead')
@@ -39,7 +40,7 @@ def main(argv=None):
         return results
     elif args.command == 'listen':
         from .groove import build
-        manifest = build(sketch, args.out)
+        manifest = build(sketch, args.out, args.before)
         print('%d stems and index.html in %s (serve the folder: the page fetches them)' % (len(manifest['stems']), args.out))
         return manifest
     elif args.command == 'live':
