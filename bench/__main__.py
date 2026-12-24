@@ -1,4 +1,4 @@
-"""uv run python -m bench {audition,live,ports} ..."""
+"""uv run python -m bench {audition,listen,live,ports} ..."""
 import argparse
 import re
 from pathlib import Path
@@ -11,6 +11,8 @@ def parse_args(argv=None):
     a = sub.add_parser('audition', help='render every patch to WAV and print measurements')
     a.add_argument('patches', nargs='*', help='only these sound keys (default: all)')
     a.add_argument('--out', help='WAV folder (default: printouts/sim/<version>/)')
+    ls = sub.add_parser('listen', help='build a page that plays every patch in one groove, to compare by ear')
+    ls.add_argument('--out', default='printouts/listen', help='folder for the page and its MP3s (default: printouts/listen)')
     lv = sub.add_parser('live', help='play through the speakers, from MIDI or a score')
     lv.add_argument('--pad')
     lv.add_argument('--lead')
@@ -35,6 +37,11 @@ def main(argv=None):
         print(report(results))
         print('\nWAVs in %s' % out)
         return results
+    elif args.command == 'listen':
+        from .groove import build
+        manifest = build(sketch, args.out)
+        print('%d stems and index.html in %s (serve the folder: the page fetches them)' % (len(manifest['stems']), args.out))
+        return manifest
     elif args.command == 'live':
         from .live import run
         run(sketch, pad=args.pad, lead=args.lead, cv=args.cv, score=args.score, port=args.port)

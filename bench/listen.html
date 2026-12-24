@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deepfield listening room</title>
+<meta name="claude:search" content="A listening page that plays every deepfield synth patch in one looping groove with a kick, hats and bass. Pick two pads or two leads and switch between them instantly while the loop runs, mute or solo parts, or guess the patch in a blind test. It looks like a dark piano roll over a warm paper mixer. Also called an A/B tester or patch audition page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--night:#1C2B3A;--night2:#263A4D;--cream:#F5F0E6;--dim:#C9C2B5;--gold:#E9B44C;
+--bg:light-dark(#F5F0E6,#121C27);--card:light-dark(#FFFDF8,#1E2D3C);--ink:light-dark(#1C2B3A,#F5F0E6);--soft:light-dark(#655D50,#BDB5A7);--rule:light-dark(#D8CFBF,#3A4C5E);
+--pad:#E4572E;--lead:#2A9D8F}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;overflow-x:clip}
+header,main{padding:28px max(4vw,16px)}
+header{background:var(--night);color:var(--cream)}
+header>*,main>*{max-width:1200px;margin-inline:auto}
+h1{margin-bottom:6px!important;font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.03em;margin:0}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0}
+p{margin:0}
+button{font:inherit;font-weight:600;line-height:1.2;color:inherit;background:none;border:1px solid var(--rule);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.top p{color:var(--dim);font-size:15px}
+#play{background:var(--gold);border-color:var(--gold);color:#1C2B3A;min-width:132px;min-height:52px;font-size:18px;border-radius:999px}
+#roll{display:block;width:100%;height:clamp(230px,34vw,340px);margin-block:20px 12px;cursor:pointer;touch-action:manipulation}
+.mix{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mix button,.mix label{border:1px solid #52667A;border-radius:10px;min-height:44px;padding:8px 14px;font-weight:600;font-size:16px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.mix button[aria-pressed=true]{background:var(--cream);color:var(--night);border-color:var(--cream)}
+.mix input{width:18px;height:18px;accent-color:var(--gold)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:36px 44px;max-width:calc(1200px + 8vw);margin-inline:auto}
+section{--c:var(--pad);margin:0}
+section.lead{--c:var(--lead)}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.head div{display:flex;gap:8px}
+.head button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.decks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.deck{text-align:left;padding:12px 16px;background:var(--card);border-width:2px;min-height:84px}
+.deck span{display:block;font-size:14px;color:var(--soft);font-weight:500}
+.deck b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.15;letter-spacing:-.02em}
+.deck[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.lead .deck[aria-pressed=true]{background:#1F7F74;border-color:#1F7F74}
+.pad .deck[aria-pressed=true]{background:#C2411B;border-color:#C2411B}
+.deck[aria-pressed=true] span{color:#fff}
+.about{margin:12px 0 14px;color:var(--soft);min-height:4.5em}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:var(--card)}
+.chips button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.blind{margin-top:14px;padding-top:14px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.blind p{flex:1 1 220px;color:var(--soft)}
+footer{grid-column:1/-1;margin:0;max-width:none;border-top:1px solid var(--rule);padding-top:16px;color:var(--soft);font-size:15px}
+footer p{max-width:75ch}footer p+p{margin-top:8px}
+kbd{font:600 14px ui-monospace,monospace;border:1px solid var(--rule);border-radius:5px;padding:1px 6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>Deepfield listening room</h1><p id="status" role="status">Loading the loops…</p></div>
+    <button id="play" disabled>Play</button>
+  </div>
+  <canvas id="roll" role="img" aria-label="Piano roll of the pad and lead parts over eight bars, with a playhead. Click to jump."></canvas>
+  <div class="mix">
+    <button id="mute-drums" aria-pressed="true">Drums</button>
+    <button id="mute-bass" aria-pressed="true">Bass</button>
+    <label><input type="checkbox" id="board"> Patch levels as on the board</label>
+  </div>
+</header>
+<main>
+  <section class="pad" id="pad"></section>
+  <section class="lead" id="lead"></section>
+  <footer>
+    <p><kbd>Space</kbd> plays and stops, <kbd>P</kbd> swaps the two pads, <kbd>L</kbd> swaps the two leads.</p>
+    <p>In the roll, brighter notes are played harder. Outlined lead notes overlap the next one, which on these leads cuts the next note short. Drifting pads hold chords and chord stabs play off-beat hits, so the pad part changes with the patch.</p>
+    <p>These are simulator renders, <span id="version"></span>. Each part is rendered on its own, so the shared clipper on the board, which squeezes pad and lead together, isn't heard here. The drums and bass are only for this page.</p>
+  </footer>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i), cap=s=>s[0].toUpperCase()+s.slice(1), KEY='deepfield-listen';
+const KINDS=['pad','lead'];
+const st={pad:{a:'glow',b:'strings',on:'a',mute:false},lead:{a:'saw',b:'hook',on:'a',mute:false},solo:'',drums:true,bass:true,board:false};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)for(const k in st)if(k in s)st[k]=typeof st[k]==='object'?{...st[k],...s[k]}:s[k]}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const quiz={pad:null,lead:null};           // {key, said, right, total} while a blind test runs
+let M,ctx,master,gains={},buffers={},sources=[],playing=false,t0=0,at=0;
+const stem=(kind,key)=>M.stems.find(s=>s.kind===kind&&s.key===key);
+const bank=kind=>M.stems.filter(s=>s.kind===kind);
+const heard=kind=>quiz[kind]?quiz[kind].key:st[kind][st[kind].on];
+
+function level(s){
+  if(st.solo&&st.solo!==s.kind)return 0;
+  if(!KINDS.includes(s.kind))return st[s.kind]?1:0;
+  if(st[s.kind].mute&&st.solo!==s.kind||heard(s.kind)!==s.key)return 0;
+  return st.board&&!quiz[s.kind]?10**((s.board_db-Math.max(...bank(s.kind).map(x=>x.board_db)))/20):1;
+}
+function mix(){                             // every stem always runs; switching only moves gains
+  if(!ctx)return;
+  for(const s of M.stems)gains[s.file].gain.setTargetAtTime(level(s),ctx.currentTime,.006);
+}
+function start(from){
+  stop();
+  t0=ctx.currentTime+.06;at=from;
+  sources=M.stems.map(s=>{
+    const n=ctx.createBufferSource();n.buffer=buffers[s.file];n.loop=true;
+    n.loopStart=M.edge/2;n.loopEnd=M.edge/2+M.loop;   // half an edge in: clear of any decoder delay
+    n.connect(gains[s.file]);n.start(t0,M.edge+from<n.loopEnd?M.edge+from:M.edge+from-M.loop);return n});
+  playing=true;ui();
+}
+function stop(){for(const n of sources){try{n.stop()}catch{}n.disconnect()}sources=[];playing=false}
+const pos=()=>playing?(((ctx.currentTime-t0-(ctx.outputLatency||0)+at)%M.loop)+M.loop)%M.loop:at;
+async function toggle(){
+  if(playing){at=pos();stop();ui();return}
+  await ctx.resume();start(at);
+}
+function swap(kind){if(quiz[kind])return;st[kind].on=st[kind].on==='a'?'b':'a';change()}
+function change(){save();mix();ui()}
+
+function ask(kind){
+  const q=quiz[kind]||{right:0,total:0},keys=bank(kind).map(s=>s.key).filter(k=>k!==q.key);
+  quiz[kind]={...q,key:keys[Math.floor(Math.random()*keys.length)],said:''};change();
+}
+function pick(kind,key){
+  const q=quiz[kind];
+  if(!q){st[kind][st[kind].on]=key;return change()}
+  if(q.said)return;
+  q.said=key;q.total++;if(key===q.key)q.right++;ui();
+}
+function panel(kind){
+  const s=st[kind],q=quiz[kind],now=stem(kind,heard(kind)),shown=!q||q.said;
+  const about=!q?now.text:q.said?(q.said===q.key?'Right, it was '+cap(q.key)+'.':'It was '+cap(q.key)+', not '+cap(q.said)+'.')+' '+now.text:'Which patch is this? Pick its name.';
+  $(kind).innerHTML=`<div class="head"><h2>${cap(kind)}</h2><div>
+    <button id="${kind}-mute" aria-pressed="${s.mute}">Mute</button><button id="${kind}-solo" aria-pressed="${st.solo===kind}">Solo</button></div></div>
+    <div class="decks">${['a','b'].map(d=>`<button class="deck" id="${kind}-${d}" aria-pressed="${!q&&s.on===d}" ${q?'disabled':''}><span>${d.toUpperCase()}</span><b>${cap(s[d])}</b></button>`).join('')}</div>
+    <p class="about" aria-live="polite"></p>
+    <div class="chips">${bank(kind).map(x=>`<button id="${kind}-pick-${x.key}" aria-pressed="${shown&&x.key===now.key}">${cap(x.key)}</button>`).join('')}</div>
+    <div class="blind"><p>${q?`${q.right} of ${q.total} right`:'Blind test: hear a random patch and name it.'}</p>
+    ${q?`<button id="${kind}-next" ${q.said?'':'disabled'}>Next</button><button id="${kind}-end">End test</button>`:`<button id="${kind}-ask">Start blind test</button>`}</div>`;
+  $(kind).querySelector('.about').textContent=about;
+  $(kind+'-mute').onclick=()=>{s.mute=!s.mute;change()};
+  $(kind+'-solo').onclick=()=>{st.solo=st.solo===kind?'':kind;change()};
+  for(const d of ['a','b'])$(kind+'-'+d).onclick=()=>{s.on=d;change()};
+  for(const x of bank(kind))$(kind+'-pick-'+x.key).onclick=()=>pick(kind,x.key);
+  if(q){$(kind+'-next').onclick=()=>ask(kind);$(kind+'-end').onclick=()=>{quiz[kind]=null;change()}}
+  else $(kind+'-ask').onclick=()=>ask(kind);
+}
+function ui(){
+  const f=document.activeElement?.id;
+  KINDS.forEach(panel);
+  if(f)$(f)?.focus({preventScroll:true});
+  $('play').textContent=playing?'Stop':'Play';
+  for(const k of ['drums','bass'])$('mute-'+k).setAttribute('aria-pressed',st[k]);
+  $('board').checked=st.board;
+  draw();
+}
+
+const cv=$('roll'),g=cv.getContext('2d');
+function draw(){
+  if(!M)return;
+  const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;
+  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+  g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+  const X=b=>b/M.beats*w,top=26,lo=54,hi=82,row=(h-top-6)/(hi-lo+1),Y=n=>top+(hi-n)*row;
+  g.font='600 14px Inter,system-ui,sans-serif';g.textBaseline='top';
+  for(let b=0;b<M.beats;b++){
+    g.fillStyle=b%4?'rgba(245,240,230,.06)':'rgba(245,240,230,.22)';g.fillRect(X(b),top-4,1,h);
+    if(b%8===0){g.fillStyle='#C9C2B5';g.fillText(['Am7','Am7','Dm7','Em7'][b/8],X(b)+6,2)}
+  }
+  const bt=pos()/M.loop*M.beats;
+  for(const kind of KINDS){
+    const s=stem(kind,heard(kind)),quiet=level(s)===0,rgb=kind==='pad'?'255,122,82':'72,205,188';
+    s.notes.forEach(([b,len,n,v],i)=>{
+      const on=playing&&bt>=b&&bt<b+len,next=s.notes[i+1],over=kind==='lead'&&next&&next[0]<b+len;
+      g.fillStyle=on?'#F5F0E6':`rgba(${rgb},${quiet?.12:.2+.8*v*v})`;
+      const x=X(b),y=Y(n),ww=Math.max(3,X(len)-2),hh=Math.max(4,row-1);
+      g.fillRect(x+1,y,ww,hh);
+      if(over){g.strokeStyle='#E9B44C';g.lineWidth=1.5;g.strokeRect(x+1,y-1,ww,hh+2)}
+    });
+  }
+  g.fillStyle='#E9B44C';g.fillRect(X(bt)-1,top-4,2,h);
+}
+function tick(){if(playing)draw();requestAnimationFrame(tick)}
+cv.onclick=e=>{if(!M||!ctx)return;at=e.offsetX/cv.clientWidth*M.loop;playing?start(at):draw()};
+const ro=new ResizeObserver(draw);ro.observe(cv);
+
+$('play').onclick=toggle;
+for(const k of ['drums','bass'])$('mute-'+k).onclick=()=>{st[k]=!st[k];change()};
+$('board').onchange=e=>{st.board=e.target.checked;change()};
+addEventListener('keydown',e=>{
+  if(!ctx||$('play').disabled||e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault();if(!e.repeat)toggle()}else if(k==='p')swap('pad');else if(k==='l')swap('lead');
+});
+addEventListener('keyup',e=>{if(e.key===' ')e.preventDefault()});   // Space is play, whatever has focus
+
+(async()=>{
+  try{
+    M=await(await fetch('stems.json')).json();
+    for(const k of KINDS)for(const d of ['a','b'])if(!stem(k,st[k][d]))st[k][d]=bank(k)[d==='a'?0:1].key;
+    $('version').textContent=M.version;ui();
+    ctx=new(window.AudioContext||webkitAudioContext)({sampleRate:44100});
+    master=ctx.createGain();master.gain.value=M.headroom;master.connect(ctx.destination);
+    let done=0;
+    await Promise.all(M.stems.map(async s=>{
+      const r=await fetch(s.file);if(!r.ok)throw Error(s.file);
+      buffers[s.file]=await ctx.decodeAudioData(await r.arrayBuffer());
+      const n=gains[s.file]=ctx.createGain();n.gain.value=level(s);n.connect(master);
+      $('status').textContent=`Loading the loops: ${++done} of ${M.stems.length}`;
+    }));
+    $('status').textContent=`${bank('pad').length} pads and ${bank('lead').length} leads in one 8-bar loop at ${M.tempo} BPM, matched in loudness.`;
+    $('play').disabled=false;tick();
+  }catch(e){$('status').textContent='The loops did not load. Reload the page to try again.';console.error(e)}
+})();
+}
+</script>
+</body>
+</html>
