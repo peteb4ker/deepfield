@@ -31,3 +31,6 @@ rack where other modules cover bass and mono plucks.
 - **A bank plays at even loudness,** matched K-weighted in the simulator.
 - **Velocity changes the level partly.** The softest note is 12–18 dB below the
   loudest, depending on the part.
+- **A harder note is brighter.** Velocity moves the cutoff by up to 1.5 octaves
+  over its range (`vel_oct`), and a note at velocity 100 plays the patch's
+  `cutoff_hz`. Sirens' velocity drives its soft-clip instead.

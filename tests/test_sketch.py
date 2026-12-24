@@ -185,7 +185,7 @@ def test_leads_of_one_voice_share_one_schema(sk):
 
 
 SHARED_LEAD_KEYS = {'voice', 'level', 'glide_ms', 'cutoff_hz', 'resonance', 'filter_env_oct',
-                    'amp_env', 'filter_env', 'drive'}
+                    'amp_env', 'filter_env', 'drive', 'vel_oct', 'close_oct'}
 SPACE_KEYS = {'chorus', 'reverb', 'eq', 'echo', 'echo_div'}   # the space's, never a patch's
 
 
@@ -347,7 +347,7 @@ def test_pad_filter_and_pan_move_the_sides_against_each_other(sk, pad):
     assert pan[sk.OSC_R]['const'] == pytest.approx(0.5 + pad['width'] / 2)
     for o in (sk.OSC_L, sk.OSC_R):
         assert ff[o]['ext0'] == ff[o]['ext1'] == 0            # no CV routed: CV does nothing
-        assert ff[o]['const'] == pad['cutoff_hz']
+        assert ff[o]['const'] == sk.designed_cutoff(pad) and ff[o]['vel'] == pad['vel_oct']
         assert ff[o]['note'] == sk.FILTER_KEY_TRACK
         assert ff[o]['eg1'] == pad['filter_env_oct']
 
@@ -389,11 +389,13 @@ def test_echo_wire_rejects_a_short_string(sk):
 SIDES = (sk_static.LEAD_SYNTH, sk_static.LEAD_R_SYNTH)
 
 
-def test_unison_lead_is_two_one_voice_sides_on_its_bus(sk, lead):
-    """Each stereo side is its own synth, so AMY renders the two on different cores."""
+def test_unison_lead_is_two_sides_on_its_bus(sk, lead):
+    """Each stereo side is its own synth, so AMY renders the two on different cores. Built with one
+    voice each, then resized, their voice numbers interleave (tests/test_sim.py)."""
     msgs = sk.lead_messages(lead)
-    assert msgs[:4] == [{'synth': s, 'num_voices': 0} for s in SIDES] + [
-        {'synth': s, 'num_voices': 1, 'oscs_per_voice': 2, 'bus': sk.SPACE_BUS} for s in SIDES]
+    assert msgs[:6] == [{'synth': s, 'num_voices': 0} for s in SIDES] + [
+        {'synth': s, 'num_voices': n, 'oscs_per_voice': 2, 'bus': sk.SPACE_BUS}
+        for n in (1, sk.LEAD_VOICES) for s in SIDES]
     assert sk.lead_synths(lead) == SIDES
     for s in SIDES:
         assert {'synth': s, 'portamento': lead['glide_ms']} in msgs
@@ -409,7 +411,7 @@ def test_lead_voice(sk, lead):
         assert vib['freq'] == lead['vibrato_hz'] and vib['wave'] == sk.amy.SINE
         (m,) = osc_msgs(msgs, s, sk.LEAD_SAW)
         assert m['bp0'] == lead['amp_env'] and m['bp1'] == lead['filter_env']
-        assert m['filter_freq'] == {'const': lead['cutoff_hz'], 'note': sk.FILTER_KEY_TRACK,
+        assert m['filter_freq'] == {'const': sk.designed_cutoff(lead), 'note': sk.FILTER_KEY_TRACK, 'vel': lead['vel_oct'],
                                     'eg1': lead['filter_env_oct'], 'ext0': 0, 'ext1': 0}
         assert m['freq'] == {'mod0': lead['vibrato_oct']}
         assert m['mod_source'] == sk.LEAD_VIBRATO
@@ -422,15 +424,14 @@ def test_lead_voice(sk, lead):
     assert sides[0]['pan'] < 0.5 < sides[1]['pan']
 
 
-def test_ch_2_notes_and_amys_own_ccs_reach_both_lead_sides(sk, lead):
+def test_ch_2_notes_and_the_pedal_reach_both_lead_sides(sk, lead):
     msgs = sk.lead_messages(lead)
     maps = [m for m in msgs if 'midi_note_cmd' in m or 'midi_cc' in m]
     assert maps == sk.lead_link_messages()
     assert all(m['synth'] == sk.LEAD_SYNTH for m in maps)
     (notes,) = [m['midi_note_cmd'] for m in maps if 'midi_note_cmd' in m]
     assert notes == '-1,0,0,1,0,i2n%nl%vZi18n%nl%v'
-    ccs = sorted(m['midi_cc'] for m in maps if 'midi_cc' in m)
-    assert ccs == ['123,0,0,1,0,i18n0l0', '64,0,0,127,0,i18ip%V']
+    assert [m['midi_cc'] for m in maps if 'midi_cc' in m] == ['64,0,0,127,0,i18ip%V']
     # the maps come after the rebuild, which clears synth 2's old ones
     built = max(i for i, m in enumerate(msgs) if m.get('num_voices'))
     assert min(msgs.index(m) for m in maps) > built
@@ -504,7 +505,7 @@ def test_there_is_a_pair_lead():
 def test_pair_voice_is_one_mono_chain(sk, pair):
     msgs = sk.lead_messages(pair)
     assert msgs[:3] == [{'synth': sk.LEAD_SYNTH, 'num_voices': 0}, {'synth': sk.LEAD_R_SYNTH, 'num_voices': 0},
-                        {'synth': sk.LEAD_SYNTH, 'num_voices': 1, 'oscs_per_voice': 4, 'bus': sk.SPACE_BUS}]
+                        {'synth': sk.LEAD_SYNTH, 'num_voices': sk.LEAD_VOICES, 'oscs_per_voice': 4, 'bus': sk.SPACE_BUS}]
     assert sk.lead_synths(pair) == (sk.LEAD_SYNTH,)
     assert not by_synth(msgs, sk.LEAD_R_SYNTH)[1:], 'a mono chain has no right side'
     assert not [m for m in msgs if 'midi_note_cmd' in m or 'midi_cc' in m], 'ch 2 plays synth 2 directly'
@@ -529,7 +530,7 @@ def test_pair_filter_sits_on_the_sum_of_the_saws(sk, pair):
     (a,) = osc_msgs(msgs, sk.LEAD_SYNTH, sk.PAIR_A)
     (b,) = osc_msgs(msgs, sk.LEAD_SYNTH, sk.PAIR_B)
     assert a['filter_type'] == sk.amy.FILTER_LPF24 and a['bp1'] == pair['filter_env']
-    assert a['filter_freq'] == {'const': pair['cutoff_hz'], 'note': sk.FILTER_KEY_TRACK,
+    assert a['filter_freq'] == {'const': sk.designed_cutoff(pair), 'note': sk.FILTER_KEY_TRACK, 'vel': pair['vel_oct'],
                                 'eg1': pair['filter_env_oct'], 'ext0': 0, 'ext1': 0}
     assert 'filter_type' not in b, 'a second filter would double the slope'
 
@@ -685,9 +686,9 @@ def test_cc_71_moves_the_pad_cutoff_two_octaves_either_way(sk, pad):
         msgs = sk.cc_messages(71, v, {'pad': pad, 'lead': 'hook'})
         assert [(m['synth'], m['osc']) for m in msgs] == [(sk.PAD_SYNTH, sk.OSC_L), (sk.PAD_SYNTH, sk.OSC_R)]
         return msgs[0]['filter_freq']['const']
-    assert cutoff(64) == pytest.approx(p['cutoff_hz'], rel=0.02)
-    assert cutoff(0) == pytest.approx(p['cutoff_hz'] / 2 ** sk.PAD_CUTOFF_OCT, rel=0.02)
-    assert cutoff(127) == pytest.approx(p['cutoff_hz'] * 2 ** sk.PAD_CUTOFF_OCT, rel=0.02)
+    assert cutoff(64) == pytest.approx(sk.designed_cutoff(p), rel=0.02)
+    assert cutoff(0) == pytest.approx(sk.designed_cutoff(p) / 2 ** sk.PAD_CUTOFF_OCT, rel=0.02)
+    assert cutoff(127) == pytest.approx(sk.designed_cutoff(p) * 2 ** sk.PAD_CUTOFF_OCT, rel=0.02)
 
 
 def test_cc_71_keeps_the_cv_routing(sk):
@@ -704,15 +705,16 @@ def test_centered(sk, value, expected):
 
 
 @pytest.mark.parametrize('lead', LEAD_KEYS)
-@pytest.mark.parametrize('value,octaves', [(0, -2), (64, 0), (127, 2)])
-def test_brightness_moves_the_lead_cutoff_around_the_patch(sk, lead, value, octaves):
+@pytest.mark.parametrize('value', [0, 64, 127])
+def test_brightness_moves_the_lead_cutoff_around_the_patch(sk, lead, value):
     p = sk.LEADS[lead]
+    octaves = {0: -p['close_oct'], 64: 0, 127: sk.BRIGHTNESS_OCT}[value]
     msgs = sk.cc_messages(74, value, {'pad': 'abyss', 'lead': lead})
     oscs = sk.lead_filter_oscs(p)
     assert [(m['synth'], m['osc']) for m in msgs] == list(oscs)
     assert [m['synth'] for m in msgs] == list(sk.lead_synths(p))
     for m in msgs:
-        assert m['filter_freq'] == {'const': pytest.approx(p['cutoff_hz'] * 2 ** octaves)}
+        assert m['filter_freq'] == {'const': pytest.approx(sk.designed_cutoff(p) * 2 ** octaves)}
 
 
 @pytest.mark.parametrize('lead', LEAD_KEYS)
@@ -873,7 +875,7 @@ def test_cv_reaches_a_chord_pads_cutoff_like_every_pad(sk, key):
     k = sk.CV_CUTOFF_RANGE_OCT / sk.CV_FULL_SCALE_V
     for osc in (sk.OSC_L, sk.OSC_R):
         assert merged(osc_msgs(msgs, sk.PAD_SYNTH, osc), 'filter_freq') == {
-            'const': pytest.approx(p['cutoff_hz'] / 2 ** (sk.CV_CUTOFF_RANGE_OCT / 2)), 'note': sk.FILTER_KEY_TRACK,
+            'const': pytest.approx(sk.designed_cutoff(p) / 2 ** (sk.CV_CUTOFF_RANGE_OCT / 2)), 'note': sk.FILTER_KEY_TRACK, 'vel': p['vel_oct'],
             'eg1': p['filter_env_oct'], 'ext0': pytest.approx(k), 'ext1': pytest.approx(-0.4 * k)}
 
 
@@ -1405,3 +1407,12 @@ def test_organ_is_triangles_at_the_root_octave_and_twelfth(sk):
         assert sides[osc]['wave'] == sk.amy.TRIANGLE and 'duty' not in sides[osc]
         assert u[0] == 3 and u[4] == 3                      # one copy in each of 3 groups
         assert u[5:] == [1.0, 19 / 12.0]                     # the octave and the twelfth
+
+
+def test_a_lead_that_glides_holds_one_note(sk):
+    """Portamento runs per voice, so a second voice would glide from its own last note."""
+    for key in LEAD_KEYS:
+        for glide, notes in ((0, sk.LEAD_VOICES), (120, 1)):
+            msgs = sk.lead_messages(dict(sk.LEADS[key], glide_ms=glide))
+            last = {m['synth']: m['num_voices'] for m in msgs if m.get('num_voices')}
+            assert set(last.values()) == {notes}

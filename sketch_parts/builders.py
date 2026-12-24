@@ -98,16 +98,27 @@ def filter_cv(r, range_oct, const_hz):
     return {'const': const_hz * 2 ** (range_oct * cv_offset(r)), 'ext0': r[0] * k, 'ext1': r[2] * k}
 
 
+def designed_cutoff(p):
+    """The filter's const for a sound: its cutoff_hz lands at velocity VEL_DESIGNED, with vel_oct either side."""
+    return p['cutoff_hz'] * 2 ** (-p['vel_oct'] * VEL_DESIGNED)
+
+
 def pad_cutoff_coefs(p, routing, value=64):
     """The pad filter's const at cutoff CC value `value`, and its CV coefficients."""
     return filter_cv(route(routing, 'cutoff'), CV_CUTOFF_RANGE_OCT,
-                     p['cutoff_hz'] * 2 ** (PAD_CUTOFF_OCT * centered(value)))
+                     designed_cutoff(p) * 2 ** (PAD_CUTOFF_OCT * centered(value)))
+
+
+def bright_oct(lead, value):
+    """How far bright CC value `value` moves the lead's cutoff, in octaves: down by its close_oct
+    at 0, up by BRIGHTNESS_OCT at 127."""
+    return (lead['close_oct'] if value < 64 else BRIGHTNESS_OCT) * centered(value)
 
 
 def lead_cutoff_coefs(lead, value, routing):
     """The lead filter's const at bright CC value `value`, and its CV coefficients."""
     return filter_cv(route(routing, 'bright'), 2 * BRIGHTNESS_OCT,
-                     lead['cutoff_hz'] * 2 ** (BRIGHTNESS_OCT * centered(value)))
+                     designed_cutoff(lead) * 2 ** bright_oct(lead, value))
 
 
 def routed_value(cc, ccs, routing, cv):
@@ -209,8 +220,8 @@ def drift_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
     # Opposite LFO polarity on each side: the filter drift and the pan drift both
     # move the two halves of the cluster against each other.
     for osc, sign in ((OSC_L, 1), (OSC_R, -1)):
-        ff = {'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct'], 'mod0': sign * p['lfo_oct']}
-        ff.update(pad_cutoff_coefs(p, routing))
+        ff = pad_filter(p, routing)
+        ff['mod0'] = sign * p['lfo_oct']
         messages.append(dict(synth=s, osc=osc, filter_freq=ff))
         messages.append(dict(synth=s, osc=osc, pan={
             'const': 0.5 - sign * p['width'] / 2, 'mod1': sign * p['pan_lfo_depth']}))
@@ -272,13 +283,18 @@ def pair_voice_messages(p, routing=None):
     return [
         dict(synth=s, num_voices=0),
         dict(synth=LEAD_R_SYNTH, num_voices=0),     # a chain is mono: no right side (and no note map)
-        dict(synth=s, num_voices=1, oscs_per_voice=4, bus=SPACE_BUS),
+        dict(synth=s, num_voices=lead_voices(p), oscs_per_voice=4, bus=SPACE_BUS),
         dict(synth=s, osc=PAIR_LFO, wave=amy.SINE, freq=p['detune_lfo_hz'], amp=1),
         dict(synth=s, osc=PAIR_HEAD, wave=amy.SILENT, chained_osc=PAIR_A, pan=0.5, bp0=p['amp_env'],
              amp={'const': 1, 'vel': LEAD_VEL_SENS},
              dist_clip=1, dist_drive={'const': p['drive'], 'vel': p['drive_vel']}),
         a, b,
     ]
+
+
+def lead_voices(p):
+    """The notes lead sound `p` holds at once: one if it glides, so each note glides from the last."""
+    return 1 if p['glide_ms'] else LEAD_VOICES
 
 
 def lead_synths(p):
@@ -289,14 +305,17 @@ def lead_synths(p):
 def unison_lead_voice_messages(p, routing=None):
     """The 'unison' lead voice: the stereo unison pair, with vibrato and a soft-clip (grit).
 
-    Each side is its own one-voice synth (LEAD_SYNTH left, LEAD_R_SYNTH right) with a saw
-    unison osc and a vibrato LFO, so the two sides render on different cores. Both are
-    freed before either is built, so they take neighboring voice numbers. Then synth 2's
-    note map plays every ch 2 note on both.
+    Each side is its own synth (LEAD_SYNTH left, LEAD_R_SYNTH right), each voice a saw
+    unison osc and a vibrato LFO. A note plays the same voice of both, and the two must render
+    on different cores, which AMY picks by voice number (odd or even), handing out the lowest
+    free. So both are freed, built with one voice each (n and n+1), then resized in turn:
+    a resize lets go of its own voice first, so left gets n and n+2 and right n+1 and n+3.
+    Then synth 2's note map plays every ch 2 note on both.
     """
     sides = (LEAD_SYNTH, LEAD_R_SYNTH)
     messages = [dict(synth=s, num_voices=0) for s in sides]
-    messages += [dict(synth=s, num_voices=1, oscs_per_voice=2, bus=SPACE_BUS) for s in sides]
+    sizes = (1,) if lead_voices(p) == 1 else (1, lead_voices(p))
+    messages += [dict(synth=s, num_voices=n, oscs_per_voice=2, bus=SPACE_BUS) for n in sizes for s in sides]
     messages += [dict(synth=s, osc=LEAD_VIBRATO, wave=amy.SINE, freq=p['vibrato_hz'], amp=1) for s in sides]
     drive = dict(dist_clip=1, dist_drive=lead_drive(p))
     pair = stereo_unison(
@@ -314,14 +333,13 @@ def unison_lead_voice_messages(p, routing=None):
 
 
 def lead_link_messages():
-    """Synth 2's MIDI maps that make ch 2 play both lead sides: every note, and the two CCs
-    AMY acts on by itself (sustain pedal, all notes off). Freeing synth 2 clears them."""
+    """Synth 2's MIDI maps that make ch 2 play both lead sides: every note, and the
+    sustain pedal, which AMY acts on by itself. Freeing synth 2 clears them."""
     r = LEAD_R_SYNTH
     both = 'i%dn%%nl%%vZi%dn%%nl%%v' % (LEAD_SYNTH, r)    # %n note, %v velocity 0-1
     return [
         dict(synth=LEAD_SYNTH, midi_note_cmd='-1,0,0,1,0,' + both),
         dict(synth=LEAD_SYNTH, midi_cc='%d,0,0,127,0,i%dip%%V' % (MIDI_PEDAL, r)),   # %V = the CC value
-        dict(synth=LEAD_SYNTH, midi_cc='%d,0,0,1,0,i%dn0l0' % (MIDI_ALL_NOTES_OFF, r)),  # note 0 vel 0 = all off
     ]
 
 
@@ -352,7 +370,7 @@ def chord_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
 
 def pad_filter(p, routing):
     """The pad filter's coefficients: key tracking, its envelope, and the cutoff with CV."""
-    ff = {'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']}
+    ff = {'note': FILTER_KEY_TRACK, 'vel': p['vel_oct'], 'eg1': p['filter_env_oct']}
     ff.update(pad_cutoff_coefs(p, routing))
     return ff
 
@@ -360,7 +378,7 @@ def pad_filter(p, routing):
 def lead_filter(p, routing):
     """The lead filter's coefficients: key tracking, its envelope, and the cutoff (bright as
     designed) with CV."""
-    ff = {'note': FILTER_KEY_TRACK, 'eg1': p['filter_env_oct']}
+    ff = {'note': FILTER_KEY_TRACK, 'vel': p['vel_oct'], 'eg1': p['filter_env_oct']}
     ff.update(lead_cutoff_coefs(p, 64, routing))
     return ff
 

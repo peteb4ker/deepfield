@@ -66,3 +66,17 @@ def test_build_writes_the_page_and_matched_stems(tmp_path, monkeypatch):
         x, _ = soundfile.read(str(tmp_path / s['file']))
         assert len(x) == n + 2 * e
         assert groove.loop_lufs(x[e:e + n]) == pytest.approx(groove.TARGET_LUFS[s['kind']], abs=0.5)
+
+
+@pytest.mark.skipif(not available(), reason='AMY engine not built')
+def test_build_adds_the_patches_an_earlier_version_shares(tmp_path, monkeypatch):
+    now, before = load(SKETCH), load(SKETCH)
+    now.PAD_BANK, now.LEAD_BANK = ('organ', 'dub'), ('soft',)
+    before.PAD_BANK, before.LEAD_BANK, before.VERSION = ('dub',), ('soft',), 'V0.1'
+    monkeypatch.setattr(groove, 'load', lambda path: before if path == 'before' else now)
+    monkeypatch.setattr(groove, 'patch_loop', lambda path, kind, key: (groove.bass_loop(120), []))
+    m = groove.build(SKETCH, tmp_path, 'before')
+    assert m['versions'] == ['v0.1', m['version']]
+    old = [(s['key'], s['file']) for s in m['stems'] if s['version'] == 'v0.1']
+    assert old == [('dub', 'pad-dub-v0.1.mp3'), ('soft', 'lead-soft-v0.1.mp3')]
+    assert all((tmp_path / s['file']).exists() for s in m['stems'])

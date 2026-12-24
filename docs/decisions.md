@@ -28,6 +28,7 @@ How each decision works in detail lives in the linked docs.
 | 2026-12-13 | **Every sound is synthesized: deepfield plays no samples.** AMY's PCM playback isn't used, so nothing needs loading or memory for audio. |
 | 2026-12-13 | **Unison copies are detuned unevenly in every patch**, the right side's spread narrower and shifted from the left's, so a held note doesn't flange. |
 | 2026-12-13 | **The leads don't glide, and Saw and Hook run at flat resonance (0.7).** The two together gave a whooping attack on each new note. ([#8](https://github.com/peteb4ker/deepfield/issues/8)) |
+| 2026-12-24 | **Overlapping lead notes both sound.** Each lead holds two voices, so a note played before the last one's release keeps its own level. ([#6](https://github.com/peteb4ker/deepfield/issues/6)) |
 
 ## Bank
 
@@ -37,7 +38,7 @@ How each decision works in detail lives in the linked docs.
 | 2026-12-07 | **Program changes load the sketch's own patches in bank order, numbered from 1.** A new patch takes the next number. PC 0, or a number with no patch, keeps the sound that's playing. AMY's built-in presets never stay loaded. |
 | 2026-12-06 | **The board boots on Abyss (pad) and Hook (lead).** |
 | 2026-12-13 | **Keys and Strings join the pad bank as PC 6 and 7, and Soft joins the leads as PC 4**, picked by ear from simulator renders. ([#8](https://github.com/peteb4ker/deepfield/issues/8)) |
-| 2026-12-10 | **Legato is to be a per-lead option in the patch data**, set at build time, not a live control. Not built: blocked on AMY ([#6](https://github.com/peteb4ker/deepfield/issues/6)). |
+| 2026-12-24 | **The pad bank holds up to 7 patches.** |
 
 ## Control
 
@@ -49,6 +50,7 @@ How each decision works in detail lives in the linked docs.
 | 2026-12-11 | **The CV routing is set and saved on the board from the panel, never at build time.** With no saved routing, CV does nothing. ([#26](https://github.com/peteb4ker/deepfield/issues/26)) |
 | 2026-12-12 | **Each CV input is turned on or off by hand on the CV page, which patches it into the instrument.** An empty jack reads about 1.41 V, and the board can't sense a cable. An input that's off reads 0 V everywhere. With nothing saved, both inputs start off. ([#48](https://github.com/peteb4ker/deepfield/issues/48)) |
 | 2026-12-09 | **The board follows the sequencer's MIDI clock.** The space's echo keeps a dotted 8th; the pad's filter and pan drift run one cycle per 8 bars. |
+| 2026-12-24 | **A beat-timed pump on the pad may be added as an option that's off by default**, for a rack without its own sidechain. Not built. |
 
 ## Output and CPU
 

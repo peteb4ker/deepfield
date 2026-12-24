@@ -78,6 +78,14 @@ def _pan(st):
     return p, 0
 
 
+VEL_DESIGNED = 100 / 127   # the sketch's: velocity moves the cutoff around this one
+
+
+def _designed_cutoff(ff, default):
+    """The filter's cutoff at velocity VEL_DESIGNED: its const plus what velocity adds, in octaves."""
+    return ff.get('const', default) * 2 ** ((ff.get('vel', 0) or 0) * VEL_DESIGNED)
+
+
 def build_patch(kind, key, messages, blurb='', plan=None, cv_center_v=2.5, cutoff_hz=1000, right_synth=None):
     """A Patch from the messages that build it. `plan` adds name and PC.
 
@@ -97,7 +105,7 @@ def build_patch(kind, key, messages, blurb='', plan=None, cv_center_v=2.5, cutof
         lfos = {o: oscs[o].get('freq') for o in LFO_OSCS if o in oscs}
     ff = _coefs(left.get('filter_freq'))
     ext0 = ff.get('ext0', 0) or 0
-    cutoff_0v = ff.get('const', cutoff_hz)
+    cutoff_0v = _designed_cutoff(ff, cutoff_hz)
     entry = (plan or {}).get(key.lower(), {})
     return Patch(
         kind=kind, key=key, name=entry.get('name', key.title()), blurb=blurb,
@@ -141,7 +149,7 @@ def _build_pair_patch(kind, key, oscs, params, fx, blurb, plan, cutoff_hz):
         unison=[[1, 0, swing], [1, 0, -swing]] if b else [[1, 0, swing]],
         pans=[(pan, 0), (pan, 0)],
         amp_env=head.get('bp0', ''), filt_env=a.get('bp1', ''),
-        cutoff=ff.get('const', cutoff_hz), cutoff_0v=ff.get('const', cutoff_hz), ext0=0,
+        cutoff=_designed_cutoff(ff, cutoff_hz), cutoff_0v=_designed_cutoff(ff, cutoff_hz), ext0=0,
         eg1=ff.get('eg1', 0) or 0, resonance=a.get('resonance', 0.7),
         lfos={lfo: oscs[lfo].get('freq')} if lfo in oscs else {},
         detune_cents=swing * 1200,
