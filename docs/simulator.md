@@ -37,6 +37,25 @@ name them, as in `uv run python -m bench audition abyss hook`.
   patch as designed, unless a score moves it.
 
 ```bash
+uv run --no-sync python -m bench listen
+```
+
+Builds a page for comparing patches by ear, in `printouts/listen/`
+(git-ignored; `--out` picks another folder). Every patch plays the same 8-bar loop at
+`TEMPO_BPM` against a kick, hats and a bass, and the page switches between them
+while the loop runs. It can mute and solo parts, and has a blind test. Serve
+the folder to open it, because the page fetches its MP3s:
+`python3 -m http.server -d printouts/listen`.
+
+- Drifting pads hold chords, chord stabs play off-beat hits, and the leads play a
+  line with soft, hard and overlapping notes (`bench/groove.py`).
+- Each stem is matched in loudness over the loop. A checkbox puts back the
+  patches' own level differences.
+- Each part is rendered on its own, so the shared bus clipper's effect on the
+  pad and lead together isn't heard.
+- The drums and bass are made in `bench/groove.py` for the page only.
+
+```bash
 uv run python -m bench live --score chord
 ```
 
