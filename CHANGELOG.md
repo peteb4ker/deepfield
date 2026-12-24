@@ -3,6 +3,13 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.48 (2026-12-13)
+
+- Every unison patch is detuned unevenly. The right side's copies spread over
+  0.73 of the left's detune and sit 0.155 of it higher, so no two copies line up
+  and a held note no longer has a periodic, flanging sweep. Saw and Hook levels
+  rise about 0.8 dB and 0.5 dB to keep the bank matched.
+
 ## v0.47 (2026-12-13)
 
 - Keys, a new chord stab on pad PC 6: electric-piano minor 7th chords, triangle

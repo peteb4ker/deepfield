@@ -258,13 +258,20 @@ and 0.91), measured by changing the sound data in memory
 ## Patterns that work
 
 - **The stereo unison pair.** Split one cluster across two oscillators panned
-  apart, on an interleaved detune grid, so each side carries copies from across
-  the whole spread. With N copies over ±D octaves the grid step is
-  G = 2D/(N−1); the left oscillator gets `unison=[ceil(N/2), 2G, -D]` and the
-  right `unison=[floor(N/2), 2G, -D+G]`. A hard-panned oscillator lands 3 dB
-  over a centered one, so use amp `const` 0.7. Layers are unison groups, as in
-  `unison=[n*layers, 2G, offset, 1, layers, interval_oct]`. This is
+  apart. A hard-panned oscillator lands 3 dB over a centered one, so use amp
+  `const` 0.7. Layers are unison groups, as in
+  `unison=[n*layers, spacing, offset, 1, layers, interval_oct]`. This is
   `stereo_unison()`. [board 2026-11-28]
+- **Unison copies on an even grid beat in step.** `unison=[n, spacing, offset]`
+  spaces its copies evenly, so their beat rates are multiples of one step and
+  line up periodically, which sounds like a flanging sweep on a held note. To
+  break it up, `unison_grid()` gives the left side ±D in `ceil(N/2)` even steps
+  and the right ±0.73 D in `floor(N/2)` steps, shifted up by 0.155 D, so no two
+  copies line up. [sim AMY 9cdf615]
+- **A `freq` dict replaces every coefficient.** `freq={'const': 220}` plays
+  220 Hz whatever the note. To transpose a layer an octave down, send
+  `freq={'const': 220, 'note': 1}`. A unison offset of −1 octave doesn't move
+  the pitch. [sim AMY 9cdf615]
 - **CV can drive a parameter with no Python loop.** Add
   `'ext0': oct_per_volt` to `filter_freq`. To center a 0–5 V range on a target cutoff, set
   `const = target / 2**(k * 2.5)`. [board 2026-11-28]

@@ -4,32 +4,38 @@
 # sketch.py's names and imports, and imports nothing itself.
 
 def unison_grid(copies, cents):
-    """Split `copies` detuned copies over +/-`cents` between the L and R oscs.
+    """Split `copies` detuned copies over +/-`cents` between the L and R oscs, unevenly.
 
-    Returns (n_left, n_right, spacing, left_offset, right_offset), spacing and
-    offsets in octaves. Each side steps by 2 grid units, and R starts one grid
-    unit above L, so the two sides interleave across the whole spread.
+    Returns (n_left, n_right, left_spacing, right_spacing, left_offset, right_offset), in
+    octaves. The left side spans +/-cents evenly. The right spans UNISON_R_SPAN of that,
+    shifted up by UNISON_R_SHIFT of it, so no two copies line up and the beat rates aren't
+    multiples of one step.
     """
     d = cents / 1200.0
-    grid = 2 * d / (copies - 1) if copies > 1 else 0
-    return (copies + 1) // 2, copies // 2, 2 * grid, -d, -d + grid
+    n_left, n_right = (copies + 1) // 2, copies // 2
+    if n_right <= 1:   # 1 copy: L alone; 2: one a side, at the edges; 3: R between L's two
+        return (n_left, n_right, (2 * d / (n_left - 1) if n_left > 1 else 0), 0,
+                -d, d if n_left == 1 else d * UNISON_R_SHIFT)
+    dr = d * UNISON_R_SPAN
+    return (n_left, n_right, 2 * d / (n_left - 1), 2 * dr / (n_right - 1),
+            -d, -dr + d * UNISON_R_SHIFT)
 
 
 def stereo_unison(synth, copies, cents, width, level, vel_sens, layers=1, layer_oct=0.0, chord=None, **params):
-    """Messages for oscs 0 (left) and 1 (right) of every voice as an interleaved unison pair.
+    """Messages for oscs 0 (left) and 1 (right) of every voice as an unevenly detuned unison pair.
 
     `copies` is per layer. With layers=2 each osc also carries a second group of
     the same detune spread, transposed by `layer_oct` octaves (AMY unison groups).
     `chord` (up to 3 semitone offsets) instead adds one group per chord tone.
     """
-    n_left, n_right, spacing, left_offset, right_offset = unison_grid(copies, cents)
+    n_left, n_right, left_spacing, right_spacing, left_offset, right_offset = unison_grid(copies, cents)
     if chord:
         groups, intervals = 1 + len(chord), [s / 12.0 for s in chord]
     else:
         groups, intervals = layers, [layer_oct]
     messages = []
-    for osc, pan, n, offset in ((OSC_L, 0.5 - width / 2, n_left, left_offset),
-                                (OSC_R, 0.5 + width / 2, n_right, right_offset)):
+    for osc, pan, n, spacing, offset in ((OSC_L, 0.5 - width / 2, n_left, left_spacing, left_offset),
+                                         (OSC_R, 0.5 + width / 2, n_right, right_spacing, right_offset)):
         m = dict(synth=synth, osc=osc, wave=amy.SAW_DOWN, pan=pan,
                  unison=[n * groups, spacing, offset, 1, groups] + intervals,
                  amp={'const': level, 'vel': vel_sens})
