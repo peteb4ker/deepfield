@@ -189,7 +189,7 @@ def lane_label(interval_oct):
 
 
 WAVE_NAMES = {'SAW_DOWN': 'saw', 'SAW_UP': 'saw', 'PULSE': 'pulse', 'TRIANGLE': 'triangle',
-              'SINE': 'sine'}
+              'SINE': 'sine', 'WAVETABLE': 'wavetable cycle'}
 
 
 def wave_name(wave):

@@ -126,7 +126,7 @@ def test_without_the_clipper_the_same_chord_clips():
     assert analysis.clipped_fraction(s.play(chord_and_lead(WORST_CHORDS[1]))) > 0
 
 
-@pytest.mark.parametrize('kind,bank', [('pad', [k for k in PADS if SK.PADS[k]['voice'] == 'unison']), ('lead', LEADS)])
+@pytest.mark.parametrize('kind,bank', [('pad', [k for k in PADS if SK.PADS[k]['voice'] != 'chord']), ('lead', LEADS)])
 def test_patches_in_a_bank_match_in_loudness(kind, bank):
     """Decided 2026-12-02: switching patches shouldn't jump in level (K-weighted, within 1 dB).
     Dub is left out: a two-voice stab isn't comparable to a held six-voice chord."""
@@ -234,7 +234,7 @@ def program_change(s, channel, program):
     s.render(0.1)
 
 
-@pytest.mark.parametrize('program', [2, 0, 9])   # Abyss, PC 0, and a PC past the end of the bank
+@pytest.mark.parametrize('program', [2, 0, len(PADS) + 1])   # Abyss, PC 0, and a PC past the end of the bank
 def test_a_program_change_puts_our_pad_back(program):
     import amy
     s = sim(pad='abyss')
@@ -400,7 +400,7 @@ def test_a_program_change_to_dub_puts_our_pad_and_its_bus_back():
     def bus_state():
         return [l for l in amy.dump_state().split('Z') if 'y%d' % SK.SPACE_BUS in l and l.lstrip().startswith('y')]
     bus = bus_state()
-    for program in (3, 0, 9):   # Dub, PC 0, and a PC past the end of the bank
+    for program in (3, 0, len(PADS) + 1):   # Dub, PC 0, and a PC past the end of the bank
         program_change(s, 1, program)
         assert amy.get_synth_commands(SK.PAD_SYNTH) == ours
         assert bus_state() == bus

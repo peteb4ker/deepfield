@@ -9,6 +9,7 @@ own names, or the real AMY Python module, so boot plays into the engine.
 """
 import sys
 import types
+from pathlib import Path
 
 from bench import bundle
 
@@ -78,6 +79,7 @@ def load(path, amy=None, name='sketch'):
         sys.modules[k] = Anything()
     module = types.ModuleType(name)
     module.__file__ = path
+    module.DESK_TABLE_DIR = str(Path(__file__).resolve().parents[1] / 'wavetables')   # load_tables(): the board's are in /user/current
     try:
         # sketch.py, then its parts (bench/bundle.py), each run in the one namespace in turn:
         # what the bundle the board compiles does, with tracebacks naming the part's own file.

@@ -147,6 +147,21 @@ and 0.91), measured by changing the sound data in memory
   and `duty={'const': 0.5, 'mod0': 0.35}`, swept by a 0.35 Hz sine LFO,
   renders a held Am7 that differs from the same patch at a fixed 0.5 duty by
   a −22 dB RMS difference signal. This is the Strings pad. [sim AMY 9cdf615]
+- **`WAVETABLE` plays a table of 64 cycles, 256 samples each,** loaded with
+  `amy.load_sample(wavfile, preset=n)` as 16-bit mono (32 KB). `preset` picks the
+  table and `duty` the position in it, 0 to 1, blending neighboring cycles.
+  `duty` takes envelope and LFO coefficients, and `unison` works as on a saw.
+  [source AMY 9cdf615] [sim AMY 9cdf615]
+- **A wavetable isn't band-limited.** A table whose cycles hold every harmonic
+  aliases at −24 dB of the signal at A4, so limit the harmonics in the table.
+  [sim AMY 9cdf615]
+- **A wavetable unison copy costs about twice a saw copy** on a desktop. The
+  board's cost hasn't been measured. [sim AMY 9cdf615]
+- **`RESET_ALL_OSCS` unloads every loaded sample and wavetable,** and the
+  overload failsafe sends it, so load them again after one. [sim AMY 9cdf615]
+- **An allocated oscillator with no settings still sounds.** A voice's unset
+  oscillator plays a full-level sine at the note, so configure every one of
+  `oscs_per_voice`. [sim AMY 9cdf615]
 - **A chain shares its head's pan and bus.** Oscillators linked by
   `chained_osc` follow the head's `pan`, so a chain is mono. For stereo, use
   separate unchained oscillators per side, each with its own filter and

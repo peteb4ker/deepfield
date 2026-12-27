@@ -34,6 +34,7 @@ uv run mpy-cross -o build/sketch_core.mpy build/sketch_core.py
 # against it under another name (it builds every message and starts nothing) before the live
 # sketch is replaced.
 uv run mpremote resume fs cp build/ui.mpy :$DEST/ui.mpy
+uv run mpremote resume fs cp wavetables/*.wav :$DEST/   # mpremote skips the ones the board already has
 DRY_RUN="import sys, os
 for f in ('ui.py', 'sketch_dry.mpy'):
     if f in os.listdir('$DEST'):

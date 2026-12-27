@@ -7,6 +7,19 @@ def send_all(messages):
         amy.send(**m)
 
 
+def load_tables():
+    """Load the wavetables into AMY. One that fails is reported and its patches play a saw:
+    a missing file never stops the boot."""
+    folder = globals().get('DESK_TABLE_DIR', TABLE_DIR)     # bench/loader.py names the repo's folder
+    for name in TABLES:
+        try:
+            amy.load_sample('%s/%s.wav' % (folder, name), preset=TABLES[name])
+            missing_tables.discard(name)
+        except Exception as e:
+            missing_tables.add(name)
+            print('wavetable unavailable:', name, e)
+
+
 playing = {'pad': PAD_SOUND, 'lead': LEAD_SOUND}
 
 

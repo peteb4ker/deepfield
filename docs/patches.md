@@ -4,8 +4,8 @@ The bank the board plays and the ideas not yet built. The patch data itself is
 `PADS` and `LEADS` in `sketch.py`, and this file says what each patch is for. The
 patch book reads both tables below.
 
-Every patch uses the same stereo voice: two saw, pulse, triangle or sine unison
-oscillators panned apart, detuned unevenly so the copies don't beat in step (`stereo_unison()`),
+Every patch but Sirens uses the same stereo voice: two saw, pulse, triangle, sine or
+wavetable unison oscillators panned apart, detuned unevenly so the copies don't beat in step (`stereo_unison()`),
 each with its own 24 dB low-pass filter. Unison groups add layers (an octave,
 a fifth, or a whole chord) inside each oscillator at little CPU cost. Program
 change numbers follow bank order ([decisions](decisions.md)).
@@ -21,12 +21,19 @@ change numbers follow bank order ([decisions](decisions.md)).
 | Pad | 5 | **Organ** | chord | A drawbar organ: triangles at the root, octave and twelfth, one copy a side ±5 cents apart, an 80 ms filter blip for the key click, a 250 ms decay to a 0.25 sustain. |
 | Pad | 6 | **Keys** | chord | Electric-piano chords: a minor 7th, triangle on the left and sine on the right, a quick bright filter blip, and a 900 ms decay to silence. |
 | Pad | 7 | **Strings** | unison | A string ensemble: 10 pulses (root and octave up) whose duty is swept by a 0.35 Hz LFO, left and right in opposite directions, for the shimmer. 600 ms attack. |
+| Pad | 8 | **Bend** | wavetable | A saw that bends into a hollow pulse and back: 6 copies a side over ±14 cents, the two sides moving through the table in opposite directions at 0.13 Hz, through a 1.4 kHz low-pass. 600 ms attack. |
+| Pad | 9 | **Vowel** | wavetable | A choir-like pad: 6 copies a side over ±12 cents, gliding from vowel to vowel at 0.1 Hz, each side at its own place in the table. 700 ms attack. |
 | Lead | 1 | **Saw** | unison | 4 saws over ±7 cents into a 700 Hz filter at flat resonance, a 3.5-octave filter envelope, gentle vibrato. |
 | Lead | 2 | **Hook** | unison | A supersaw: 8 copies over ±18 cents plus an octave up, bright, a fast filter envelope at flat resonance, light soft-clip drive. |
 | Lead | 3 | **Sirens** | pair | Two saws detuned against each other by a 2.5 Hz LFO (±35 cents each), one filter at 500 Hz on their sum, then a soft-clip whose drive rises from 0.6 to 4.8 with velocity: near-sine when soft, warbling and gritty when hard. Mono at the source. |
 | Lead | 4 | **Soft** | unison | Triangle on the left and sine on the right, lightly detuned, a warm low-pass, a 30 ms attack and slow vibrato. Sits behind a vocal. |
+| Lead | 5 | **Vox** | wavetable | A sung lead: each note opens through the vowels over 700 ms, over a sine at the note's pitch. A 0.4 Hz LFO moves the vowel, and the pitch stays still. |
 
 Every patch plays into the one space: a chorus, a dotted-8th echo timed to the clock, and a reverb, fixed at build time (`SPACE_*` in `sketch.py`, [decisions](decisions.md)).
+
+A wavetable voice reads a table of 64 single cycles and moves through it for its
+tone. The tables are computed by `bench/wavetables.py` into `wavetables/`, and
+`TABLES` in `sketch.py` lists them.
 
 ## Ideas
 

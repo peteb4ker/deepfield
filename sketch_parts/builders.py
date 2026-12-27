@@ -44,9 +44,26 @@ def stereo_unison(synth, copies, cents, width, level, vel_sens, layers=1, layer_
     return messages
 
 
+missing_tables = set()     # tables that didn't load at boot (load_tables()): their patches play a saw
+
+
+def set_table(sides, p):
+    """Give the L and R oscs of a stereo pair the sound's wavetable, its position moved by the
+    filter envelope and, in opposite directions, by mod source 0."""
+    if p['table'] in missing_tables:
+        return
+    for side, sign in zip(sides, (1, -1)):
+        side['wave'] = amy.WAVETABLE
+        side['preset'] = TABLES[p['table']]
+        side['duty'] = {'const': p['position'], 'eg1': p['position_env'], 'mod0': sign * p['position_lfo']}
+
+
 def set_waves(sides, p):
     """Give the L and R oscs of a stereo pair the sound's `waves`. A pulse side takes
-    `duty`, swept by mod source 0 when the sound has `pwm`."""
+    `duty`, swept by mod source 0 when the sound has `pwm`. A 'wavetable' sound's take its table."""
+    if p['voice'] == 'wavetable':
+        set_table(sides, p)
+        return
     for side, wave in zip(sides, p['waves']):
         side['wave'] = wave
         if wave == amy.PULSE:
@@ -200,18 +217,21 @@ def pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
 
 
 def drift_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
-    """The 'unison' pad voice: the stereo pair with filter and pan drift."""
+    """The 'unison' and 'wavetable' pad voices: the stereo pair with filter and pan drift, and a
+    wavetable pad's sine under it."""
     s = PAD_SYNTH
+    sub = p.get('sub', 0)
+    amp_env = '%d,1,%d,%s,%d,0' % (p['attack_ms'], PAD_DECAY_MS, PAD_SUSTAIN, p['release_ms'])
     messages = [
         dict(synth=s, num_voices=0),
-        dict(synth=s, num_voices=PAD_VOICES, oscs_per_voice=4, bus=SPACE_BUS),
+        dict(synth=s, num_voices=PAD_VOICES, oscs_per_voice=5 if sub else 4, bus=SPACE_BUS),
         dict(synth=s, osc=OSC_LFO, wave=amy.SINE, freq=p['drift_hz'] or drift_hz(tempo_bpm), amp=1),
         dict(synth=s, osc=OSC_LFO2, wave=amy.SINE, freq=drift_hz(tempo_bpm), amp=1, phase=PAN_DRIFT_PHASE),
     ]
     messages += stereo_unison(
         s, p['copies'], p['cents'], p['width'], OSC_AMP, PAD_VEL_SENS,
         layers=p['layers'], layer_oct=p['layer_oct'],
-        bp0='%d,1,%d,%s,%d,0' % (p['attack_ms'], PAD_DECAY_MS, PAD_SUSTAIN, p['release_ms']),
+        bp0=amp_env,
         bp1='%d,1,%d,%.2f,%d,0' % (p['attack_ms'] * 2, PAD_FILTER_DECAY_MS,
                                    p['filter_sustain'], p['release_ms']),
         filter_type=amy.FILTER_LPF24, resonance=p['resonance'],
@@ -225,6 +245,9 @@ def drift_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
         messages.append(dict(synth=s, osc=osc, filter_freq=ff))
         messages.append(dict(synth=s, osc=osc, pan={
             'const': 0.5 - sign * p['width'] / 2, 'mod1': sign * p['pan_lfo_depth']}))
+    if sub:
+        messages.append(dict(synth=s, osc=OSC_SUB, wave=amy.SINE, pan=0.5, bp0=amp_env,
+                             amp={'const': sub, 'vel': PAD_VEL_SENS}))
     messages.append(dict(synth=s, synth_level=p['level']))
     return messages
 
@@ -298,12 +321,12 @@ def lead_voices(p):
 
 
 def lead_synths(p):
-    """The synths lead sound `p` plays on: both sides of a 'unison' lead, or synth 2 alone."""
+    """The synths lead sound `p` plays on: both sides of a stereo lead, or synth 2 alone."""
     return (LEAD_SYNTH,) if p['voice'] == 'pair' else (LEAD_SYNTH, LEAD_R_SYNTH)
 
 
 def unison_lead_voice_messages(p, routing=None):
-    """The 'unison' lead voice: the stereo unison pair, with vibrato and a soft-clip (grit).
+    """The 'unison' and 'wavetable' lead voices: the stereo unison pair, with vibrato and a soft-clip (grit).
 
     Each side is its own synth (LEAD_SYNTH left, LEAD_R_SYNTH right), each voice a saw
     unison osc and a vibrato LFO. A note plays the same voice of both, and the two must render
@@ -315,7 +338,9 @@ def unison_lead_voice_messages(p, routing=None):
     sides = (LEAD_SYNTH, LEAD_R_SYNTH)
     messages = [dict(synth=s, num_voices=0) for s in sides]
     sizes = (1,) if lead_voices(p) == 1 else (1, lead_voices(p))
-    messages += [dict(synth=s, num_voices=n, oscs_per_voice=2, bus=SPACE_BUS) for n in sizes for s in sides]
+    sub = p.get('sub', 0)      # a sine in the middle: the left synth's third osc
+    messages += [dict(synth=s, num_voices=n, oscs_per_voice=3 if sub and s == LEAD_SYNTH else 2, bus=SPACE_BUS)
+                 for n in sizes for s in sides]
     messages += [dict(synth=s, osc=LEAD_VIBRATO, wave=amy.SINE, freq=p['vibrato_hz'], amp=1) for s in sides]
     drive = dict(dist_clip=1, dist_drive=lead_drive(p))
     pair = stereo_unison(
@@ -329,6 +354,9 @@ def unison_lead_voice_messages(p, routing=None):
     for side, m in zip(sides, pair):
         m['synth'], m['osc'] = side, LEAD_SAW
         messages.append(m)
+    if sub:
+        messages.append(dict(synth=LEAD_SYNTH, osc=LEAD_SUB, wave=amy.SINE, pan=0.5, bp0=p['amp_env'],
+                             amp={'const': sub, 'vel': LEAD_VEL_SENS}))
     return messages + lead_link_messages()
 
 
@@ -556,6 +584,8 @@ def cc_messages(cc, value, playing, routing=None):
         for osc, sign in ((OSC_L, 1), (OSC_R, -1)):
             messages.append(dict(synth=PAD_SYNTH, osc=osc, filter_freq={'mod0': sign * pad['lfo_oct'] * depth}))
             messages.append(dict(synth=PAD_SYNTH, osc=osc, pan={'mod1': sign * pad['pan_lfo_depth'] * depth}))
+            if pad['voice'] == 'wavetable' and pad['table'] not in missing_tables:
+                messages.append(dict(synth=PAD_SYNTH, osc=osc, duty={'mod0': sign * pad['position_lfo'] * depth}))
         return messages
     if cc == CC_GRIT:
         return grit_messages(lead, value)
