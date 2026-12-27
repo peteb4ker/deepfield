@@ -137,3 +137,14 @@ def test_the_tables_come_back_after_the_cpu_failsafe():
     s.sketch.rebuild_after_overload(s.sketch.REBUILD_AFTER_MS + 1)
     s.note_on(1, 57)
     assert analysis.rms_dbfs(s.render(2)[SR:]) > -30
+
+
+@engine
+@pytest.mark.parametrize('pad', [k for kind, k, _ in PATCHES if kind == 'pad'])
+def test_a_wavetable_pad_has_weight_an_octave_below_the_note(pad):
+    """Its sine sits an octave under the pair, close in level to the note itself."""
+    x = Sim(SKETCH, pad=pad).play(scores.pad_chord(notes=(57,), hold=3, tail=0))[SR:3 * SR].mean(axis=1)
+    spectrum = np.abs(np.fft.rfft(x * np.hanning(len(x))))
+    hz = np.fft.rfftfreq(len(x), 1 / SR)
+    below, note = (spectrum[np.abs(hz - f) < 5].max() for f in (110, 220))
+    assert below > note / 4

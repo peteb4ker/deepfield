@@ -60,7 +60,7 @@ draws its pages from `boot_messages()`.
 | Synth | MIDI ch | Bus | Voices | Oscillators per voice | Used by |
 |---|---|---|---|---|---|
 | 1 | 1 | 0 | 4 | 4: left unison, right unison (saw or pulse, set by the patch's `waves`), filter LFO (also the PWM source), pan LFO | Drifting pads (`voice='unison'`: Glow, Abyss, Strings) |
-| 1 | 1 | 0 | 4 | 5: as above with both unisons reading a wavetable, the filter LFO moving their position, plus a sine at the note's pitch in the middle | Wavetable pads (`voice='wavetable'`: Bend, Vowel) |
+| 1 | 1 | 0 | 4 | 5: as above with both unisons reading a wavetable, the filter LFO moving their position, plus a sine an octave below the note in the middle | Wavetable pads (`voice='wavetable'`: Bend, Vowel) |
 | 1 | 1 | 0 | 2 | 2: left and right unison, each carrying the whole chord as unison groups | Chord stabs (`voice='chord'`: Dub, Pluck, Organ, Keys) |
 | 2 and 18 | 2 | 0 | 2 each | 2 each: that side's unison (with its own soft-clip, driven by grit) and its vibrato LFO | Unison leads (Saw, Hook, Soft). Synth 2 is left, 18 right, so the two render on different cores. Synth 2's note map plays every ch 2 note on both; its CC map passes on the pedal |
 | 2 and 18 | 2 | 0 | 2 each | 3 on synth 2, 2 on synth 18: as above with the unisons reading a wavetable and the LFO moving their position, plus a sine at the note's pitch on synth 2 | The wavetable lead (Vox) |

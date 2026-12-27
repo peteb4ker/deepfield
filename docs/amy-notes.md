@@ -139,6 +139,9 @@ and 0.91), measured by changing the sound data in memory
   16. [source AMY 9cdf615] [sim AMY 9cdf615]
 - **Velocity on `freq` is linear in octaves.** `freq={'vel': x}` shifts pitch by
   x × velocity octaves. [sim AMY 9cdf615]
+- **`freq={'const': 440, 'note': 1}` plays the note as written,** and `const` 220
+  plays an octave below. An oscillator sent no `freq` plays the note as written.
+  [sim AMY 9cdf615]
 - **Unison groups play chords.** A saw with
   `unison=[4, 0, 0, 1, 4, 3/12, 7/12, 10/12]` plays 220, 261.6, 329.6 and
   392 Hz from note 57. Up to 4 groups, each with its own interval, and at most

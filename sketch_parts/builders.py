@@ -247,6 +247,7 @@ def drift_pad_messages(p, tempo_bpm=TEMPO_BPM, routing=None):
             'const': 0.5 - sign * p['width'] / 2, 'mod1': sign * p['pan_lfo_depth']}))
     if sub:
         messages.append(dict(synth=s, osc=OSC_SUB, wave=amy.SINE, pan=0.5, bp0=amp_env,
+                             freq={'const': PAD_SUB_HZ, 'note': 1},
                              amp={'const': sub, 'vel': PAD_VEL_SENS}))
     messages.append(dict(synth=s, synth_level=p['level']))
     return messages

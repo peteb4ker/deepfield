@@ -104,6 +104,7 @@ CHORD_VOICES = 2          # 'chord' pads: each voice is a whole chord, so 2 voic
 CHORD_VEL_SENS = 0.3      # 'chord' pads: softest stab ~18 dB down
 PAD_VEL_SENS = 0.2        # 0 = ignore velocity, 1 = full. 0.2: softest note ~12 dB down
 PAD_DECAY_MS = 2500       # amp envelope: time from the attack peak down to sustain
+PAD_SUB_HZ = 220          # a wavetable pad's sine, as its pitch in Hz for A4: 440 = the note itself, 220 = an octave below, for weight
 PAD_SUSTAIN = 0.85        # amp envelope sustain level (0-1)
 PAD_FILTER_DECAY_MS = 4000  # filter envelope: time from its peak (2x attack) down to filter_sustain
 # Three kinds of voice, picked by 'voice':
@@ -134,7 +135,7 @@ PAD_FILTER_DECAY_MS = 4000  # filter envelope: time from its peak (2x attack) do
 #   position      where in the table a note sits, 0-1
 #   position_env  how far the filter envelope moves it
 #   position_lfo  how far the filter-drift LFO moves it; L and R in opposite directions, CC 76 scales it
-#   sub           gain of a sine at the note's pitch in the middle, under the pair
+#   sub           gain of a sine in the middle, an octave under the pair (PAD_SUB_HZ)
 # Keys ('chord'), as for 'unison' where named there:
 #   voice         'chord'
 #   chord         semitones above the played note for the other 3 chord tones (unison groups)
@@ -213,7 +214,8 @@ LEAD_VOICES = 2           # notes the lead holds at once, so overlapping notes e
                           # A lead with glide_ms holds one: it glides from the last note its voice played
 # Three kinds of voice, picked by 'voice':
 #   'wavetable'  the 'unison' lead, its oscs reading a wavetable: table, position, position_env,
-#             position_lfo and sub as for pads (the vibrato LFO moves the position), and no waves
+#             position_lfo as for pads (the vibrato LFO moves the position), sub (a sine
+#             at the note's own pitch), and no waves
 #   'unison'  the stereo unison pair, as for pads (keys as for pads, plus the ones below)
 #   'pair'    a mono chain: two saws detuned against each other by an LFO, one LPF24 on
 #             their sum, then a soft-clip whose drive rises with velocity. Its own keys:

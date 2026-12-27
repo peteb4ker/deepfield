@@ -21,8 +21,8 @@ change numbers follow bank order ([decisions](decisions.md)).
 | Pad | 5 | **Organ** | chord | A drawbar organ: triangles at the root, octave and twelfth, one copy a side ±5 cents apart, an 80 ms filter blip for the key click, a 250 ms decay to a 0.25 sustain. |
 | Pad | 6 | **Keys** | chord | Electric-piano chords: a minor 7th, triangle on the left and sine on the right, a quick bright filter blip, and a 900 ms decay to silence. |
 | Pad | 7 | **Strings** | unison | A string ensemble: 10 pulses (root and octave up) whose duty is swept by a 0.35 Hz LFO, left and right in opposite directions, for the shimmer. 600 ms attack. |
-| Pad | 8 | **Bend** | wavetable | A saw that bends into a hollow pulse and back: 6 copies a side over ±14 cents, the two sides moving through the table in opposite directions at 0.13 Hz, through a 1.4 kHz low-pass. 600 ms attack. |
-| Pad | 9 | **Vowel** | wavetable | A choir-like pad: 6 copies a side over ±12 cents, gliding from vowel to vowel at 0.1 Hz, each side at its own place in the table. 700 ms attack. |
+| Pad | 8 | **Bend** | wavetable | A saw that bends into a hollow pulse and back: 6 copies a side over ±14 cents, the two sides moving through the table in opposite directions at 0.13 Hz, over a sine an octave below, through a 1.4 kHz low-pass. 600 ms attack. |
+| Pad | 9 | **Vowel** | wavetable | A choir-like pad: 6 copies a side over ±12 cents, gliding from vowel to vowel at 0.1 Hz, each side at its own place in the table, over a sine an octave below. 700 ms attack. |
 | Lead | 1 | **Saw** | unison | 4 saws over ±7 cents into a 700 Hz filter at flat resonance, a 3.5-octave filter envelope, gentle vibrato. |
 | Lead | 2 | **Hook** | unison | A supersaw: 8 copies over ±18 cents plus an octave up, bright, a fast filter envelope at flat resonance, light soft-clip drive. |
 | Lead | 3 | **Sirens** | pair | Two saws detuned against each other by a 2.5 Hz LFO (±35 cents each), one filter at 500 Hz on their sum, then a soft-clip whose drive rises from 0.6 to 4.8 with velocity: near-sine when soft, warbling and gritty when hard. Mono at the source. |
