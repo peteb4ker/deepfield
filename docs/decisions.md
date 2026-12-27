@@ -38,7 +38,7 @@ How each decision works in detail lives in the linked docs.
 | 2026-12-07 | **Program changes load the sketch's own patches in bank order, numbered from 1.** A new patch takes the next number. PC 0, or a number with no patch, keeps the sound that's playing. AMY's built-in presets never stay loaded. |
 | 2026-12-06 | **The board boots on Abyss (pad) and Hook (lead).** |
 | 2026-12-13 | **Keys and Strings join the pad bank as PC 6 and 7, and Soft joins the leads as PC 4**, picked by ear from simulator renders. ([#8](https://github.com/peteb4ker/deepfield/issues/8)) |
-| 2026-12-24 | **The pad bank holds up to 7 patches.** |
+| 2026-12-27 | **The pad bank holds up to 9 patches.** Bend and Vowel join it as PC 8 and 9, and Vox joins the leads as PC 5. |
 
 ## Control
 
