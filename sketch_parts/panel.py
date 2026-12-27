@@ -375,6 +375,7 @@ def rebuild_after_overload(now):
         notes.clear()                 # the failsafe cut them
     cv_sent.clear()
     send_all(rebuild_messages(playing, ccs, tempo[0], routing, cv_now))
+    load_tables()                     # the failsafe's reset frees AMY's sample memory too
 
 
 def listen_for_overload():

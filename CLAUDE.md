@@ -44,7 +44,7 @@ constant, rather than a live parameter or a panel menu.
 - Python tooling lives in the uv project env, so run it as
   `uv run mpremote ...`. Don't install tools globally or with brew.
 - To deploy, run `scripts/push.sh`. It runs the unit tests, quiets the panel,
-  bundles the sketch and compiles it and `ui.py` with `mpy-cross`, copies `ui.mpy`, dry-runs
+  bundles the sketch and compiles it and `ui.py` with `mpy-cross`, copies `ui.mpy` and the wavetables, dry-runs
   the compiled sketch on the board (errors surface before the live sketch is
   replaced), copies `sketch_core.mpy` and the loader `board/sketch.py` (the
   board's `/user/current/sketch.py`), restarts the sketch, checks the new

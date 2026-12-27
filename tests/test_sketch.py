@@ -14,7 +14,7 @@ from bench.loader import load
 
 sk_static = load(SKETCH)  # for parametrizing over the banks
 PAD_KEYS = list(sk_static.PADS)
-UNISON_PAD_KEYS = [k for k, v in sk_static.PADS.items() if v['voice'] == 'unison']
+UNISON_PAD_KEYS = [k for k, v in sk_static.PADS.items() if v['voice'] in ('unison', 'wavetable')]
 CHORD_KEYS = [k for k, v in sk_static.PADS.items() if v['voice'] == 'chord']
 LEAD_KEYS = list(sk_static.LEADS)
 
@@ -170,7 +170,7 @@ def test_pads_of_one_voice_share_one_schema(sk):
     by_voice = {}
     for k, v in sk.PADS.items():
         by_voice.setdefault(v['voice'], set()).add(frozenset(v))
-    assert set(by_voice) <= {'unison', 'chord'}
+    assert set(by_voice) <= {'unison', 'wavetable', 'chord'}
     for voice, schemas in by_voice.items():
         assert len(schemas) == 1, (voice, schemas)
 
@@ -179,7 +179,7 @@ def test_leads_of_one_voice_share_one_schema(sk):
     by_voice = {}
     for k, v in sk.LEADS.items():
         by_voice.setdefault(v['voice'], set()).add(frozenset(v))
-    assert set(by_voice) <= {'unison', 'pair'}
+    assert set(by_voice) <= {'unison', 'wavetable', 'pair'}
     for voice, schemas in by_voice.items():
         assert len(schemas) == 1, (voice, schemas)
 
@@ -234,7 +234,7 @@ def test_pad_values_in_range(sk, key):
 @pytest.mark.parametrize('key', LEAD_KEYS)
 def test_lead_values_in_range(sk, key):
     p = sk.LEADS[key]
-    if p['voice'] == 'unison':
+    if p['voice'] in ('unison', 'wavetable'):
         check_voice_ranges(p)
     else:
         assert 0 < p['level'] <= 2
@@ -584,7 +584,7 @@ def test_pc_on_the_lead_channel_rebuilds_that_lead(sk, n):
     assert msgs == sk.lead_messages(sk.LEADS[name]) + sk.space_messages()
 
 
-@pytest.mark.parametrize('channel,program', [(1, 0), (1, 8), (1, 127), (2, 0), (2, 5), (2, 127)])
+@pytest.mark.parametrize('channel,program', [(1, 0), (1, 10), (1, 127), (2, 0), (2, 6), (2, 127)])
 def test_pc_past_the_bank_keeps_the_sound_but_still_rebuilds_it(sk, channel, program):
     """AMY has already loaded its own preset, so 'keep' means rebuild what was playing."""
     playing, msgs = sk.program_change(channel, program, BOOTED)
@@ -822,9 +822,9 @@ def test_until_a_cc_arrives_a_program_change_sends_only_the_patch(fresh):
 
 
 def test_new_patches_take_the_next_program_number(sk):
-    assert sk.PAD_BANK == ('glow', 'abyss', 'dub', 'pluck', 'organ', 'keys', 'strings')
-    assert sk.LEAD_BANK == ('saw', 'hook', 'sirens', 'soft')
-    assert {sk.PADS[k]['voice'] for k in sk.PADS} == {'unison', 'chord'}
+    assert sk.PAD_BANK == ('glow', 'abyss', 'dub', 'pluck', 'organ', 'keys', 'strings', 'bend', 'vowel')
+    assert sk.LEAD_BANK == ('saw', 'hook', 'sirens', 'soft', 'vox')
+    assert {sk.PADS[k]['voice'] for k in sk.PADS} == {'unison', 'wavetable', 'chord'}
 
 
 def test_there_are_only_two_parts(sk):

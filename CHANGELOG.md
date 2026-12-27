@@ -3,6 +3,16 @@
 What changed in each version, in sound or behavior, newest first. The version
 is `VERSION` in `sketch.py`.
 
+## v0.50 (2026-12-27)
+
+- Bend, a new drifting pad on PC 8: a saw that bends into a hollow pulse and
+  back, left and right in opposite directions.
+- Vowel, a new drifting pad on PC 9: choir-like, gliding from vowel to vowel.
+- Vox, a new lead on PC 5: each note opens through the vowels over 700 ms.
+- On Bend and Vowel, CC 76 also sets how far the tone moves.
+- The three play wavetables, which `scripts/push.sh` copies to the board and the
+  sketch loads at boot. A table that won't load leaves its patches playing a saw.
+
 ## v0.49 (2026-12-24)
 
 - A harder note is brighter. Velocity opens the filter by up to 1.5 octaves over

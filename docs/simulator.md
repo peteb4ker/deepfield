@@ -105,6 +105,15 @@ works the knob through a macro edit (undone), a pad-bank browse (cancelled)
 and the System page, ending where it began. It writes an animated WebP with the OLED look to
 `printouts/panel.webp`. The project page's hero is this loop.
 
+```bash
+uv run python -m bench.wavetables
+```
+
+This computes the wavetables and writes them to `wavetables/`. The files are
+committed, and a test checks that they match their formulas. The simulator loads
+them from there. Each table's harmonics stop at a limit set in that file, so its
+high notes alias less.
+
 The simulator's tests are in `tests/test_sim.py`, part of `uv run pytest`. They
 hold every pad and lead pair under −0.5 dBFS and check the bank's loudness
 match, and are skipped when the engine isn't built (`uv sync --dev` builds it).

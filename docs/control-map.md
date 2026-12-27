@@ -17,7 +17,7 @@ stab.
 
 | Control | MIDI |
 |---|---|
-| Patch | Program change: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ, 6 Keys, 7 Strings |
+| Patch | Program change: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ, 6 Keys, 7 Strings, 8 Bend, 9 Vowel |
 | Cutoff | CC 71 |
 | Drift | CC 76. On a chord stab it sets the length |
 
@@ -27,7 +27,7 @@ The lead plays on MIDI channel 2, one note at a time.
 
 | Control | MIDI |
 |---|---|
-| Patch | Program change: 1 Saw, 2 Hook, 3 Sirens, 4 Soft |
+| Patch | Program change: 1 Saw, 2 Hook, 3 Sirens, 4 Soft, 5 Vox |
 | Cutoff | CC 74 |
 | Grit | CC 77 |
 
@@ -54,11 +54,11 @@ Every CC works on channel 1 or 2.
 |---|---|---|
 | Notes on channel 1 | The pad | Up to 4 notes at once, and a 5th note replaces the oldest. Velocity changes the level by up to about 12 dB and the brightness (a harder note opens the filter further). A chord stab (Dub, Pluck, Organ, Keys) plays up to 2 chords at once, and velocity changes its level by up to about 18 dB |
 | Notes on channel 2 | The lead | Up to 2 notes at once, so a note can overlap the next, and a 3rd replaces the oldest. Velocity changes the level by up to about 15 dB, and on every lead but Sirens the brightness. On Sirens it changes the grit |
-| Program change on channel 1 | The pad's patch: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ, 6 Keys, 7 Strings | Loads the patch and keeps the CC settings. Held notes stop. 0, or a number past the end of the bank, does nothing. The pad starts on Abyss |
-| Program change on channel 2 | The lead's patch: 1 Saw, 2 Hook, 3 Sirens, 4 Soft | Loads the patch and keeps the CC settings. A held note stops. 0, or a number past the end of the bank, does nothing. The lead starts on Hook |
+| Program change on channel 1 | The pad's patch: 1 Glow, 2 Abyss, 3 Dub, 4 Pluck, 5 Organ, 6 Keys, 7 Strings, 8 Bend, 9 Vowel | Loads the patch and keeps the CC settings. Held notes stop. 0, or a number past the end of the bank, does nothing. The pad starts on Abyss |
+| Program change on channel 2 | The lead's patch: 1 Saw, 2 Hook, 3 Sirens, 4 Soft, 5 Vox | Loads the patch and keeps the CC settings. A held note stops. 0, or a number past the end of the bank, does nothing. The lead starts on Hook |
 | CC 71 | Pad cutoff | 2 octaves below the patch's cutoff at 0, the patch as designed at 64, 2 octaves above at 127 |
-| CC 76 | Pad drift, or a chord stab's length | On Glow and Abyss, how far the filter and pan drift: not at all at 0, as designed at 64, twice as far at 127. Abyss drifts more than Glow. On a chord stab, the length and the filter sweep together: a third of the length and half the sweep at 0, as designed at 64, three times the length and twice the sweep at 127. The attack stays the same |
-| CC 74 | Lead cutoff | Darkest at 0: 2 octaves below the patch's cutoff on Saw and Hook, 1 on Soft and half of one on Sirens, whose fundamentals a lower cutoff would silence. The patch as designed at 64, 2 octaves above at 127 |
+| CC 76 | Pad drift, or a chord stab's length | On Glow and Abyss, how far the filter and pan drift: not at all at 0, as designed at 64, twice as far at 127. Abyss drifts more than Glow. On Bend and Vowel it also scales how far the tone moves through the wavetable. On a chord stab, the length and the filter sweep together: a third of the length and half the sweep at 0, as designed at 64, three times the length and twice the sweep at 127. The attack stays the same |
+| CC 74 | Lead cutoff | Darkest at 0: 2 octaves below the patch's cutoff on Saw, Hook and Vox, 1 on Soft and half of one on Sirens, whose fundamentals a lower cutoff would silence. The patch as designed at 64, 2 octaves above at 127 |
 | CC 77 | Lead grit | Soft-clip drive on the lead, from the patch's own at 0 (none on a clean lead) to 6 at 127. The lead turns down as the drive rises, so its loudness stays within about 0.5 dB. The pad doesn't change |
 | CC 93 | Chorus | The chorus level, from 0.4 (the space as built) at 0 to 1 at 127 |
 | CC 75 | Echo | The echo's level and feedback rise together, from 0.2 and 0.45 (as built) at 0 to 0.7 and 0.75 at 127. The repeats always die away |

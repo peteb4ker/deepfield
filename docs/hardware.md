@@ -112,7 +112,8 @@ Run `scripts/push.sh` with the board on USB. It works through these steps.
    push, because USB copies time out while the panel redraws on every note.
    The restart clears the flag, and so does the script's exit trap.
 3. Bundles `sketch.py` and `sketch_parts/` into one file, compiles it and
-   `ui.py` with `mpy-cross`, and copies `ui.mpy`.
+   `ui.py` with `mpy-cross`, and copies `ui.mpy` and the wavetables
+   (`wavetables/*.wav`, 32 KB each).
 4. Tries the compiled sketch on the board as `sketch_dry`, so errors show up
    before the live sketch is replaced.
 5. Copies `sketch_core.mpy` and the loader.

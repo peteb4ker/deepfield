@@ -6,6 +6,8 @@
 Rendering is offline and block by block (256 samples, as on the board), so it
 runs much faster than real time and is repeatable: each Sim restarts the engine.
 """
+import contextlib
+import io
 import math
 import time
 
@@ -39,7 +41,12 @@ class Sim:
             c_amy.stop()
             c_amy.start(0)   # no default synths, like the sketch's num_voices=0 rebuild
         self.live = live
-        self.sketch = load(sketch_path, amy=amy)   # boots its default sounds into the engine
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.sketch = load(sketch_path, amy=amy)   # boots its default sounds into the engine
+        for line in printed.getvalue().splitlines():
+            if not line.startswith('Loaded sample'):   # amy.load_sample() announces each wavetable
+                print(line)
         self.pad = pad or self.sketch.PAD_SOUND
         self.lead = lead or self.sketch.LEAD_SOUND
         if routing is not None:          # as if set on the panel's CV page

@@ -1,4 +1,4 @@
-# AMYboard sketch v0.49: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
+# AMYboard sketch v0.50: stereo pad (MIDI ch 1) + stereo lead (MIDI ch 2),
 # locked to the sequencer's MIDI clock. Two parts, never more.
 #
 # Each voice uses two saw oscillators, one panned left and one right. Each osc
@@ -104,10 +104,12 @@ CHORD_VOICES = 2          # 'chord' pads: each voice is a whole chord, so 2 voic
 CHORD_VEL_SENS = 0.3      # 'chord' pads: softest stab ~18 dB down
 PAD_VEL_SENS = 0.2        # 0 = ignore velocity, 1 = full. 0.2: softest note ~12 dB down
 PAD_DECAY_MS = 2500       # amp envelope: time from the attack peak down to sustain
+PAD_SUB_HZ = 220          # a wavetable pad's sine, as its pitch in Hz for A4: 440 = the note itself, 220 = an octave below, for weight
 PAD_SUSTAIN = 0.85        # amp envelope sustain level (0-1)
 PAD_FILTER_DECAY_MS = 4000  # filter envelope: time from its peak (2x attack) down to filter_sustain
-# Two kinds of voice, picked by 'voice':
+# Three kinds of voice, picked by 'voice':
 #   'unison'  the drifting stereo unison pad (Glow, Abyss), keys below
+#   'wavetable'  the same drifting pad, its oscs reading a wavetable (Bend, Vowel)
 #   'chord'   a stab: each note plays a whole chord (Dub), keys below
 # Keys ('unison'):
 #   voice         'unison'
@@ -128,6 +130,12 @@ PAD_FILTER_DECAY_MS = 4000  # filter envelope: time from its peak (2x attack) do
 #   waves, duty   the left and right sides' waves, and a pulse side's duty cycle
 #   pwm           how far the filter-drift LFO sweeps a pulse side's duty (0.35 = 0.5 +/- 0.35); 0 = none
 #   drift_hz      the filter-drift LFO's rate in Hz; 0 = one cycle per DRIFT_BARS bars (a faster rate shimmers a PWM pad)
+# Keys ('wavetable'): as for 'unison' without waves, duty and pwm, plus:
+#   table         a key of TABLES
+#   position      where in the table a note sits, 0-1
+#   position_env  how far the filter envelope moves it
+#   position_lfo  how far the filter-drift LFO moves it; L and R in opposite directions, CC 76 scales it
+#   sub           gain of a sine in the middle, an octave under the pair (PAD_SUB_HZ)
 # Keys ('chord'), as for 'unison' where named there:
 #   voice         'chord'
 #   chord         semitones above the played note for the other 3 chord tones (unison groups)
@@ -179,13 +187,35 @@ PADS = {
                  waves=(amy.TRIANGLE, amy.SINE), duty=0.5,
                  cutoff_hz=3500, resonance=0.7, vel_oct=1.5, filter_env_oct=2.0,
                  amp_env='2,1,900,0,400,0', filter_env='0,1,120,0,150,0'),
+    # A saw that bends into a hollow pulse and back, the two sides in opposite directions.
+    'bend': dict(voice='wavetable', table='bend', position=0.45, position_env=0.2, position_lfo=0.3, sub=0.1,
+                 copies=6, layers=1, layer_oct=0.0, cents=14, width=1.0, level=1.35,
+                 attack_ms=600, release_ms=1800, drift_hz=0.13,
+                 cutoff_hz=1400, resonance=0.7, vel_oct=1.0, filter_env_oct=1.5, filter_sustain=0.5,
+                 lfo_oct=0.1, pan_lfo_depth=0.1),
+    # A choir-like pad: formants glide from vowel to vowel, each side at its own place.
+    'vowel': dict(voice='wavetable', table='vowel', position=0.5, position_env=0.0, position_lfo=0.45, sub=0.1,
+                  copies=6, layers=1, layer_oct=0.0, cents=12, width=1.0, level=1.77,
+                  attack_ms=700, release_ms=1800, drift_hz=0.1,
+                  cutoff_hz=5000, resonance=0.7, vel_oct=1.0, filter_env_oct=0.0, filter_sustain=0.5,
+                  lfo_oct=0.1, pan_lfo_depth=0.1),
 }
+
+# ---- Wavetables ----
+# A 'wavetable' voice reads one of these: 64 single cycles of 256 samples, computed by
+# bench/wavetables.py into wavetables/ and loaded into AMY's sample memory at boot (32 KB each).
+# A table that won't load leaves its patches playing a saw.
+TABLES = {'bend': 500, 'vowel': 501, 'vowel_high': 502}   # table (its file's name) -> AMY preset number, clear of AMY's own (0-391)
+TABLE_DIR = '/user/current'   # where scripts/push.sh puts the files
 
 # ---- Leads (synth 2, MIDI ch 2) ----
 LEAD_VEL_SENS = 0.25      # softest note ~15 dB down
 LEAD_VOICES = 2           # notes the lead holds at once, so overlapping notes each keep their own release; a 3rd takes the oldest's voice.
                           # A lead with glide_ms holds one: it glides from the last note its voice played
-# Two kinds of voice, picked by 'voice':
+# Three kinds of voice, picked by 'voice':
+#   'wavetable'  the 'unison' lead, its oscs reading a wavetable: table, position, position_env,
+#             position_lfo as for pads (the vibrato LFO moves the position), sub (a sine
+#             at the note's own pitch), and no waves
 #   'unison'  the stereo unison pair, as for pads (keys as for pads, plus the ones below)
 #   'pair'    a mono chain: two saws detuned against each other by an LFO, one LPF24 on
 #             their sum, then a soft-clip whose drive rises with velocity. Its own keys:
@@ -227,6 +257,12 @@ LEADS = {
                  glide_ms=0, cutoff_hz=1200, resonance=0.7, vel_oct=1.0, close_oct=1.0, filter_env_oct=1.0,
                  amp_env='30,1,400,0.85,350,0', filter_env='0,1,400,0.6,350,0',
                  vibrato_hz=4.5, vibrato_oct=0.004, drive=0),
+    # A sung lead: each note opens through the vowels over 700 ms. Its LFO moves the vowel, not the pitch.
+    'vox': dict(voice='wavetable', table='vowel_high', position=0.1, position_env=0.55, position_lfo=0.15, sub=1.0,
+                copies=6, layers=1, layer_oct=0.0, cents=10, width=1.0, level=1.0,
+                glide_ms=0, cutoff_hz=6000, resonance=0.7, vel_oct=1.0, close_oct=2.0, filter_env_oct=0.5,
+                amp_env='15,1,400,0.85,350,0', filter_env='0,0,700,1,300,0',
+                vibrato_hz=0.4, vibrato_oct=0, drive=0),
 }
 
 # ---- CV in ----
@@ -254,8 +290,8 @@ CV_LEAD_GATE = False          # True: CV1 = lead gate, CV2 = lead pitch (1V/oct)
 # Numbered from 1: PC 1 on ch 1 picks PAD_BANK[0], PC 2 the next; ch 2 picks from LEAD_BANK.
 # PC 0, or a number past the end of a bank, keeps the sound that's playing.
 # The firmware loads one of AMY's own presets on every PC; the sketch rebuilds ours over it.
-PAD_BANK = ('glow', 'abyss', 'dub', 'pluck', 'organ', 'keys', 'strings')
-LEAD_BANK = ('saw', 'hook', 'sirens', 'soft')
+PAD_BANK = ('glow', 'abyss', 'dub', 'pluck', 'organ', 'keys', 'strings', 'bend', 'vowel')
+LEAD_BANK = ('saw', 'hook', 'sirens', 'soft', 'vox')
 PAD_CHANNEL, LEAD_CHANNEL = 1, 2
 FIRST_PROGRAM = 1         # the program number that picks a bank's first sound
 
@@ -300,11 +336,12 @@ PANEL_MAX_FAILS = 8       # the panel switches off after this many errors in a r
 REBUILD_AFTER_MS = 1000   # ms after a failsafe before the rebuild: after the warning tones
 PANEL_REDRAW_TICKS = 4    # redraw for meters at most every this many timer calls
 TEMPO_FIT_CALLS = 4       # fit the tempo every this many timer calls (~4 a second)
-VERSION = 'V0.49'
+VERSION = 'V0.50'
 
 ZERO_VOLT_NOTE = 48
 
 OSC_L, OSC_R, OSC_LFO, OSC_LFO2 = 0, 1, 2, 3
+OSC_SUB = 4               # a wavetable pad's sine
 # The 'pair' lead voice is a chain: AMY renders it from the bottom up, so the two saws
 # sum, PAIR_A's filter shapes the sum, and the silent head applies the amp envelope
 # and then the soft-clip to the whole voice.
@@ -324,7 +361,7 @@ SPACE_BUS = 0             # both parts and the space's effects
 # the split lead sample for sample like the one-synth lead (docs/amy-notes.md). The sustain
 # pedal, which AMY handles by itself, is forwarded the same way.
 LEAD_R_SYNTH = 18         # the lead's right side; above 16, so no MIDI channel reaches it directly
-LEAD_SAW, LEAD_VIBRATO = 0, 1   # osc layout of each lead side: its saw unison osc and its vibrato LFO
+LEAD_SAW, LEAD_VIBRATO, LEAD_SUB = 0, 1, 2   # osc layout of each lead side: its unison osc and its vibrato LFO; a wavetable lead's sine is on the left's synth
 FIRMWARE_DRUM_SYNTH = 10  # the firmware's GM drum kit on ch 10: freed at boot, we don't play it (2026-12-09)
 MIDI_PEDAL = 64           # the sustain pedal CC: AMY acts on it by itself (docs/amy-notes.md)
 MIDI_ALL_SOUND_OFF, MIDI_ALL_NOTES_OFF = 120, 123   # these cut a part whose notes are held

@@ -8,6 +8,7 @@ def boot():
     apply_cv_input(0)
     apply_cv_input(1)
     send_all(boot_messages(PAD_SOUND, LEAD_SOUND, TEMPO_BPM, routing))
+    load_tables()      # after the boot sounds, which play meanwhile, and before a program change can arrive
     listen_for_program_changes()
     listen_for_overload()
     follow_clock()
